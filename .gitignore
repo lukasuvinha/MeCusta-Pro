@@ -1,7 +1,6 @@
-# Planejamento e relatórios internos (lidos pelo Claude Desktop, não vão para a vitrine).
-# DESATIVADO de propósito: enquanto o repositório for privado, Claude-Outputs/ é versionado.
-# Para reativar antes de abrir o repo: descomente a linha abaixo e rode `git rm -r --cached Claude-Outputs`.
-#Claude-Outputs/
+# Claude-Outputs/ (planejamento, relatórios e auditorias) é VERSIONADO e PÚBLICO de propósito: mostra o método
+# de desenvolvimento. Por isso nada de IP real, IPv6, localização, dado pessoal ou segredo nele (ver CLAUDE.md,
+# "Armadilhas conhecidas"). Decisão de 2026-12-02 (DECISOES). A linha antiga de ignorar foi removida.
 
 # Segredos: qualquer .env fica fora do git, exceto o modelo com campos vazios
 .env*
@@ -23,5 +22,5 @@ dist/
 
 # Instalação local do GSD (@opengsd/gsd-core 1.24.0): ~880 arquivos de terceiros (~18 MB), com caminhos absolutos
 # da máquina e o settings.local.json pessoal (hooks). Reinstalável com o comando do Claude-Outputs/006.
-# O que é do projeto (.planning/) é versionado. Decisão a confirmar com o Lukas (DECISOES, 2026-12-02).
+# O que é do projeto (.planning/) é versionado. Decisão aprovada em 2026-12-02 (DECISOES).
 .claude/

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Hook de pre-commit: roda o gitleaks só no que está STAGED (o que vai entrar no commit)
+# e barra o commit se achar segredo. Instalação (uma vez por clone; hooks não vão no git):
+#   ln -sf ../../infra/git-hooks/pre-commit .git/hooks/pre-commit
+# Detalhes: infra/git-hooks/README.md
+set -euo pipefail
+
+raiz="$(git rev-parse --show-toplevel)"
+
+# Sem gitleaks, o hook BLOQUEIA em vez de deixar passar: falhar fechado é mais seguro
+# que um commit sem checagem nenhuma passar despercebido.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks não encontrado no PATH; commit bloqueado." >&2
+  echo "Instale (ver infra/git-hooks/README.md) ou, conscientemente, use 'git commit --no-verify'." >&2
+  exit 1
+fi
+
+# --staged: só o conteúdo preparado para o commit · --redact: nunca imprime o segredo no terminal
+if ! gitleaks git --pre-commit --staged --redact --no-banner --config "$raiz/.gitleaks.toml" "$raiz"; then
+  echo "" >&2
+  echo "pre-commit: possível SEGREDO no commit. Nada foi gravado." >&2
+  echo "Tire o valor do arquivo (use .env, que é ignorado) e rode 'git add' de novo." >&2
+  echo "Se o segredo for real e já tiver saído da máquina, REVOGUE-o no serviço de origem." >&2
+  exit 1
+fi
