@@ -21,6 +21,7 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] **Phase 0: Planejamento** - ESCOPO, CLAUDE.md, DECISOES, ROADMAP
 - [ ] **Phase 1: Fundação do banco** - (executada; falta validar a auditoria) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
 - [ ] **Phase 1.1: Correções da auditoria 004 (INSERTED)** - Etapa C: corrigir os achados aprovados de A1–A13 (teste do ataque primeiro)
+- [ ] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (executada; falta a 1ª execução do CI no GitHub) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
 - [ ] **Phase 2: Multi-confeitaria e segurança** - `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
@@ -64,6 +65,21 @@ auditoria `004-auditoria-fase1.md` (aguardando validação), firewall `002-t0-am
   2. Achados adiados estão marcados como "adiado para a Fase 2" com motivo
   3. Suíte inteira verde
 **Plans**: TBD — escopo depende da validação de A1–A13 (muitas correções já estão planejadas na Fase 2: A1–A7, A9, A10)
+
+### Phase 01.2: Licença, contribuição, testes de integração e CI (INSERTED)
+
+**Goal**: Repositório público com licença, regra de contribuição, testes de integração atravessando camadas e CI verde a cada push
+**Depends on**: Phase 1
+**Requirements**: — (infraestrutura do projeto; não altera requisitos do produto)
+**Success Criteria** (what must be TRUE):
+  1. `LICENSE` AGPL-3.0 oficial; `package.json` `AGPL-3.0-only`; README explica a licença e a contribuição
+  2. `65_integracao.test.sql` prova preço → receita → produto → preço sugerido e arquivamento sem quebrar cálculo
+  3. Vitest + supabase-js (HTTP real) prova que anon e authenticated sem vínculo não leem nem escrevem nada
+  4. `npm test` roda pgTAP + Vitest; CI roda tudo + audit + gitleaks + licenças, com actions fixadas por SHA
+**Plans**: 1 plan
+
+Plans:
+- [x] 01.2-01-PLAN.md — licença, contribuição, integração, CI (T0–T10)
 
 ### Phase 2: Multi-confeitaria e segurança
 **Goal**: Cada dona vê e mexe só na própria confeitaria; visitante não vê nada; cadastro fechado

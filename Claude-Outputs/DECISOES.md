@@ -144,8 +144,23 @@
   por ele, à mão. Motivo de manter o repositório: preservar URL e simplicidade (opção B do `007` descartada) — 2026-12-02
 - **gitleaks como barreira contra segredo** (`.gitleaks.toml` com allowlist por valor exato só das chaves públicas do
   Supabase local + hook de pre-commit em `infra/git-hooks/`, falha fechada sem gitleaks) — 2026-12-02
+- **Licença AGPL-3.0-only** (`LICENSE` oficial, `package.json`) — vitrine aberta (qualquer um lê, estuda e usa); proteção
+  contra cópia fechada vendida como serviço (a AGPL obriga quem oferece versão modificada pela rede a abrir o código);
+  **licença dupla possível** (AGPL + comercial) enquanto o código for todo do Lukas. "only" (e não "or-later") para a
+  licença não mudar sozinha se a FSF publicar uma versão 4 — 2026-12-02
+- **CLA obrigatório antes da 1ª contribuição externa** — base: Apache ICLA, adaptado ao direito brasileiro
+  (Lei 9.610/98): o contribuidor **concede licença** ampla, perpétua, mundial, gratuita, irrevogável e sublicenciável
+  (inclusive para licenciamento comercial), **em vez de cessão total** de direitos patrimoniais; **direitos morais não se
+  cedem** (art. 27 da lei: são inalienáveis e irrenunciáveis), então o CLA só garante a atribuição; cláusula em que o
+  contribuidor declara ter o **direito de enviar** o código, inclusive **sem conflito com empregador** ou contrato;
+  **revisado por advogado antes de valer**; assinatura no próprio PR via **CLA Assistant**. Até lá, PR externo não é
+  mesclado (`CONTRIBUTING.md`, template de PR) — 2026-12-02
+- **DCO sozinho não basta** — o `Signed-off-by` só atesta o direito de enviar o código sob a licença do projeto
+  (AGPL); não dá ao autor direito de relicenciar o código de terceiros sob licença comercial — 2026-12-02
 
 ## Pendências (decidir na fase indicada)
+- [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
+  CLA Assistant — antes de aceitar a 1ª contribuição externa
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
 - [ ] **Venda no cartão:** o faturamento registra o preço praticado (como a planilha) ou o preço no cartão quando ela repassa a taxa? — Fase 6
 - [ ] **Editar venda antiga:** pode? recalcula o snapshot ou mantém? — Fase 6

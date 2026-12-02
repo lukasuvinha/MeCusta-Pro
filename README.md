@@ -1,5 +1,7 @@
 # MeCusta Pro
 
+[![CI](https://github.com/lukasuvinha/MeCusta-Pro/actions/workflows/ci.yml/badge.svg)](https://github.com/lukasuvinha/MeCusta-Pro/actions/workflows/ci.yml)
+
 Precificação, vendas e metas para confeitarias. O MeCusta Pro substitui a planilha de custos de quem vende doces:
 cadastro de ingredientes e receitas, custo real de cada produto, preço sugerido, combos, registro de vendas e
 acompanhamento da meta do mês. É a versão completa da calculadora grátis MeCusta.
@@ -23,8 +25,12 @@ Requisitos: Node 24 (ver `.nvmrc`) e Docker.
 npm install
 npx supabase start        # sobe Postgres, API e Studio em Docker
 npx supabase db reset     # recria o banco com as migrations e o seed (dados fictícios)
-npx supabase test db      # roda os testes pgTAP
+npm test                  # testes do banco (pgTAP) + testes da API e de unidade (Vitest)
 ```
+
+Outros comandos: `npm run test:cobertura` (Vitest com cobertura) e `npm run licencas` (licenças das dependências).
+Os testes de integração falam com o Supabase local de verdade e leem as chaves do `supabase status`: nada de
+chave em arquivo.
 
 As portas do Supabase local ficam fechadas para a rede (ver `infra/dev/servidor/README.md`); de outro computador,
 o acesso é por túnel SSH.
@@ -97,3 +103,38 @@ Ao fim de cada fase, uma auditoria de segurança assume o papel de quem quer que
 acesso, injeção, validação de entrada, race conditions, abuso de regra de negócio, segredos expostos e dependências
 (OWASP Top 10). Cada achado sai com severidade, forma de reproduzir e correção sugerida. Só é corrigido depois de
 validado, e sempre começando por um teste que reproduz o ataque.
+
+## Contribuindo
+
+**Issues são bem-vindas:** bugs, sugestões, dúvidas. Falha de segurança vai pelo relato privado da aba *Security*,
+nunca em issue pública.
+
+**Pull requests externos ainda não são mesclados.** O projeto usa licença dupla (AGPL-3.0 + licença comercial), e para
+isso o autor precisa de uma licença ampla sobre cada contribuição, dada por um CLA (acordo de licença de contribuidor)
+que ainda está sendo redigido. Enquanto ele não existir, PRs de fora ficam abertos, mas não entram. Detalhes e o
+porquê em [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Licença
+
+Este projeto é distribuído sob a **GNU Affero General Public License v3.0, só esta versão** (`AGPL-3.0-only`).
+O texto oficial está em [`LICENSE`](LICENSE). Em português simples, sem substituir o texto legal:
+
+**Você pode:**
+- usar o software para qualquer fim, inclusive comercial;
+- estudar e modificar o código;
+- redistribuir cópias, modificadas ou não.
+
+**Você precisa, se redistribuir ou modificar:**
+- manter a mesma licença (AGPL-3.0) e os avisos de copyright;
+- entregar o código-fonte completo junto com o software, incluindo as suas modificações.
+
+**Uso como serviço pela rede (o ponto que diferencia a AGPL):** se você rodar uma versão **modificada** deste software
+num servidor e deixar outras pessoas usarem pela internet (como um site ou app online), precisa oferecer a essas pessoas
+o código-fonte da sua versão, sob a mesma licença. Na GPL comum isso só vale quando você entrega o programa; na AGPL vale
+também quando você só o disponibiliza pela rede. É o que impede alguém de pegar o projeto, fechar o código e vendê-lo
+como serviço.
+
+**Sem garantia:** o software é fornecido "como está".
+
+**Licença comercial:** o autor pode oferecer, à parte, uma licença comercial para quem precisar usar o software sem as
+obrigações da AGPL (por exemplo, para manter modificações fechadas). Para isso, abra uma issue pedindo contato.

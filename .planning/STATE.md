@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 1 of 10 (Fundação do banco)
 Plan: 1 of 1 in current phase
 Status: Phase complete — aguardando verificação humana (validar `Claude-Outputs/004-auditoria-fase1.md`)
-Last activity: 2026-12-02 — histórico limpo publicado por force push na `main` (`Claude-Outputs/008`); repo ainda privado
+Last activity: 2026-12-02 — Phase 1.2 executada na branch `test/integracao` (licença, CONTRIBUTING, integração pgTAP + HTTP, CI; `Claude-Outputs/009`); sem push
 
 Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase 1 conta quando a verificação passar)
 
@@ -72,5 +72,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-02
-Stopped at: publicação feita; aguardando o Lukas mudar a visibilidade e ligar Secret scanning/Push protection; depois Phase 1.1
+Stopped at: Phase 1.2 executada (human_needed: push + 1ª execução do CI); depois validar auditoria 004 → Phase 1.1
 Resume file: Claude-Outputs/006-gsd-instalacao-e-uso.md

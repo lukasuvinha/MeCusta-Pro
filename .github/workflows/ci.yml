@@ -1,0 +1,97 @@
+# CI: roda a cada push (qualquer branch) e a cada pull request.
+# Dois jobs em paralelo, para o erro aparecer separado na aba Actions:
+#   - seguranca: segredos no histórico (gitleaks), vulnerabilidades (npm audit) e licenças das dependências.
+#   - testes:    sobe o Supabase local no runner, recria o banco e roda pgTAP + Vitest (npm test).
+#
+# Regras de segurança do próprio workflow:
+#   - permissions: contents: read  → o token do workflow só LÊ o repositório. Um PR malicioso não consegue
+#     usar o CI para escrever no repo, criar release ou mexer em issue.
+#   - actions fixadas por SHA de commit (a versão fica no comentário). Uma tag como "v7" pode ser movida pelo
+#     dono da action (ou por quem invadir a conta dele); um SHA não muda. Atualizar = trocar SHA e comentário.
+#   - persist-credentials: false → o token não fica gravado no .git do runner depois do checkout.
+#   - nenhum segredo do repositório é usado: o Supabase do CI é local e usa as chaves padrão públicas.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Push novo na mesma branch cancela a execução antiga (economiza minutos e mostra só o resultado atual).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  seguranca:
+    name: Segurança (gitleaks, audit, licenças)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # gitleaks baixado do release oficial e conferido por checksum (sha256 do arquivo
+      # gitleaks_8.30.1_checksums.txt do mesmo release). Mesma versão usada no hook de pre-commit.
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # histórico inteiro: o gitleaks varre todos os commits, não só o último
+          persist-credentials: false
+
+      - name: gitleaks no histórico inteiro (usa .gitleaks.toml)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --redact --log-opts="--all"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm # cache do ~/.npm, chaveado pelo hash do package-lock.json
+
+      - name: Instalar dependências (exatamente as do lock)
+        run: npm ci
+
+      - name: npm audit (falha só em high/critical)
+        run: npm audit --audit-level=high
+
+      - name: Licenças compatíveis com AGPL-3.0-only
+        run: npm run licencas
+
+  testes:
+    name: Testes (pgTAP + Vitest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependências (exatamente as do lock)
+        run: npm ci
+
+      # Sobe só o que os testes usam: Postgres, Auth (gotrue), API REST (postgrest) e o gateway (kong).
+      # Os demais serviços (Studio, Storage, Realtime...) só gastariam tempo baixando imagens.
+      - name: Subir o Supabase local
+        run: >-
+          npx supabase start
+          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Recriar o banco (migrations + seed)
+        run: npx supabase db reset
+
+      - name: Testes (pgTAP + Vitest com cobertura)
+        run: npm run db:test && npm run test:cobertura
+
+      - name: Parar o Supabase
+        if: always()
+        run: npx supabase stop

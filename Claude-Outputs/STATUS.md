@@ -3,7 +3,7 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-02 (fim da tarde)
+**Atualizado:** 2026-12-02 (noite)
 
 - **Fase atual:** 1 — Fundação do banco · **executada e verde** (193 testes); no GSD aparece como **"Needs Review"**: falta você
   validar a auditoria `004-auditoria-fase1.md` (A1–A13, nenhum corrigido).
@@ -18,7 +18,10 @@
 - **Repositório pronto para ser público** (`007`): histórico reescrito e varrido (limpo), dados pessoais → marcadores,
   gitleaks + hook de pre-commit. `chore/gsd` mesclada na `main` pelo Lukas e apagada. Publicado pela **opção A**
   (mesmo repositório, force push) em 2026-12-02; repo ainda **privado** (`008`).
-- **Próximo passo:** você deixa público e liga visibilidade, Secret scanning e Push protection → validar a auditoria → **Fase 1.1** (Etapa C, correções da
+- **Fase 1.2 executada** (`009`), branch `test/integracao`, 12 commits, **sem push**, histórico sem `coverage/`: AGPL-3.0-only, `CONTRIBUTING.md` (PR externo
+  só com CLA), testes de integração (pgTAP 209, Vitest 129, validados por mutação), `npm test`, CI no GitHub Actions.
+  Com você: push, apagar a branch local `backup/test-integracao-antes-fixup` depois de conferir, ver o CI verde, decidir "Collaborators only" para PRs.
+- **Próximo passo (antigo, segue valendo depois da 1.2):** você deixa público e liga visibilidade, Secret scanning e Push protection → validar a auditoria → **Fase 1.1** (Etapa C, correções da
   auditoria; `/gsd-discuss-phase 1.1`) → **Fase 2** (entrada: plano 005 aprovado, já em `.planning/phases/02-.../02-CONTEXT.md`).
 - **Aprovado em 2026-12-02:** `.claude/` fora do git; D4 (`categoria` só arquiva); D5 (FK `RESTRICT`); Node 24 no projeto;
   "servidor" no lugar do hostname. Detalhes: DECISOES.
