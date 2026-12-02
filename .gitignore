@@ -24,3 +24,6 @@ dist/
 # da máquina e o settings.local.json pessoal (hooks). Reinstalável com o comando do Claude-Outputs/006.
 # O que é do projeto (.planning/) é versionado. Decisão aprovada em 2026-12-02 (DECISOES).
 .claude/
+
+# Cache derivado do ROADMAP gerado pelo gsd-tools (fonte da verdade: .planning/ROADMAP.md e STATE.md)
+.planning/state.json
