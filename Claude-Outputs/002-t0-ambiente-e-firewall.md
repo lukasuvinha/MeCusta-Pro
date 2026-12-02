@@ -1,6 +1,10 @@
 # 002 — Fase 1 · T0: ambiente pós-topgrade, rede do Supabase local e proposta de firewall
 
 > Data: 2026-12-01 · Status: **regra de firewall proposta, NÃO aplicada** — aguardando aprovação do Lukas.
+>
+> **ATUALIZAÇÃO (mesmo dia): a proposta da seção 3 (v1) foi SUBSTITUÍDA pela v2 — ver seção 6.**
+> Cópia oficial: `infra/dev/servidor/` (script, unit e README). A cópia em `Claude-Outputs/servidor/` é a v1, obsoleta.
+> Higiene: IPs, interfaces e hostnames reais trocados por marcadores (`<IP_LAN_SERVIDOR>`, `<IP_TAILSCALE>`...).
 > Etapa B (T1 em diante) só começa depois da regra aplicada e testada.
 
 ## 1. Versões depois do topgrade
@@ -31,8 +35,8 @@ Subiu com Postgres **17.12**, PostgREST, Auth (GoTrue), Kong (gateway da API), S
 | 54323 | Studio | `0.0.0.0` e `[::]` |
 | 54324 | Mailpit | `0.0.0.0` e `[::]` |
 
-`0.0.0.0` / `[::]` = **todas as interfaces**: `<INTERFACE_LAN>` (LAN, <IP_LAN_SERVIDOR> e IPv6 `<IPV6_LAN_SERVIDOR>`),
-`tailscale0` (<IP_TAILSCALE>) e `lo`. Ou seja, **hoje** qualquer máquina da LAN ou da tailnet alcança o
+`0.0.0.0` / `[::]` = **todas as interfaces**: `<IF_LAN>` (LAN, <IP_LAN_SERVIDOR> e IPv6 `<IPV6_LAN_SERVIDOR>`),
+`<IF_TAILSCALE>` (<IP_TAILSCALE>) e `lo`. Ou seja, **hoje** qualquer máquina da LAN ou da tailnet alcança o
 Postgres com a senha padrão e a API com a `service_role` padrão. Por isso nada de dado real no servidor.
 
 ### Por que o UFW não protege (conceito para estudar: caminho do pacote no netfilter)
@@ -40,7 +44,7 @@ Postgres com a senha padrão e a API com a `service_role` padrão. Por isso nada
 ```
 Pacote da LAN para <IP_LAN_SERVIDOR>:54322
   │
-  ├─ IPv4 ─► nat/PREROUTING: o Docker faz DNAT → 10.200.1.x:5432 (o container)
+  ├─ IPv4 ─► nat/PREROUTING: o Docker faz DNAT → <IP_CONTAINER>:5432 (o container)
   │             │  o destino deixou de ser o host, então o pacote NÃO passa pela INPUT (onde o UFW filtra)
   │             ▼
   │          filter/FORWARD → DOCKER-USER (nossa) → DOCKER-FORWARD (regras do Docker) → container
@@ -134,7 +138,7 @@ npx supabase status                                      # o local continua func
 
 **3. Túnel SSH (do seu PC):**
 ```bash
-ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 servidor
+ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 <HOST_SERVIDOR>
 # abra http://localhost:54323 no navegador do PC
 ```
 Inclui a 54321 (API) porque o Studio está configurado com `api_url = http://127.0.0.1` e algumas telas podem
@@ -180,3 +184,66 @@ git branch --show-current                       # main
 grep -n "Claude-Outputs" ~/.claude/CLAUDE.md
 sh -n Claude-Outputs/servidor/supabase-local-firewall.sh && echo ok
 ```
+
+## 6. Revisão v2 da regra (substitui a seção 3)
+
+Ao preparar o teste pedido sobre `systemctl restart tailscaled`, encontrei dois defeitos na v1, antes de ela ser instalada:
+
+**Defeito 1 — portas efêmeras.** O Linux escolhe a porta de origem das conexões que o próprio servidor abre na
+faixa `32768–60999` (`/proc/sys/net/ipv4/ip_local_port_range`), que contém 54320–54329. As regras v1 na `INPUT`
+(`--dport 54320:54329 ! -i lo -j DROP`) sem filtro de estado também descartariam as **respostas** dessas conexões:
+falha rara, intermitente e difícil de diagnosticar.
+
+**Defeito 2 — ordem com a Tailscale.** A Tailscale está com `NetfilterMode: 2` ("on"). Nesse modo o tailscaled,
+ao iniciar, insere `-j ts-input` e `-j ts-forward` **na posição 1** de `INPUT` e `FORWARD`, e a `ts-forward` aceita
+o que vem da interface da Tailscale. Na tabela `filter`, um `ACCEPT` encerra a chain: depois de um restart do tailscaled,
+o tráfego da tailnet seria aceito antes de chegar às regras v1 (na `INPUT`, e na `FORWARD` se a `ts-forward` ficar
+antes da `DOCKER-USER`). **Hipótese, não verificada:** ler as chains exige sudo. O teste do passo 4 do README confirma.
+
+**Resposta à pergunta do item 1 ("as regras da INPUT continuam antes da ts-input?"):** na v1, quase certamente **não**,
+pelo motivo acima. A v2 não depende disso.
+
+**Correção (v2):**
+
+| Camada | Tabela / chain | Regra | Família |
+|---|---|---|---|
+| 1 (principal) | `raw` / `PREROUTING` | `-p tcp --syn --dport 54320:54329 ! -i lo -j DROP` | IPv4 e IPv6 |
+| 2 (reforço) | `filter` / `DOCKER-USER` | `-p tcp -m conntrack --ctdir ORIGINAL --ctorigdstport 54320:54329 -j DROP` | IPv4 |
+
+- A `raw` é a primeira tabela do caminho de entrada (antes do conntrack, do DNAT e da `filter`). O que Docker e
+  Tailscale fazem na `filter` não importa: um `ACCEPT` lá não desfaz um `DROP` que já ocorreu na `raw`.
+  O Docker 28+ também põe regras na `raw/PREROUTING`, mas só `DROP` (proteção de acesso direto aos IPs dos containers), nenhuma `ACCEPT`.
+- `--syn` resolve o defeito 1: casa só o pacote que abre conexão (SYN sem ACK); respostas chegam com ACK.
+- A regra da `INPUT` IPv4/IPv6 da v1 saiu: a camada 1 cobre o caminho do docker-proxy (IPv6) também.
+- Instalar, testar (inclusive o restart do tailscaled e do Docker), túnel e desfazer: `infra/dev/servidor/README.md`.
+
+**Conceitos para estudar:** ordem das tabelas no netfilter (raw → conntrack → mangle → nat → filter), handshake TCP
+(SYN, SYN-ACK, ACK), portas efêmeras.
+
+Fontes consultadas: [Docker with iptables](https://docs.docker.com/engine/network/firewall-iptables/) (DOCKER-USER
+vê o pacote depois do DNAT), [Tailscale: Docker stateful filtering](https://tailscale.com/docs/reference/messages/client/docker-stateful-filtering.md).
+Nenhuma fonte encontrada responde diretamente à ordem `ts-forward` × `DOCKER-USER`; por isso a v2 evita depender dela.
+
+## 7. Alterações no CLAUDE.md (histórico desde o início da Fase 1)
+
+Regra nova (pedido do Lukas, 2026-12-01): toda alteração no `CLAUDE.md` da raiz é copiada para
+`Claude-Outputs/CLAUDE.md` e descrita no relatório da etapa. O espelho foi criado agora, já com todas as
+alterações abaixo; conferido com `cmp` (idênticos).
+
+**`CLAUDE.md` do projeto (raiz):**
+
+| # | Onde | O que mudou | Por quê |
+|---|---|---|---|
+| 1 | linhas 5, 18, 67 e seção "Estrutura" | `Claude outputs/` → `Claude-Outputs/` (5 ocorrências) | Lukas renomeou a pasta |
+| 2 | seção "Comandos" | + item "Acesso ao Supabase local de outro PC: só por túnel SSH" (comando `ssh -N -L 54323… -L 54321… -L 54322…`) | decisão D8 alterada: portas fechadas para a LAN, acesso por túnel |
+| 3 | mesmo item | revisado: aponta para `infra/dev/servidor/` e usa `<HOST_SERVIDOR>` no lugar do hostname real | cópia oficial do firewall mudou de lugar; higiene de rede |
+| 4 | seção "Comandos" | + item "Higiene de rede": nada de IP real, interface ou hostname em arquivo versionado ou relatório; usar marcadores | pedido do Lukas (item 3) |
+| 5 | "Regras específicas deste projeto" | + regra do espelho `Claude-Outputs/CLAUDE.md` + descrição no relatório | pedido do Lukas |
+| 6 | seção "Estrutura de `Claude-Outputs/`" | + linha `CLAUDE.md  # espelho do CLAUDE.md da raiz` na árvore | documentar o espelho |
+
+**`~/.claude/CLAUDE.md` global** (fora do projeto, não espelhado em `Claude-Outputs/` porque vale para todos os
+projetos): `Claude outputs/` → `Claude-Outputs/` (6 ocorrências), a pedido do Lukas.
+
+**Pendente:** o título da seção "Estrutura de `Claude-Outputs/` (gitignored)" ficou desatualizado: a pasta está
+versionada desde o commit `640ee11` e a linha do `.gitignore` foi comentada. Aguardando o Lukas confirmar se a
+mudança é intencional antes de editar (CLAUDE.md e ESCOPO seção 8).

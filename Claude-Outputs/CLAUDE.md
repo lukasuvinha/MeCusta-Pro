@@ -1,0 +1,117 @@
+# CLAUDE.md — MeCusta Pro
+
+> As regras gerais (explicar, testes, segurança, fases, auditoria, operações proibidas)
+> vêm do `~/.claude/CLAUDE.md` global. Aqui fica só o que é deste projeto.
+> Escopo completo: `Claude-Outputs/ESCOPO.md` — **leia antes de cada fase.**
+
+## Projeto
+
+- **O que é:** app web que substitui a planilha de precificação de confeitaria (ingredientes, receitas,
+  custos, preço sugerido, combos, vendas e meta). Feito para o <USUARIO> (<CONFEITARIA-PILOTO>), projetado
+  como produto multi-confeitaria.
+- **Stack:** Supabase (Postgres + Auth) · Astro SSR + ilhas Svelte · `supabase-js` + `@supabase/ssr` ·
+  adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
+- **Onde roda:** desenvolvimento no **servidor** (Supabase CLI em Docker); produção no **Supabase Cloud +
+  Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
+- **Repositório:** `mecusta-pro`, público no GitHub (vitrine).
+- **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
+- **Estado atual:** ver `Claude-Outputs/STATUS.md`.
+- **Este projeto também é o estudo de SQL/Postgres do Lukas:** em toda migration, view, policy ou
+  trigger, explique o que cada parte faz e qual conceito de banco está por trás. Prefira SQL legível
+  a SQL esperto.
+
+## Comandos (confirmar na Fase 1/3)
+
+- Subir o Supabase local: `npx supabase start` · parar: `npx supabase stop` (**nunca** `--no-backup` sem pedido)
+- Recriar o banco do zero (migrations + seed): `npx supabase db reset` (só no local)
+- Nova migration: `npx supabase migration new <nome>`
+- Testes do banco: `npx supabase test db`
+- Front: `npm run dev -- --host` (para testar no celular pela LAN)
+- Testes do front: `npm test` · e2e: `npx playwright test`
+- Build: `npm run build`
+- Audit de dependências: `npm audit`
+- **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
+  rede pelo firewall em `infra/dev/servidor/` (ver o README de lá). Do PC:
+  `ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 <HOST_SERVIDOR>`
+  e abra `http://localhost:54323` (Studio). 54321 = API, 54322 = Postgres. No servidor de dev só há dados fictícios.
+- **Higiene de rede:** nenhum IP real, nome de interface ou hostname da rede de casa em arquivo versionado
+  ou relatório; use marcadores (`<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>`, `<IP_TAILSCALE>`).
+- **Só com pedido explícito:** `npx supabase db push` (produção) e `npx wrangler deploy`.
+
+## Regras de acesso (quem pode o quê)
+
+- **Visitante:** só vê a tela de login. Nenhum dado.
+- **Dona (membro de uma confeitaria):** lê, cria, edita e arquiva tudo da **própria** confeitaria.
+  Nunca vê nem toca outra confeitaria. Não altera `confeitaria_id`, `criado_por` nem snapshots de venda.
+- **Admin (Lukas):** só via Supabase Studio/CLI. Não existe superusuário dentro do app.
+- `service_role` **nunca** no navegador nem em rota que atende a usuária. A chave `anon` é pública; quem protege é o RLS.
+
+## Casos de abuso conhecidos (cada um vira teste)
+
+1. IDOR: trocar o ID para ler/editar dado de outra confeitaria.
+2. Enviar o `confeitaria_id` de outra confeitaria num insert/update.
+3. Ligação cruzada: receita da A com ingrediente da B (bloquear com FK composta).
+4. Venda com preço/custo/lucro enviados pelo front (snapshot só por trigger).
+5. Valores absurdos: negativo, zero, gigante, % > 100, texto enorme, NaN.
+6. Divisão por zero: rendimento, produção estimada, embalagem ou peso = 0.
+7. Venda duplicada (duplo clique/reenvio) → chave de idempotência.
+8. Apagar ingrediente/produto em uso → RESTRICT + arquivar.
+9. View sem `security_invoker` ignorando o RLS.
+10. XSS em nomes; nunca `set:html` / `{@html}` com dado da usuária.
+11. Injeção de fórmula no CSV exportado (`=`, `+`, `-`, `@`).
+12. Criação de contas em massa (cadastro fechado no MVP).
+13. Sessão válida após logout; cookie legível por JavaScript.
+
+## Decisões já tomadas
+
+> Resumo; histórico completo em `Claude-Outputs/DECISOES.md`.
+
+- Mesma stack local e online (Supabase CLI ↔ Supabase Cloud) — exigência do projeto.
+- `supabase-js` com o token da usuária, não Hyperdrive — o RLS precisa ver quem é a usuária.
+- Multi-confeitaria desde o início, com FKs compostas `(confeitaria_id, id)`.
+- Cálculos em views (`security_invoker = true`); calcular sem arredondar, arredondar só na exibição.
+- Dinheiro em `numeric`; unidades base g/ml/un; arquivar em vez de apagar.
+- Venda grava snapshot de preço/custo/taxa por trigger.
+- Visual: Material You básico agora, polimento só no fim.
+
+## Marca e renomeação
+
+O nome "MeCusta Pro" pode mudar. Renomear tem que ser trocar poucos arquivos, sem refatorar.
+
+- **Fonte única da marca:** `src/config/marca.ts` (nome, nome curto, slogan, URL, e-mail de contato).
+  Todo texto de interface, `<title>`, metadados, e-mails e manifest do PWA leem daqui. **Nunca escreva
+  o nome da marca solto em componente, página ou teste.**
+- **Identificadores internos são neutros:** tabelas, colunas, views, funções SQL, schemas, pastas,
+  componentes, variáveis e chaves de ambiente **não levam o nome da marca** (ex.: `PUBLIC_APP_URL`,
+  e não `PUBLIC_MECUSTA_URL`; tabela `receita`, e não `mecusta_receita`).
+- **Lugares que legitimamente têm o slug `mecusta-pro`**: listados no checklist da seção 8 do ESCOPO.
+  Se um lugar novo precisar do nome, **adicione-o ao checklist na mesma tarefa**.
+- Testes conferem texto via `marca.ts`, não com o nome escrito à mão.
+
+## Regras específicas deste projeto
+
+- **Schema só por migration.** Nunca alterar o banco direto pelo Studio. Migration já aplicada
+  em produção não se edita: cria-se outra.
+- **RLS ligado em toda tabela nova na mesma migration que a cria.** Tabela sem policy = ninguém acessa.
+- **O gabarito é a planilha v1:** `seed.sql` reproduz os dados dela, e os testes conferem os números
+  da seção 3 e 9 do ESCOPO. Se um número não bater, a fórmula está errada, não o teste.
+- **Toda regra de negócio crítica mora no banco** (constraint, trigger, view). O front só exibe e
+  dá conforto de validação.
+- **Formatação brasileira** em toda a interface: R$ 1.234,56 · 3,5% · datas dd/mm/aaaa.
+- **Tabelas longas com linhas alternadas** (clara/escura).
+- **Responsivo:** testar todo fluxo em viewport de celular e de PC.
+- Dúvida de regra de negócio que não estiver no ESCOPO ou no DECISOES: **pergunte**, não invente.
+- **Toda alteração neste CLAUDE.md** é copiada na mesma hora para `Claude-Outputs/CLAUDE.md` (os dois ficam
+  idênticos) e descrita no relatório da etapa (o que mudou, onde e por quê).
+
+## Estrutura de `Claude-Outputs/` (gitignored)
+
+```
+Claude-Outputs/
+├── CLAUDE.md          # espelho do CLAUDE.md da raiz (sempre idêntico)
+├── ESCOPO.md          # escopo completo do projeto
+├── ROADMAP.md         # fases
+├── STATUS.md          # onde estamos e próxima fase
+├── DECISOES.md        # decisões com motivo e data + pendências
+└── NNN-*.md           # planos, relatórios e auditorias numerados
+```
