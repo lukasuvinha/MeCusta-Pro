@@ -54,6 +54,40 @@
   - D12 grants padrão mantidos na Fase 1 (RLS sem policy bloqueia); revisão na Fase 2 (ver auditoria 004, A1/A2/A7).
   - (D8 virou as decisões de rede da seção Segurança.)
 
+- **Decisões da Fase 2 (plano 005, D1–D16), fechadas pelo Lukas com o Claude do chat** — 2026-12-02:
+  - **Aprovadas como no plano 005:** D1 policies com subconsulta direta em `membro`, sem `SECURITY DEFINER`; D2 `membro`
+    criado só pelo admin; D3 dona sem INSERT/DELETE em `confeitaria`; D6 `vigente_desde` futuro livre e passado até 1 dia;
+    D7 grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; UPDATE por coluna; INSERT sem `id`/`criado_em`);
+    D8 `enable_signup = false`; D10 `papel in ('dona')`; D11 usuária em N confeitarias; D12 helpers de teste próprios;
+    D13 `nome_curto` em NFC e sem caracteres invisíveis; D15 ataques em pgTAP agora, HTTP na Fase 3; D16 só migrations novas.
+  - **D4 (ajustada) — arquivar em vez de apagar; nome único só entre os NÃO arquivados**, sem diferenciar maiúsculas
+    (índice único parcial `(confeitaria_id, lower(nome)) where arquivado_em is null`), em `ingrediente`, `receita`, `produto`
+    e `categoria`. Estado verificado em 02/12: os três primeiros **já** estão assim desde a Fase 1; `categoria` **não tem**
+    `arquivado_em` e o índice `categoria_nome_unico` vale para todas as linhas → migration nova na Fase 2 (coluna + troca do
+    índice). Na tela (Fase 4): criar um nome que já existe arquivado → oferecer **restaurar**; restaurar quando já existe um
+    ativo com o mesmo nome → recusado pelo índice, com mensagem clara (o banco devolve 23505; a tela traduz).
+    DELETE para a dona: só `receita_ingrediente` e `custo_fixo` (`custo_fixo` não tem arquivamento nem nada aponta para ele;
+    continua com nome único em todas as linhas). **A confirmar com o Lukas:** `categoria` passou de "DELETE permitido" (plano)
+    para "só arquivar" por entrar na lista de arquivamento — escolhida a opção mais segura.
+    Motivo: apagar quebra histórico; nome único só entre ativos deixa reaproveitar o nome de algo arquivado.
+  - **D5 (substituída) — preço PODE ser editado, com registro de correções imutável.** Cada UPDATE em `ingrediente_preco`
+    grava, por trigger, uma linha em `ingrediente_preco_correcao` (valor antigo, valor novo, quem = `auth.uid()`, quando = `now()`),
+    preenchida só pelo banco. Ninguém edita nem apaga esse registro: sem grant/policy de UPDATE/DELETE para `authenticated` e
+    trigger que recusa UPDATE, DELETE e TRUNCATE para todos. Antes de salvar, a tela mostra o impacto ("muda o custo de X receitas
+    e Y produtos"), lido de uma view com `security_invoker`. **Desfazer** pela tela por 30 dias (Fase 4) = nova correção de volta
+    ao valor antigo (também registrada); o registro fica para sempre. Vendas já lançadas **não mudam**: a venda guarda o snapshot
+    de preço/custo/taxa por trigger (decisão de 01/12); teste disso entra na Fase 6, quando `venda` existir.
+    Plano anterior ("só SELECT e INSERT; corrigir = lançar outro preço") descartado — o registro de correções dá a mesma
+    rastreabilidade (fecha A5) sem obrigar a dona a entender histórico para consertar um erro de digitação.
+  - **D9 (ajustada) — senha mínima de 12 caracteres, SEM exigir tipos de caractere** (`password_requirements = ""`).
+    Teto: o pedido era 128, mas **o teto real é 72 bytes**, medido no Auth local (GoTrue v2.198.0) em 02/12: 72 bytes passa,
+    73 é recusado com `Password cannot be longer than 72 characters` (o bcrypt só usa 72 bytes). A mensagem diz "characters",
+    mas a conta é em **bytes UTF-8**: 36 "é" (72 bytes) passam e 37 "é" (74 bytes) são recusados. **Vale 72 bytes**; a tela
+    (Fase 3/4) conta bytes, não letras, e avisa antes de enviar. Motivo: comprimento protege mais que regra de símbolo, e regra de
+    símbolo empurra para senha previsível (recomendação atual do NIST SP 800-63B).
+  - **D14 (aprovada) — GraphQL desligado** (tirar `graphql_public` de `[api] schemas`). **Regra geral: nenhuma porta ou API sem
+    uso fica ligada** — cada serviço do `config.toml` ligado precisa de um motivo escrito ao lado. Motivo: superfície de ataque.
+
 ## Segurança
 - **Nunca confiar no frontend**; validação em 3 camadas (front = conforto, Worker = formato, banco = garantia) — lição do vídeo hacker vs vibecoders — 2026-12-01
 - **Supabase Auth; cadastro público desativado no MVP** (contas por convite) — auth pronta e sem criação de contas em massa — 2026-12-01
