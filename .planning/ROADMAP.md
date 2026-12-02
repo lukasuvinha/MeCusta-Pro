@@ -1,0 +1,185 @@
+# Roadmap: MeCusta Pro
+
+> **Fonte da verdade das FASES e do PROGRESSO** (desde 2026-12-02, instalação do GSD — ver `Claude-Outputs/006-gsd-instalacao-e-uso.md`).
+> `Claude-Outputs/ROADMAP.md` aponta para cá. Decisões: `Claude-Outputs/DECISOES.md`. Regras: `CLAUDE.md` da raiz.
+> Cada fase segue o ciclo do CLAUDE.md global: discutir → planejar → executar → verificar → auditar.
+> Nenhuma fase fecha com teste falhando nem com achado CRÍTICO/ALTO aberto na auditoria.
+
+## Overview
+
+Transformar a planilha de precificação da <CONFEITARIA-PILOTO> em um app web multi-confeitaria (Supabase + Astro SSR + Svelte
+na Cloudflare). As Fases 0–2 são só banco (e o próprio roteiro de estudo de SQL/Postgres do Lukas); a Fase 3 entrega o
+esqueleto do app e o primeiro deploy; as Fases 4–8 entregam os módulos da planilha; a Fase 9 é o polimento visual.
+Numeração igual à do roadmap original (0–9). A Etapa C (correções da auditoria 004) entrou como fase 1.1.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (0–9): fases do roadmap original
+- Decimal phases (1.1): inserções urgentes (marcadas com INSERTED)
+
+- [x] **Phase 0: Planejamento** - ESCOPO, CLAUDE.md, DECISOES, ROADMAP
+- [ ] **Phase 1: Fundação do banco** - (executada; falta validar a auditoria) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
+- [ ] **Phase 1.1: Correções da auditoria 004 (INSERTED)** - Etapa C: corrigir os achados aprovados de A1–A13 (teste do ataque primeiro)
+- [ ] **Phase 2: Multi-confeitaria e segurança** - `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
+- [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
+- [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
+- [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa
+- [ ] **Phase 6: Vendas e painel** - venda com snapshot por trigger e idempotência por lote; lista do mês; painel com meta
+- [ ] **Phase 7: Combos** - combos sem limite de itens; economia do cliente; desconto por quantidade
+- [ ] **Phase 8: Robustez** - CSV seguro, PWA instalável, `pg_dump` agendado, Playwright nos fluxos principais
+- [ ] **Phase 9: Polimento visual** - Material You completo, animações, estados vazios, onboarding
+
+## Phase Details
+
+### Phase 0: Planejamento
+**Goal**: Escopo, regras, decisões e roadmap escritos e aprovados
+**Depends on**: Nothing (first phase)
+**Requirements**: (nenhum requisito de produto)
+**Estudo do Lukas**: —
+**Success Criteria** (what must be TRUE):
+  1. ESCOPO, CLAUDE.md, DECISOES e ROADMAP existem e foram aprovados pelo Lukas
+**Plans**: concluída fora do GSD (2026-12-01)
+
+### Phase 1: Fundação do banco
+**Goal**: Banco com todas as tabelas de cadastro, regras no próprio banco e os números da planilha v1 conferidos por teste
+**Depends on**: Phase 0
+**Requirements**: DB-01, DB-02, DB-03, DB-04, DB-05, DB-06, DB-07
+**Estudo do Lukas**: CREATE TABLE, tipos, PK/FK, constraints, N:N, views, JOIN, GROUP BY, agregações
+**Success Criteria** (what must be TRUE):
+  1. `npx supabase db reset` do zero sem erro e `npx supabase test db` 193/193
+  2. Os 6 produtos da planilha v1 batem com `round(x, 2)` (inclusive 4,15 e não 4,16)
+  3. Toda tabela com RLS ligado e toda view com `security_invoker` (meta-testes)
+  4. `anon`/`authenticated` não leem nem gravam nada (sem policies)
+**Plans**: concluída fora do GSD (2026-12-02) — plano `Claude-Outputs/001-fase1-plano.md`, relatório `004-fase1-etapa-b.md`,
+auditoria `004-auditoria-fase1.md` (aguardando validação), firewall `002-t0-ambiente-e-firewall.md`
+
+### Phase 1.1: Correções da auditoria 004 (INSERTED)
+**Goal**: Achados da auditoria da Fase 1 aprovados pelo Lukas corrigidos, cada um com o teste do ataque escrito antes da correção
+**Depends on**: Phase 1
+**Requirements**: SEC-AUD-01
+**Estudo do Lukas**: grants, TRUNCATE × RLS, privilégio MAINTAIN, teste de regressão de segurança
+**Success Criteria** (what must be TRUE):
+  1. Cada achado aprovado tem um teste que reproduzia o ataque e agora passa
+  2. Achados adiados estão marcados como "adiado para a Fase 2" com motivo
+  3. Suíte inteira verde
+**Plans**: TBD — escopo depende da validação de A1–A13 (muitas correções já estão planejadas na Fase 2: A1–A7, A9, A10)
+
+### Phase 2: Multi-confeitaria e segurança
+**Goal**: Cada dona vê e mexe só na própria confeitaria; visitante não vê nada; cadastro fechado
+**Depends on**: Phase 1.1
+**Requirements**: SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09, SEC-10
+**Estudo do Lukas**: RLS, policies, roles, `auth.uid()`, grants por coluna, `SECURITY DEFINER`, segurança no banco
+**Success Criteria** (what must be TRUE):
+  1. Os 15 casos de abuso do plano 005 (seção 4) têm teste passando, com usuárias reais Ana (A), Bia (B) e Caio (sem vínculo)
+  2. Meta-testes: toda tabela com policy de SELECT `to authenticated`; nenhuma policy para `public`/`anon`; `anon` sem privilégios;
+     `authenticated` sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN
+  3. Gabarito da planilha confere lido como a Ana
+  4. Correção de preço grava registro imutável (D5); categoria arquivável (D4)
+  5. `enable_signup = false`, senha 12 (teto 72 bytes), GraphQL desligado
+**Plans**: entrada = `Claude-Outputs/005-fase2-plano.md` (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
+`.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
+
+### Phase 3: Esqueleto do app + 1º deploy
+**Goal**: App no ar com login/logout e a navegação de 4 destinos, no visual do MeCusta
+**Depends on**: Phase 2
+**Requirements**: APP-01, APP-02, APP-03, APP-04
+**Estudo do Lukas**: sessão e cookies, SSR, variáveis de ambiente, deploy
+**Success Criteria** (what must be TRUE):
+  1. `src/styles/tokens.css` gerado de `Claude-Outputs/design-system/tokens.json` (claro/escuro) com fontes hospedadas no app
+  2. Dona faz login e logout; sessão não sobrevive ao logout; cookie não legível por JavaScript
+  3. Layout responsivo (barra < 600 px, trilho 600–1199, menu ≥ 1200) testado em 390 e 1366 px, claro e escuro
+  4. Deploy na Cloudflare apontando para o Supabase Cloud (`db push` e `wrangler deploy` só com pedido explícito)
+**Plans**: TBD
+
+### Phase 4: Cadastros
+**Goal**: Dona cadastra ingredientes (com histórico e correção de preço), receitas e composição pelo celular e pelo PC
+**Depends on**: Phase 3
+**Requirements**: CAD-01, CAD-02, CAD-03, CAD-04
+**Estudo do Lukas**: formulários, validação em camadas, INSERT/UPDATE
+**Success Criteria** (what must be TRUE):
+  1. Criar nome que já existe arquivado oferece restaurar; restaurar com conflito é recusado com mensagem clara
+  2. Corrigir preço mostra o impacto ("muda o custo de X receitas e Y produtos") e pode ser desfeito por 30 dias
+  3. Receita com ingrediente sem preço aparece sinalizada, sem custo inventado
+**Plans**: TBD
+
+### Phase 5: Custos e precificação
+**Goal**: Dona vê custo, preço sugerido, lucro, markup real, preço no cartão e caixa de cada produto
+**Depends on**: Phase 4
+**Requirements**: PRC-01, PRC-02, PRC-03
+**Estudo do Lukas**: views no front, formatação BR
+**Success Criteria** (what must be TRUE):
+  1. Os números na tela batem com a planilha v1 (formatação R$ 1.234,56 · 3,5%)
+  2. Configurações da confeitaria (markup, taxa, produção, meta) editáveis e refletidas nos preços
+**Plans**: TBD
+
+### Phase 6: Vendas e painel
+**Goal**: Dona lança as vendas do dia em lote e acompanha a meta do mês
+**Depends on**: Phase 5
+**Requirements**: VEN-01, VEN-02, VEN-03, VEN-04
+**Estudo do Lukas**: triggers, transações, idempotência, datas/fuso
+**Success Criteria** (what must be TRUE):
+  1. Venda grava snapshot de preço/custo/taxa por trigger; mudar o preço depois não altera vendas antigas
+  2. Lote gravado em transação única com uma chave de idempotência por lote (duplo toque não duplica)
+  3. Painel do mês com faturamento, lucro e meta, no fuso `America/Sao_Paulo`
+**Plans**: TBD
+
+### Phase 7: Combos
+**Goal**: Combos com quantos produtos a dona quiser, mostrando a economia do cliente
+**Depends on**: Phase 6
+**Requirements**: CMB-01, CMB-02
+**Estudo do Lukas**: modelagem N:N 2, cálculos agregados
+**Success Criteria** (what must be TRUE):
+  1. Combo sem limite de itens, com preço e economia calculados por view
+  2. Desconto por quantidade conforme a decisão pendente da Fase 7
+**Plans**: TBD
+
+### Phase 8: Robustez
+**Goal**: Dados exportáveis e com backup; app instalável; fluxos principais cobertos por e2e
+**Depends on**: Phase 7
+**Requirements**: ROB-01, ROB-02, ROB-03, ROB-04
+**Estudo do Lukas**: backup/restore, cron, e2e
+**Success Criteria** (what must be TRUE):
+  1. CSV exportado neutraliza fórmulas (`=`, `+`, `-`, `@`)
+  2. `pg_dump` agendado no servidor e restore testado
+  3. PWA instalável; Playwright nos fluxos principais
+**Plans**: TBD
+
+### Phase 9: Polimento visual
+**Goal**: Visual completo do MeCusta, com animações, estados vazios e onboarding, sem perder acessibilidade
+**Depends on**: Phase 8
+**Requirements**: VIS-01, VIS-02
+**Estudo do Lukas**: design e acessibilidade
+**Success Criteria** (what must be TRUE):
+  1. Contraste AA nos dois temas e foco visível em todo controle
+  2. Estados vazios e onboarding em todas as telas
+**Plans**: TBD
+
+Depois da Fase 9: auditoria final do MVP ("aja como atacante" no sistema inteiro + revisão manual da lógica de negócio).
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 0 → 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 0. Planejamento | 1/1 | Complete | 2026-12-01 |
+| 1. Fundação do banco | 1/1 | In Progress | executada em 2026-12-02; aguarda validação da auditoria |
+| 1.1. Correções da auditoria 004 | 0/TBD | Not started | - |
+| 2. Multi-confeitaria e segurança | 0/TBD | Not started | - |
+| 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
+| 4. Cadastros | 0/TBD | Not started | - |
+| 5. Custos e precificação | 0/TBD | Not started | - |
+| 6. Vendas e painel | 0/TBD | Not started | - |
+| 7. Combos | 0/TBD | Not started | - |
+| 8. Robustez | 0/TBD | Not started | - |
+| 9. Polimento visual | 0/TBD | Not started | - |
+
+## Depois do MVP (sem compromisso)
+- Mais de um usuário por confeitaria (ajudante com permissão limitada).
+- Cadastro aberto com onboarding (criar a confeitaria no primeiro login).
+- Embalagens como itens com custo próprio.
+- Lucro médio ponderado pelas vendas.
+- Importar a planilha existente.
+- Integração com o cardápio digital (produtos e preços vindos daqui).

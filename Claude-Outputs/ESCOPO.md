@@ -126,7 +126,7 @@ A planilha `Planilha_Precificacao_Confeitaria_Venda_v1` tem 8 abas. Cada uma vir
 
 | | Desenvolvimento | Produção |
 |---|---|---|
-| Onde | servidor (homelab) | Supabase Cloud + Cloudflare |
+| Onde | servidor de desenvolvimento (homelab) | Supabase Cloud + Cloudflare |
 | Banco/Auth | Supabase CLI (`supabase start`, Docker) | Projeto no Supabase Cloud |
 | Front | `astro dev` (acessível na LAN para testar no celular) | Worker na Cloudflare |
 | O que muda | Só variáveis de ambiente (`.env` / secrets do Worker) | idem |
@@ -140,7 +140,7 @@ projeto é reproduzível. `supabase db push` aplica as mesmas migrations na nuve
 - **Plano Free do Supabase pausa o projeto após ~7 dias sem atividade** e limita a 2 projetos ativos.
   Para o <USUARIO> (uso semanal) é aceitável. Se virar produto, o plano Pro (US$ 25/mês por projeto) entra no preço.
 - **Backup:** não contar com o plano grátis. Fazer `pg_dump` agendado a partir do servidor (bom exercício de DevOps).
-- **O servidor nunca serve produção** nem fica exposto na internet. O Studio local só funciona na LAN.
+- **O servidor de desenvolvimento nunca serve produção** nem fica exposto na internet. O Studio local só funciona na LAN.
 
 ---
 
@@ -303,7 +303,7 @@ cobra barato, e o Pro resolve. O nome pode mudar, então a arquitetura isola a m
 ---
 
 ## 11. Critério de pronto do MVP
-O <USUARIO> consegue, sozinha e no celular, cadastrar ingredientes e receitas, ver o preço sugerido,
+O <USUARIO> consegue, sem ajuda e no celular, cadastrar ingredientes e receitas, ver o preço sugerido,
 registrar as vendas do mês e acompanhar a meta. Os números batem com a planilha, todos os casos
 de abuso da seção 6 têm teste passando e a auditoria final não tem achado CRÍTICO ou ALTO aberto.
 

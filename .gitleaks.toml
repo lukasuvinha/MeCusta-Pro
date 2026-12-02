@@ -1,0 +1,28 @@
+# Configuração do gitleaks (scanner de segredos) para este repositório.
+# Usada pelo hook de pre-commit (infra/git-hooks/pre-commit) e pela varredura manual:
+#   gitleaks git . --log-opts="--all" --redact
+#
+# Partimos das regras padrão do gitleaks e liberamos SÓ as chaves padrão do Supabase LOCAL.
+# Por que essas chaves podem aparecer no repositório:
+#   - São iguais em TODA instalação do Supabase CLI (estão na documentação oficial e no código do CLI);
+#   - Só funcionam no Supabase que roda na máquina de desenvolvimento (localhost), que guarda dados fictícios
+#     e tem as portas fechadas para a rede (infra/dev/servidor/);
+#   - Os dois JWT são do modo demo ("iss": "supabase-demo"), assinados com o segredo padrão público abaixo.
+# Produção (Supabase Cloud) usa chaves diferentes, que NUNCA entram no git: ficam em .env (ignorado) e
+# nos segredos da Cloudflare. Se o gitleaks acusar qualquer outra chave, trate como vazamento real.
+#
+# A allowlist casa o VALOR EXATO (^...$), não um padrão: uma chave parecida, mas diferente, continua barrada.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Chaves padrão públicas do Supabase CLI local (iguais em toda instalação)"
+regexTarget = "secret"
+regexes = [
+  '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9\.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0$''',          # anon (JWT demo)
+  '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0\.EGIM96RAZx35lJzdJsyH\-qQwv8Hdp7fsn3W0YpN81IU$''',  # service_role (JWT demo) — só vale no localhost
+  '''^super\-secret\-jwt\-token\-with\-at\-least\-32\-characters\-long$''',        # segredo JWT padrão do modo demo
+  '''^sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH$''',   # chave publicável padrão local
+  '''^sb_secret_N7UND0UgjKTVK\-Uodkm0Hg_xSvEMPvz$''',        # chave secreta padrão local
+]

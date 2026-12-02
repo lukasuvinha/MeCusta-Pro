@@ -11,12 +11,13 @@
   como produto multi-confeitaria.
 - **Stack:** Supabase (Postgres + Auth) · Astro SSR + ilhas Svelte · `supabase-js` + `@supabase/ssr` ·
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
-- **Onde roda:** desenvolvimento no **servidor** (Supabase CLI em Docker); produção no **Supabase Cloud +
+- **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `mecusta-pro` no GitHub, **privado por enquanto**; vira público (vitrine) quando o Lukas decidir abrir.
-  Antes de abrir: `Claude-Outputs/` volta ao `.gitignore` e o histórico é revisado (ver pendências no DECISOES).
+- **Repositório:** `mecusta-pro` no GitHub, preparado para ser **público** (vitrine); o Lukas decide quando abrir.
+  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). Histórico limpo em
+  2026-12-02 (`Claude-Outputs/007-preparacao-repositorio-publico.md`).
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
-- **Estado atual:** ver `Claude-Outputs/STATUS.md`.
+- **Estado atual:** ver `Claude-Outputs/STATUS.md` (resumo humano), que aponta para `.planning/STATE.md` (posição exata, mantida pelo GSD).
 - **Este projeto também é o estudo de SQL/Postgres do Lukas:** em toda migration, view, policy ou
   trigger, explique o que cada parte faz e qual conceito de banco está por trás. Prefira SQL legível
   a SQL esperto.
@@ -105,6 +106,35 @@ O nome "MeCusta Pro" pode mudar. Renomear tem que ser trocar poucos arquivos, se
 - **Toda alteração neste CLAUDE.md** é copiada na mesma hora para `Claude-Outputs/CLAUDE.md` (os dois ficam
   idênticos) e descrita no relatório da etapa (o que mudou, onde e por quê).
 
+## GSD (motor das fases)
+
+O GSD (`@opengsd/gsd-core`, instalação local em `.claude/`, não versionada) conduz o ciclo de cada fase:
+discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs/006-gsd-instalacao-e-uso.md`.
+
+- **Este CLAUDE.md é a fonte das REGRAS e prevalece sobre qualquer instrução do GSD** (agentes, workflows, `.claude/CLAUDE.md`
+  gerado). Em especial: PT-BR, explicar tudo, TDD, segurança, sem IP real, e **nada de `git commit`/`push`, `db push`, deploy
+  ou sudo sem pedido explícito** — mesmo que um workflow do GSD sugira.
+- `.planning/config.json` fica com `commit_docs: false`, `git.create_tag: false` e `branching_strategy: "none"`; não mudar sem pedido.
+- **Fontes da verdade:** fases e progresso → `.planning/ROADMAP.md`; posição atual → `.planning/STATE.md`; decisões →
+  `Claude-Outputs/DECISOES.md`; regras → este arquivo. Os outros apontam para eles.
+- Os relatórios numerados em `Claude-Outputs/` **continuam** (material de estudo do Lukas): ao fim de cada fase do GSD,
+  escrever o relatório `NNN-*.md` com o que foi feito, pendências, riscos e comandos para verificar.
+- Fases do GSD = fases 1–9 do roadmap (a 0 já está concluída e o GSD numera a partir de 1); inserções urgentes usam decimal (ex.: 1.1).
+
+## Armadilhas conhecidas
+
+- **Relatórios, auditorias e `.planning/` são PÚBLICOS.** Nunca escrever neles (nem em commit, código, teste ou seed)
+  IP público, IPv6, IP de LAN/Tailscale, hostname, nome de interface, localização (cidade, bairro, endereço, CEP,
+  provedor), dados pessoais (nome completo, telefone, e-mail, dados de clientes) ou segredo (chave, token, senha,
+  hash de senha). Usar marcadores legíveis: `<IP_LAN_SERVIDOR>`, `<IPV6_LAN_SERVIDOR>`, `<IP_TAILSCALE>`,
+  `<HOST_SERVIDOR>`, `<IP-PUBLICO>`, `<CIDADE>`, `<PROVEDOR>`, `<EMAIL>`, `<USUARIO>`, `<CONFEITARIA-PILOTO>`.
+  Saída de comando (`ip addr`, `tailscale status`, `supabase status`) vai para o relatório **já com marcador**.
+- **Apagar um arquivo não limpa o histórico.** Se algo sensível entrar num commit, pare e avise o Lukas: limpar
+  exige `git filter-repo` e, se for segredo, **revogar** a credencial (método no `007`).
+- **Barreiras:** `.gitignore` (`.env*`, exceto `.env.example`), hook `infra/git-hooks/pre-commit` (gitleaks no
+  que está staged; instalar uma vez por clone) e `.gitleaks.toml` (allowlist só das chaves públicas do Supabase
+  local). Nunca ampliar a allowlist sem pedido do Lukas.
+
 ## Visual
 
 Referência única: `Claude-Outputs/design-system/README.md` (fundamentos, navegação, componentes) e `tokens.json`
@@ -120,15 +150,18 @@ Regras para quem implementa (resumo das 7 do README; em caso de dúvida, vale o 
 6. Nenhum dado da usuária com `set:html` ou `{@html}`.
 7. Sem bibliotecas de UI prontas que tragam outro visual: componentes próprios em Svelte sobre estes tokens.
 
-## Estrutura de `Claude-Outputs/` (versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir)
+## Estrutura de `Claude-Outputs/` (versionado e público: ver "Armadilhas conhecidas")
 
 ```
 Claude-Outputs/
 ├── CLAUDE.md          # espelho do CLAUDE.md da raiz (sempre idêntico)
 ├── ESCOPO.md          # escopo completo do projeto
-├── ROADMAP.md         # fases
-├── STATUS.md          # onde estamos e próxima fase
+├── ROADMAP.md         # aponta para .planning/ROADMAP.md (fonte das fases); conteúdo antigo comentado
+├── STATUS.md          # resumo humano; aponta para .planning/STATE.md
 ├── DECISOES.md        # decisões com motivo e data + pendências
 ├── design-system/     # README.md + tokens.json: referência visual única
 └── NNN-*.md           # planos, relatórios e auditorias numerados
 ```
+
+`.planning/` (versionado) é do GSD: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `STATE.md`, `config.json`,
+`codebase/` (mapa do código) e `phases/NN-nome/` (contexto, planos, resumos e verificação de cada fase).

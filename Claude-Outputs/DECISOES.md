@@ -22,7 +22,7 @@
 - **Front em Astro SSR + ilhas Svelte na Cloudflare Workers** — mesma base do cardápio e do MeCusta — 2026-12-01
 - **Acesso a dados via `supabase-js` (+ `@supabase/ssr`) com o token da usuária**, e não Hyperdrive — o RLS decide no banco, mesmo que front ou Worker errem; Hyperdrive conecta como "servidor" e facilita escapar do RLS — 2026-12-01
 - **Schema só por migrations versionadas**; nada alterado direto no painel da nuvem — garante que local e produção sejam iguais e reproduzíveis — 2026-12-01
-- **O servidor nunca serve produção nem fica exposto na internet** — homelab é laboratório; expor contraria a defesa em profundidade — 2026-12-01
+- **O servidor de desenvolvimento nunca serve produção nem fica exposto na internet** — homelab é laboratório; expor contraria a defesa em profundidade — 2026-12-01
 - **Plano Free do Supabase no início** — uso semanal do <USUARIO> evita a pausa por inatividade; Pro (US$ 25/mês) só se virar produto — 2026-12-01
 - **Backup próprio por `pg_dump` agendado no servidor** — não depender do plano grátis — 2026-12-01
 
@@ -54,6 +54,41 @@
   - D12 grants padrão mantidos na Fase 1 (RLS sem policy bloqueia); revisão na Fase 2 (ver auditoria 004, A1/A2/A7).
   - (D8 virou as decisões de rede da seção Segurança.)
 
+- **Decisões da Fase 2 (plano 005, D1–D16), fechadas pelo Lukas com o Claude do chat** — 2026-12-02:
+  - **Aprovadas como no plano 005:** D1 policies com subconsulta direta em `membro`, sem `SECURITY DEFINER`; D2 `membro`
+    criado só pelo admin; D3 dona sem INSERT/DELETE em `confeitaria`; D6 `vigente_desde` futuro livre e passado até 1 dia;
+    D7 grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; UPDATE por coluna; INSERT sem `id`/`criado_em`);
+    D8 `enable_signup = false`; D10 `papel in ('dona')`; D11 usuária em N confeitarias; D12 helpers de teste próprios;
+    D13 `nome_curto` em NFC e sem caracteres invisíveis; D15 ataques em pgTAP agora, HTTP na Fase 3; D16 só migrations novas.
+  - **D4 (ajustada) — arquivar em vez de apagar; nome único só entre os NÃO arquivados**, sem diferenciar maiúsculas
+    (índice único parcial `(confeitaria_id, lower(nome)) where arquivado_em is null`), em `ingrediente`, `receita`, `produto`
+    e `categoria`. Estado verificado em 02/12: os três primeiros **já** estão assim desde a Fase 1; `categoria` **não tem**
+    `arquivado_em` e o índice `categoria_nome_unico` vale para todas as linhas → migration nova na Fase 2 (coluna + troca do
+    índice). Na tela (Fase 4): criar um nome que já existe arquivado → oferecer **restaurar**; restaurar quando já existe um
+    ativo com o mesmo nome → recusado pelo índice, com mensagem clara (o banco devolve 23505; a tela traduz).
+    DELETE para a dona: só `receita_ingrediente` e `custo_fixo` (`custo_fixo` não tem arquivamento nem nada aponta para ele;
+    continua com nome único em todas as linhas). `categoria` passou de "DELETE permitido" (plano) para "só arquivar" por entrar
+    na lista de arquivamento — **aprovado pelo Lukas em 2026-12-02**.
+    Motivo: apagar quebra histórico; nome único só entre ativos deixa reaproveitar o nome de algo arquivado.
+  - **D5 (substituída) — preço PODE ser editado, com registro de correções imutável.** Cada UPDATE em `ingrediente_preco`
+    grava, por trigger, uma linha em `ingrediente_preco_correcao` (valor antigo, valor novo, quem = `auth.uid()`, quando = `now()`),
+    preenchida só pelo banco. A FK de `ingrediente_preco_correcao` para o ingrediente/preço é **`RESTRICT`** (ingrediente com
+    correção nunca é apagado, só arquivado) — **aprovado pelo Lukas em 2026-12-02**. Ninguém edita nem apaga esse registro: sem grant/policy de UPDATE/DELETE para `authenticated` e
+    trigger que recusa UPDATE, DELETE e TRUNCATE para todos. Antes de salvar, a tela mostra o impacto ("muda o custo de X receitas
+    e Y produtos"), lido de uma view com `security_invoker`. **Desfazer** pela tela por 30 dias (Fase 4) = nova correção de volta
+    ao valor antigo (também registrada); o registro fica para sempre. Vendas já lançadas **não mudam**: a venda guarda o snapshot
+    de preço/custo/taxa por trigger (decisão de 01/12); teste disso entra na Fase 6, quando `venda` existir.
+    Plano anterior ("só SELECT e INSERT; corrigir = lançar outro preço") descartado — o registro de correções dá a mesma
+    rastreabilidade (fecha A5) sem obrigar a dona a entender histórico para consertar um erro de digitação.
+  - **D9 (ajustada) — senha mínima de 12 caracteres, SEM exigir tipos de caractere** (`password_requirements = ""`).
+    Teto: o pedido era 128, mas **o teto real é 72 bytes**, medido no Auth local (GoTrue v2.198.0) em 02/12: 72 bytes passa,
+    73 é recusado com `Password cannot be longer than 72 characters` (o bcrypt só usa 72 bytes). A mensagem diz "characters",
+    mas a conta é em **bytes UTF-8**: 36 "é" (72 bytes) passam e 37 "é" (74 bytes) são recusados. **Vale 72 bytes**; a tela
+    (Fase 3/4) conta bytes, não letras, e avisa antes de enviar. Motivo: comprimento protege mais que regra de símbolo, e regra de
+    símbolo empurra para senha previsível (recomendação atual do NIST SP 800-63B).
+  - **D14 (aprovada) — GraphQL desligado** (tirar `graphql_public` de `[api] schemas`). **Regra geral: nenhuma porta ou API sem
+    uso fica ligada** — cada serviço do `config.toml` ligado precisa de um motivo escrito ao lado. Motivo: superfície de ataque.
+
 ## Segurança
 - **Nunca confiar no frontend**; validação em 3 camadas (front = conforto, Worker = formato, banco = garantia) — lição do vídeo hacker vs vibecoders — 2026-12-01
 - **Supabase Auth; cadastro público desativado no MVP** (contas por convite) — auth pronta e sem criação de contas em massa — 2026-12-01
@@ -72,6 +107,40 @@
 - **Navegação com 4 destinos**: Início · Vendas · Cardápio (abas Produtos | Combos) · Cadastros (Receitas, Ingredientes, Custos fixos). Configurações e conta no topo (celular) ou no rodapé do menu (PC). Barra inferior < 600 px, trilho 600–1199 px, menu lateral ≥ 1200 px (Material 3 adaptativo) — os mesmos destinos em qualquer tela; o que a dona faz todo dia (vender, ver a meta) fica a um toque — 2026-12-02
 - **Venda lançada em lista**: uma ou várias vendas no mesmo fluxo, gravadas numa **transação única** com **uma chave de idempotência por lote** — no fim do dia o <USUARIO> lança várias vendas de uma vez; tudo-ou-nada evita lote pela metade, e a chave por lote evita duplicar o lote inteiro num duplo toque/reenvio — 2026-12-02
 
+## Processo e ferramentas
+- **GSD (`@opengsd/gsd-core` 1.24.0) como motor das fases**, instalado só neste projeto (`--claude --local`) — dá estrutura e
+  comandos para discutir/planejar/executar/verificar cada fase; o `CLAUDE.md` da raiz continua sendo a fonte das REGRAS e
+  prevalece sobre o GSD; `DECISOES.md` e os relatórios numerados continuam (material de estudo) — 2026-12-02
+- **Fontes da verdade únicas:** fases/progresso → `.planning/ROADMAP.md`; posição atual → `.planning/STATE.md`; decisões →
+  este arquivo; regras → `CLAUDE.md`. `Claude-Outputs/ROADMAP.md` virou apontador (conteúdo antigo comentado) e `STATUS.md`
+  virou resumo humano que aponta para o `STATE.md` — dois arquivos editáveis sobre o mesmo assunto acabam divergindo — 2026-12-02
+- **GSD sem commits nem tags automáticos** (`commit_docs: false`, `git.create_tag: false`, `branching_strategy: "none"`) —
+  regra do Lukas: commit só com pedido explícito — 2026-12-02
+- **Etapa C (correções da auditoria 004) virou a fase 1.1** do GSD (inserção decimal entre a 1 e a 2) — 2026-12-02
+- **Instalação do GSD (`.claude/`) fora do git** (só `.planning/` é versionado) — são ~880 arquivos de terceiros (~18 MB),
+  reinstaláveis com versão fixa e integridade conferida; contêm caminhos absolutos da máquina e o `settings.local.json` pessoal.
+  **Aprovado pelo Lukas** — 2026-12-02
+- **Node 24 como versão do projeto** (`.nvmrc` = `24`, `"engines": {"node": ">=24"}` no `package.json`) — alinhar com a
+  Cloudflare, cujo Workers Builds usa Node 24 por padrão (informado pelo Lukas), e atender o mínimo do GSD. O Node do sistema
+  continua 22 até o Lukas atualizar; o `engines` só gera aviso no `npm install`, não trava nada — 2026-12-02
+- **Servidor de desenvolvimento chamado só de "servidor" nos arquivos versionados** (pasta `infra/dev/servidor/`, marcadores
+  `<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>`) — o repo será público e o nome antigo era igual ao hostname real da máquina. O serviço
+  systemd já instalado no servidor não foi alterado (ver `infra/dev/servidor/README.md`); o histórico também foi limpo
+  (ver abaixo) — 2026-12-02
+- **Repositório público COM o desenvolvimento visível**, inclusive `Claude-Outputs/` (relatórios e auditorias) e
+  `.planning/` — substitui o plano antigo de devolver `Claude-Outputs/` ao `.gitignore`. Motivo: o método (planejar, testar,
+  auditar) é parte da vitrine. Consequência: tudo nesses arquivos é público (CLAUDE.md, "Armadilhas conhecidas") — 2026-12-02
+- **Histórico do git reescrito com `git filter-repo`** (`--replace-text`, `--replace-message`, `--path-rename`): IPs de
+  LAN/Tailscale, IPv6 privado, interface, hostname e nome da cliente trocados por marcadores em TODOS os commits; backup
+  espelho fora do repo; arquivo de substituições fora do repo (contém os valores reais). Varredura final limpa. Detalhes e
+  prova: `007-preparacao-repositorio-publico.md` — 2026-12-02
+- **Nome real da cliente e do negócio viram marcadores** `<USUARIO>` e `<CONFEITARIA-PILOTO>` (pedido do Lukas: genérico e
+  profissional) — 2026-12-02
+- **E-mail pessoal mantido nos metadados dos commits** (autor/committer) — decisão do Lukas; só listado no `007` — 2026-12-02
+- **Seed e gabarito (planilha v1) são dados de exemplo/modelo**, não da cliente (confirmado pelo Lukas): ficam como estão — 2026-12-02
+- **gitleaks como barreira contra segredo** (`.gitleaks.toml` com allowlist por valor exato só das chaves públicas do
+  Supabase local + hook de pre-commit em `infra/git-hooks/`, falha fechada sem gitleaks) — 2026-12-02
+
 ## Pendências (decidir na fase indicada)
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
 - [ ] **Venda no cartão:** o faturamento registra o preço praticado (como a planilha) ou o preço no cartão quando ela repassa a taxa? — Fase 6
@@ -82,6 +151,14 @@
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
 - [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
-- [ ] **Antes de abrir o repositório:** devolver `Claude-Outputs/` ao `.gitignore` (e `git rm -r --cached`), revisar o histórico inteiro (o commit `640ee11` tem IPs, interface e hostname reais da rede de casa no 002; limpar com `git filter-repo` + force push, só com pedido explícito) e conferir que nenhum segredo entrou no git — quando o Lukas decidir abrir
+- [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
+- [ ] **Publicar:** escolher entre force push neste repo (A) ou repo público novo (B) — recomendação e checklist no `007` §8–§9; só com pedido explícito do Lukas
+- [ ] **Achados A1–A13 da auditoria 004 ainda abertos:** decidir se algum é corrigido antes de abrir (recomendação no `007` §6)
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas
+- [x] ~~D4 — `categoria` sem DELETE~~ → **aprovado** em 2026-12-02: categoria só se arquiva (ver D4 em "Dados")
+- [x] ~~D5 — FK do registro de correções~~ → **aprovado** em 2026-12-02: `RESTRICT` (ver D5 em "Dados")
+- [x] ~~GSD — versionar `.claude/`?~~ → **aprovado** em 2026-12-02: fica fora do git
+- [x] ~~Node 24/npm 10~~ → resolvido em 2026-12-02: projeto declara Node 24 (`.nvmrc` + `engines`); **atualizar o Node do sistema fica com o Lukas**
+- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima)
+- [x] ~~Serviço systemd do firewall após a troca de pasta~~ → nada a fazer agora: o serviço instalado roda as **cópias** em `/usr/local/sbin/` e `/etc/systemd/system/`, não os arquivos do repo. Só se o script mudar é preciso reinstalar, já a partir de `infra/dev/servidor/` (README de lá) — 2026-12-02
