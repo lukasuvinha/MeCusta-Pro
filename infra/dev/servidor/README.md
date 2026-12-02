@@ -50,6 +50,11 @@ Docker que tentem usar a porta publicada no IP do host. Se precisar liberar algu
 
 ## Instalar
 
+> **Caminho mudou em 2026-12-02:** esta pasta se chamava `infra/dev/<nome antigo do servidor>/` e virou `infra/dev/servidor/`.
+> O serviço já instalado **não precisa de nada**: o systemd roda as cópias em `/usr/local/sbin/` e
+> `/etc/systemd/system/`, não os arquivos do repositório. Só reinstale (comandos abaixo, já com o caminho novo) se
+> o script ou a unit mudarem. Depois de reinstalar, rode `daemon-reload` e `restart` do serviço e confira com `status`.
+
 Na raiz do repositório, no servidor:
 
 ```bash

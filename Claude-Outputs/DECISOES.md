@@ -22,7 +22,7 @@
 - **Front em Astro SSR + ilhas Svelte na Cloudflare Workers** — mesma base do cardápio e do MeCusta — 2026-12-01
 - **Acesso a dados via `supabase-js` (+ `@supabase/ssr`) com o token da usuária**, e não Hyperdrive — o RLS decide no banco, mesmo que front ou Worker errem; Hyperdrive conecta como "servidor" e facilita escapar do RLS — 2026-12-01
 - **Schema só por migrations versionadas**; nada alterado direto no painel da nuvem — garante que local e produção sejam iguais e reproduzíveis — 2026-12-01
-- **O servidor nunca serve produção nem fica exposto na internet** — homelab é laboratório; expor contraria a defesa em profundidade — 2026-12-01
+- **O servidor de desenvolvimento nunca serve produção nem fica exposto na internet** — homelab é laboratório; expor contraria a defesa em profundidade — 2026-12-01
 - **Plano Free do Supabase no início** — uso semanal do <USUARIO> evita a pausa por inatividade; Pro (US$ 25/mês) só se virar produto — 2026-12-01
 - **Backup próprio por `pg_dump` agendado no servidor** — não depender do plano grátis — 2026-12-01
 
@@ -67,12 +67,13 @@
     índice). Na tela (Fase 4): criar um nome que já existe arquivado → oferecer **restaurar**; restaurar quando já existe um
     ativo com o mesmo nome → recusado pelo índice, com mensagem clara (o banco devolve 23505; a tela traduz).
     DELETE para a dona: só `receita_ingrediente` e `custo_fixo` (`custo_fixo` não tem arquivamento nem nada aponta para ele;
-    continua com nome único em todas as linhas). **A confirmar com o Lukas:** `categoria` passou de "DELETE permitido" (plano)
-    para "só arquivar" por entrar na lista de arquivamento — escolhida a opção mais segura.
+    continua com nome único em todas as linhas). `categoria` passou de "DELETE permitido" (plano) para "só arquivar" por entrar
+    na lista de arquivamento — **aprovado pelo Lukas em 2026-12-02**.
     Motivo: apagar quebra histórico; nome único só entre ativos deixa reaproveitar o nome de algo arquivado.
   - **D5 (substituída) — preço PODE ser editado, com registro de correções imutável.** Cada UPDATE em `ingrediente_preco`
     grava, por trigger, uma linha em `ingrediente_preco_correcao` (valor antigo, valor novo, quem = `auth.uid()`, quando = `now()`),
-    preenchida só pelo banco. Ninguém edita nem apaga esse registro: sem grant/policy de UPDATE/DELETE para `authenticated` e
+    preenchida só pelo banco. A FK de `ingrediente_preco_correcao` para o ingrediente/preço é **`RESTRICT`** (ingrediente com
+    correção nunca é apagado, só arquivado) — **aprovado pelo Lukas em 2026-12-02**. Ninguém edita nem apaga esse registro: sem grant/policy de UPDATE/DELETE para `authenticated` e
     trigger que recusa UPDATE, DELETE e TRUNCATE para todos. Antes de salvar, a tela mostra o impacto ("muda o custo de X receitas
     e Y produtos"), lido de uma view com `security_invoker`. **Desfazer** pela tela por 30 dias (Fase 4) = nova correção de volta
     ao valor antigo (também registrada); o registro fica para sempre. Vendas já lançadas **não mudam**: a venda guarda o snapshot
@@ -118,7 +119,14 @@
 - **Etapa C (correções da auditoria 004) virou a fase 1.1** do GSD (inserção decimal entre a 1 e a 2) — 2026-12-02
 - **Instalação do GSD (`.claude/`) fora do git** (só `.planning/` é versionado) — são ~880 arquivos de terceiros (~18 MB),
   reinstaláveis com versão fixa e integridade conferida; contêm caminhos absolutos da máquina e o `settings.local.json` pessoal.
-  **A confirmar com o Lukas** — 2026-12-02
+  **Aprovado pelo Lukas** — 2026-12-02
+- **Node 24 como versão do projeto** (`.nvmrc` = `24`, `"engines": {"node": ">=24"}` no `package.json`) — alinhar com a
+  Cloudflare, cujo Workers Builds usa Node 24 por padrão (informado pelo Lukas), e atender o mínimo do GSD. O Node do sistema
+  continua 22 até o Lukas atualizar; o `engines` só gera aviso no `npm install`, não trava nada — 2026-12-02
+- **Servidor de desenvolvimento chamado só de "servidor" nos arquivos versionados** (pasta `infra/dev/servidor/`, marcadores
+  `<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>`) — o repo será público e o nome antigo era igual ao hostname real da máquina. O serviço
+  systemd já instalado no servidor não foi alterado (ver `infra/dev/servidor/README.md`); o histórico antigo do git ainda
+  contém o nome (ver pendência de abertura) — 2026-12-02
 
 ## Pendências (decidir na fase indicada)
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
@@ -130,10 +138,12 @@
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
 - [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
-- [ ] **Antes de abrir o repositório:** devolver `Claude-Outputs/` ao `.gitignore` (e `git rm -r --cached`), revisar o histórico inteiro (o commit `640ee11` tem IPs, interface e hostname reais da rede de casa no 002; limpar com `git filter-repo` + force push, só com pedido explícito) e conferir que nenhum segredo entrou no git — quando o Lukas decidir abrir
+- [ ] **Antes de abrir o repositório:** devolver `Claude-Outputs/` ao `.gitignore` (e `git rm -r --cached`), revisar o histórico inteiro (o commit `640ee11` tem IPs, interface e hostname reais da rede de casa no 002; **todos os commits até a troca de 2026-12-02 têm o nome antigo do servidor**, igual ao hostname real, em textos e no caminho da pasta de infra; limpar com `git filter-repo` + force push, só com pedido explícito) e conferir que nenhum segredo entrou no git — quando o Lukas decidir abrir
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas
-- [ ] **D4 — `categoria` sem DELETE?** Escolhido "só arquivar" (mais seguro) ao incluir categoria na lista de arquivamento; o plano original permitia DELETE — confirmar antes da T4b da Fase 2
-- [ ] **D5 — FK do registro de correções:** proposta `RESTRICT` (ingrediente com correção nunca é apagado, só arquivado) — confirmar antes da T5b da Fase 2
-- [ ] **GSD — versionar ou não `.claude/`** (proposta: não versionar) e **Node 24/npm 10** pedidos pelo GSD (o servidor tem Node 22/npm 9.2; atualizar é mexer no sistema, só com pedido) — revisar com o Lukas
-- [ ] **Hostname do servidor:** o nome da pasta `infra/dev/servidor/` e a palavra "servidor" nos documentos são iguais ao hostname real da máquina. Hoje é escolha consciente (nome do servidor no projeto); se quiser esconder também isso, trocar por marcador — revisar com o Lukas
+- [x] ~~D4 — `categoria` sem DELETE~~ → **aprovado** em 2026-12-02: categoria só se arquiva (ver D4 em "Dados")
+- [x] ~~D5 — FK do registro de correções~~ → **aprovado** em 2026-12-02: `RESTRICT` (ver D5 em "Dados")
+- [x] ~~GSD — versionar `.claude/`?~~ → **aprovado** em 2026-12-02: fica fora do git
+- [x] ~~Node 24/npm 10~~ → resolvido em 2026-12-02: projeto declara Node 24 (`.nvmrc` + `engines`); **atualizar o Node do sistema fica com o Lukas**
+- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima)
+- [x] ~~Serviço systemd do firewall após a troca de pasta~~ → nada a fazer agora: o serviço instalado roda as **cópias** em `/usr/local/sbin/` e `/etc/systemd/system/`, não os arquivos do repo. Só se o script mudar é preciso reinstalar, já a partir de `infra/dev/servidor/` (README de lá) — 2026-12-02

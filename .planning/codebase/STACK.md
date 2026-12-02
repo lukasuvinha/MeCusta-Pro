@@ -59,7 +59,7 @@ last_mapped_at: 2026-12-02
 ## Platform Requirements
 
 **Development:**
-- servidor (Linux) com Docker; portas 54320–54329 fechadas para a rede pelo firewall de `infra/dev/servidor/`; acesso de outro PC só por túnel SSH
+- Servidor de desenvolvimento (Linux) com Docker; portas 54320–54329 fechadas para a rede pelo firewall de `infra/dev/servidor/`; acesso de outro PC só por túnel SSH
 
 **Production:**
 - Supabase Cloud + Cloudflare Workers (Fase 3+). `db push` e `wrangler deploy` só com pedido explícito.

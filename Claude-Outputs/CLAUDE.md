@@ -11,7 +11,7 @@
   como produto multi-confeitaria.
 - **Stack:** Supabase (Postgres + Auth) · Astro SSR + ilhas Svelte · `supabase-js` + `@supabase/ssr` ·
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
-- **Onde roda:** desenvolvimento no **servidor** (Supabase CLI em Docker); produção no **Supabase Cloud +
+- **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
 - **Repositório:** `mecusta-pro` no GitHub, **privado por enquanto**; vira público (vitrine) quando o Lukas decidir abrir.
   Antes de abrir: `Claude-Outputs/` volta ao `.gitignore` e o histórico é revisado (ver pendências no DECISOES).

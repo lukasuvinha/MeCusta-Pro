@@ -7,11 +7,11 @@
 
 | Passo | Resultado |
 |---|---|
-| 1. Commit da noite | `1eed55d` na `main` (migrations, seed, testes, firewall, `CLAUDE.md`, `.gitignore`, `package*.json`). Relatórios 003/004/005, STATUS e a remoção de `Claude-Outputs/servidor/` **já estavam** nos seus commits `0c63c02` e `d63c695`. `acompanhamento-noite-claude.md` não existe no disco, então não havia o que excluir. Varredura de IP: 26 valores reais da máquina (IPs, interfaces, hostname) procurados em 41 arquivos; só o hostname aparece, como o nome `servidor` da pasta `infra/dev/servidor/` (ver §8). Suíte 193/193 antes do commit. |
+| 1. Commit da noite | `1eed55d` na `main` (migrations, seed, testes, firewall, `CLAUDE.md`, `.gitignore`, `package*.json`). Relatórios 003/004/005, STATUS e a remoção de `Claude-Outputs/servidor/` **já estavam** nos seus commits `0c63c02` e `d63c695`. `acompanhamento-noite-claude.md` não existe no disco, então não havia o que excluir. Varredura de IP: 26 valores reais da máquina (IPs, interfaces, hostname) procurados em 41 arquivos; só o hostname aparecia, como nome do servidor nos documentos e na pasta de infra (ver §8; trocado por "servidor" em 2026-12-02). Suíte 193/193 antes do commit. |
 | 2. Decisões da Fase 2 | `4858c3b` na `chore/gsd`: DECISOES + plano 005 atualizados (D4, D5, D9, D14 ajustadas; tarefas novas T4b e T5b; caso de abuso 15). |
 | 3. GSD | `@opengsd/gsd-core` **1.24.0**, local, só Claude Code. Onboard feito: mapa do código, PROJECT, REQUIREMENTS, ROADMAP (fases 1–9 + 1.1), STATE, contexto da Fase 2 a partir do plano 005. |
 | 4. Documentação | este arquivo + STATUS + DECISOES ("Processo e ferramentas") + `CLAUDE.md` (seção GSD). |
-| 5. Commit | na `chore/gsd` (ver §10). |
+| 5. Commit | na `chore/gsd` (ver §7). |
 
 Achado técnico útil do passo 2 (D9): o Supabase Auth local (GoTrue v2.198.0) recusa senha acima de **72 bytes**, com a mensagem
 "Password cannot be longer than 72 characters". A conta é em bytes, não em letras: 36 "é" (72 bytes) passam e 37 "é" (74 bytes)
@@ -62,7 +62,7 @@ Node 22.22.1 e npm 9.2.0. Mesmo assim instalou e o `gsd-tools` funciona (ver §8
 | Onde | O quê | Versionado? |
 |---|---|---|
 | `.claude/commands/gsd-*.md` | 72 comandos (`/gsd-...`) | não (`.gitignore`) |
-| `.claude/agents/gsd-*.md` | 38 agentes (planner, executor, verifier, security-auditor…) | não |
+| `.claude/agents/gsd-*.md` | 36 agentes (planner, executor, verifier, security-auditor…) | não |
 | `.claude/gsd-core/` | workflows, templates, referências e `bin/gsd-tools.cjs` | não |
 | `.claude/hooks/` | scripts dos hooks (§3) | não |
 | `.claude/settings.local.json` | **registro dos hooks** + permissão para ler/editar `.planning/*` e `STATE.md` + `worktree.baseRef: "head"` | não (é o arquivo pessoal do Claude Code) |
@@ -79,7 +79,7 @@ Total de `.claude/`: 879 arquivos, 18 MB.
   arquivos de serviços seus que rodam sozinhos (beszel, uptime-kuma, sillytavern), sem relação com o GSD.
 
 **`CLAUDE.md`, `settings` e `.gitignore`:** o instalador **não tocou** em nenhum deles. Ele mesmo avisou que pulou a statusline
-"para não sobrescrever configurações do perfil". As mudanças nesses arquivos foram **minhas** e estão em §6.
+"para não sobrescrever configurações do perfil". As mudanças nesses arquivos foram **minhas** e estão em §7.
 
 ## 3. Hooks: o que cada um executa
 
@@ -87,6 +87,8 @@ Um **hook** é um comando que o Claude Code roda sozinho em certos momentos: no 
 depois de uma ferramenta (`PreToolUse`/`PostToolUse`), ao parar (`Stop`) e assim por diante. Ele pode só observar, avisar o
 modelo ou **bloquear** a ação. Os do GSD ficaram em `.claude/settings.local.json`, portanto só valem neste projeto e nesta máquina.
 Todos rodam `node .claude/hooks/<arquivo>` (ou `bash`), com o caminho resolvido pelo `$CLAUDE_PROJECT_DIR`.
+São **19 registros de hook** em `settings.local.json`, apontando para **16 scripts diferentes** (o `gsd-context-monitor.js`
+aparece 4 vezes: PostToolUse, SubagentStop, Stop e PreCompact). A tabela agrupa por script.
 
 | Momento | Quando | Hook | O que faz | Tipo |
 |---|---|---|---|---|
@@ -128,7 +130,7 @@ Todos rodam `node .claude/hooks/<arquivo>` (ou `bash`), com o caminho resolvido 
 - **Dependências do pacote:** `ws` e `@anthropic-ai/claude-agent-sdk`. Só entram no cache do `npx`, não no `package.json` do projeto,
   e por isso o nosso `npm audit` não muda.
 - **Veredito:** aceitável para um repositório privado de desenvolvimento. O risco principal é o de toda ferramenta de terceiros
-  que executa código local, e ele está documentado e reversível (§7).
+  que executa código local, e ele está documentado e reversível (§6).
 
 ## 4. Mapa: qual arquivo é fonte de quê
 
@@ -309,9 +311,8 @@ Nenhuma foi feita pelo instalador. Todas são minhas e estão descritas aqui, co
    no sistema, então não fiz. Se algum comando falhar, essa é a primeira suspeita.
 3. **D4:** `categoria` sem DELETE (escolhido por segurança).
 4. **D5:** FK `RESTRICT` no registro de correções.
-5. **Hostname:** o nome `servidor` (pasta `infra/dev/servidor/`, "servidor" nos documentos) é igual ao hostname real. Os 25 outros
-   valores reais (IPs v4/v6, interfaces) não aparecem em lugar nenhum. Mantive porque é o nome do servidor que você mesmo
-   usa no projeto; se quiser esconder, vira marcador.
+5. **Hostname:** o nome antigo do servidor (pasta de infra e documentos) era igual ao hostname real. **Resolvido em 2026-12-02:** virou "servidor" em todo arquivo versionado, pasta `infra/dev/servidor/`. Os 25 outros
+   valores reais (IPs v4/v6, interfaces) não aparecem em lugar nenhum. O histórico antigo do git ainda tem o nome (pendência de abertura no DECISOES).
 
 **Riscos:**
 - Um comando do GSD sugerir commit, push ou PR. Mitigado por `commit_docs: false`, pela seção nova do `CLAUDE.md` e pela lista de
@@ -320,9 +321,51 @@ Nenhuma foi feita pelo instalador. Todas são minhas e estão descritas aqui, co
   `--profile=standard` ou `--minimal`.
 - Divergência entre `.planning/` e `Claude-Outputs/`. Mitigado pela tabela de fontes da verdade (§4) e pelos apontadores.
 
-**Não verifiquei:**
-- Os comandos `/gsd-*` dentro de uma sessão nova (nesta sessão eles não carregam). Teste: abra uma sessão nova e rode `/gsd-progress`.
-- Os hooks disparando de verdade numa sessão nova (`gsd-secret-read-guard` bloqueando `cat .env`, por exemplo).
+**Não verifiquei** (na primeira sessão) — **ambos verificados em 2026-12-02, sessão nova, ver §8.1:**
+- [x] Os comandos `/gsd-*` dentro de uma sessão nova (nesta sessão eles não carregam). Teste: abra uma sessão nova e rode `/gsd-progress`.
+- [x] Os hooks disparando de verdade numa sessão nova (`gsd-secret-read-guard` bloqueando `cat .env`, por exemplo).
+
+### 8.1 Testes na sessão nova (2026-12-02)
+
+**`/gsd-progress` e `/gsd-help`:** os dois carregaram e rodaram. O progress mostrou:
+
+| Fase | Status no disco | Planos | Verificação |
+|---|---|---|---|
+| 1 Fundação do banco | executed | 1/1 | `human_needed` ("Needs Review") → próximo passo `/gsd-verify-work 01` |
+| 1.1 Correções da auditoria 004 | empty | 0 | pendente |
+| 2 Multi-confeitaria | discussed (tem `02-CONTEXT.md`) | 0 | pendente |
+| 3–9 | sem pasta | 0 | pendente |
+
+Bate com o esperado. Detalhe: a Fase 2 aparece como "discussed", e não só "pending", porque já tem o CONTEXT importado do plano 005.
+A barra do `progress.bar` mostra "1/1 plans (100%)" porque conta só os planos que já existem, e por enquanto só existe o da Fase 1.
+
+**Hook de segredos (`gsd-secret-read-guard.js`):** criei `supabase/.env.teste` com uma linha fictícia
+(`TESTE_FICTICIO=...`, ignorado pelo `.gitignore` via `.env*`).
+- `cat supabase/.env.teste` pelo Bash: **bloqueado** ("Secret read guard: Bash would read 'supabase/.env.teste', which matches a
+  protected secret-file pattern…").
+- Read no mesmo arquivo: **bloqueado** com a mesma mensagem.
+- Arquivo de teste apagado em seguida e conferido (`ls` → inexistente).
+
+Conceito: o hook roda **antes** da ferramenta (PreToolUse) e devolve erro, então o conteúdo nunca chega à conversa. É uma camada
+a mais, não a única: o `.gitignore` continua impedindo o `.env` de ir para o git.
+
+**Correções neste arquivo (erros que eu mesmo achei na revisão):**
+1. Agentes: eram **36**, não 38 (§2).
+2. Hooks: faltava dizer que são **19 registros** (16 scripts) (§3).
+3. Referências de seção erradas: "ver §10" (não existe) → §7; "estão em §6" → §7; "reversível (§7)" → §6.
+4. `STATE.md` dizia 0% no cabeçalho e 10% no corpo. O certo é **0% de fases concluídas**, porque a Fase 1 só conta como
+   concluída depois da sua verificação; o corpo foi corrigido para 0%.
+
+**Outras mudanças desta sessão** (decisões em `DECISOES.md`):
+
+| # | Onde | O que mudou | Por quê |
+|---|---|---|---|
+| 15 | `CLAUDE.md` (+ espelho, conferido com `cmp`) → "Onde roda", "Acesso ao Supabase local", "Higiene de rede" | nome do servidor → "servidor de casa"/"servidor"; `infra/dev/servidor/`; marcadores `<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>` | o repo será público e o nome era igual ao hostname real |
+| — | pasta de infra antiga → `infra/dev/servidor/` (`git mv`, 3 arquivos) e todas as referências em `Claude-Outputs/`, `.planning/`, `supabase/config.toml` (só comentários) | troca de nome | idem; o serviço systemd instalado não muda (roda as cópias em `/usr/local/sbin/`) |
+| — | `.nvmrc` (novo) = `24`; `package.json` e `package-lock.json` com `"engines": {"node": ">=24"}` | Node do projeto | alinhar com a Cloudflare Workers Builds (Node 24 por padrão) e com o GSD |
+| — | `README.md` (novo) | apresentação do produto + "Como este projeto é desenvolvido" | vitrine para quando o repo abrir |
+
+(O nome antigo continua só no histórico do git, que tem pendência de limpeza antes de abrir.)
 
 **Pendências que continuam** (de antes): validar a auditoria 004; firewall (restart do Docker e túnel não testados); limpar
 o histórico (`640ee11`) antes de abrir o repo; ESCOPO §4/§7 citando "tokens do cardápio".
