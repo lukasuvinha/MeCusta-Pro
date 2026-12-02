@@ -2,7 +2,7 @@
 phase: "01"
 name: "fundacao-do-banco"
 created: 2026-12-02
-status: human_needed
+status: passed
 imported: true
 ---
 
@@ -12,7 +12,7 @@ imported: true
 
 **Phase Goal:** Banco com todas as tabelas de cadastro, regras no próprio banco e os números da planilha v1 conferidos por teste.
 
-**Status:** human_needed — checagens automáticas OK; a fase só fecha depois que o Lukas validar a auditoria `004-auditoria-fase1.md`.
+**Status:** passed — checagens automáticas OK e auditoria `004-auditoria-fase1.md` validada pelo Lukas em 2026-12-02.
 
 ## Checks
 
@@ -27,7 +27,7 @@ Importado da seção 2 de `Claude-Outputs/004-fase1-etapa-b.md` (critérios do p
 | 5 | Nenhum nome de marca em identificador interno | ✓ | `grep` vazio em migrations/seed/testes |
 | 6 | ROADMAP, DECISOES, STATUS, auditoria, aprendizado, relatório | ✓ | `Claude-Outputs/` |
 | 7 | Nada commitado sem pedido | ✓ | commit `954238d` feito a pedido em 2026-12-02 |
-| 8 | Auditoria validada pelo Lukas | ⏳ | **pendente** — A1–A13 aguardam validação; correções aprovadas vão para a Phase 1.1 |
+| 8 | Auditoria validada pelo Lukas | ✓ | validada em 2026-12-02: A1–A10 corrigidos na Phase 2 (a 1.1 foi absorvida); A11 → Fase 3; A12 observar; A13 → Fase 3+/8 |
 
 ## Result
 

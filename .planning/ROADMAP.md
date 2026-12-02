@@ -10,7 +10,7 @@
 Transformar a planilha de precificação da <CONFEITARIA-PILOTO> em um app web multi-confeitaria (Supabase + Astro SSR + Svelte
 na Cloudflare). As Fases 0–2 são só banco (e o próprio roteiro de estudo de SQL/Postgres do Lukas); a Fase 3 entrega o
 esqueleto do app e o primeiro deploy; as Fases 4–8 entregam os módulos da planilha; a Fase 9 é o polimento visual.
-Numeração igual à do roadmap original (0–9). A Etapa C (correções da auditoria 004) entrou como fase 1.1.
+Numeração igual à do roadmap original (0–9). A Etapa C (correções da auditoria 004) entrou como fase 1.1 e foi **absorvida pela Fase 2** em 2026-12-02 (mesmas tabelas; evita retrabalho).
 
 ## Phases
 
@@ -19,10 +19,10 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - Decimal phases (1.1): inserções urgentes (marcadas com INSERTED)
 
 - [x] **Phase 0: Planejamento** - ESCOPO, CLAUDE.md, DECISOES, ROADMAP
-- [ ] **Phase 1: Fundação do banco** - (executada; falta validar a auditoria) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
-- [ ] **Phase 1.1: Correções da auditoria 004 (INSERTED)** - Etapa C: corrigir os achados aprovados de A1–A13 (teste do ataque primeiro)
-- [ ] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (executada; falta a 1ª execução do CI no GitHub) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
-- [ ] **Phase 2: Multi-confeitaria e segurança** - `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
+- [x] **Phase 1: Fundação do banco** - (verificada: auditoria 004 validada pelo Lukas em 2026-12-02) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
+- [x] ~~**Phase 1.1: Correções da auditoria 004 (INSERTED)**~~ - **absorvida pela Phase 2** em 2026-12-02 (A1–A10 corrigidos lá; A11 → Fase 3; A12 observar; A13 → Fase 3+/8)
+- [x] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (mesclada na `main` pelo PR #1) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
+- [ ] **Phase 2: Multi-confeitaria e segurança** - inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
 - [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa
@@ -53,18 +53,18 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
   3. Toda tabela com RLS ligado e toda view com `security_invoker` (meta-testes)
   4. `anon`/`authenticated` não leem nem gravam nada (sem policies)
 **Plans**: concluída fora do GSD (2026-12-02) — plano `Claude-Outputs/001-fase1-plano.md`, relatório `004-fase1-etapa-b.md`,
-auditoria `004-auditoria-fase1.md` (aguardando validação), firewall `002-t0-ambiente-e-firewall.md`
+auditoria `004-auditoria-fase1.md` (**validada pelo Lukas em 2026-12-02**), firewall `002-t0-ambiente-e-firewall.md`
 
-### Phase 1.1: Correções da auditoria 004 (INSERTED)
-**Goal**: Achados da auditoria da Fase 1 aprovados pelo Lukas corrigidos, cada um com o teste do ataque escrito antes da correção
-**Depends on**: Phase 1
-**Requirements**: SEC-AUD-01
-**Estudo do Lukas**: grants, TRUNCATE × RLS, privilégio MAINTAIN, teste de regressão de segurança
-**Success Criteria** (what must be TRUE):
-  1. Cada achado aprovado tem um teste que reproduzia o ataque e agora passa
-  2. Achados adiados estão marcados como "adiado para a Fase 2" com motivo
-  3. Suíte inteira verde
-**Plans**: TBD — escopo depende da validação de A1–A13 (muitas correções já estão planejadas na Fase 2: A1–A7, A9, A10)
+### Phase 1.1: Correções da auditoria 004 (INSERTED) — ABSORVIDA PELA PHASE 2
+**Status**: não existe mais como fase separada (decisão do Lukas, 2026-12-02; ver `Claude-Outputs/DECISOES.md`).
+**Motivo**: A1–A10 mexem nas mesmas tabelas, grants e policies que a Fase 2 cria (D1–D7, D13); corrigir antes seria
+fazer o trabalho duas vezes. Destino de cada achado:
+  - A1–A10 → Phase 2 (teste do ataque escrito antes, como era o critério desta fase)
+  - A11 (seed na produção) → checklist de deploy da Phase 3 (nunca `--include-seed`)
+  - A12 (custo das views) → só observar (`.planning/codebase/CONCERNS.md`)
+  - A13 (`<script>` e fórmula nos nomes) → proteção na saída: Phase 3+ (sem `set:html`/`{@html}`) e CSV na Phase 8;
+    os testes de front usam exatamente os nomes do achado
+**Requirements**: SEC-AUD-01 → movido para a Phase 2
 
 ### Phase 01.2: Licença, contribuição, testes de integração e CI (INSERTED)
 
@@ -83,8 +83,8 @@ Plans:
 
 ### Phase 2: Multi-confeitaria e segurança
 **Goal**: Cada dona vê e mexe só na própria confeitaria; visitante não vê nada; cadastro fechado
-**Depends on**: Phase 1.1
-**Requirements**: SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09, SEC-10
+**Depends on**: Phase 1 (a 1.1 foi absorvida aqui)
+**Requirements**: SEC-AUD-01, SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-09, SEC-10
 **Estudo do Lukas**: RLS, policies, roles, `auth.uid()`, grants por coluna, `SECURITY DEFINER`, segurança no banco
 **Success Criteria** (what must be TRUE):
   1. Os 15 casos de abuso do plano 005 (seção 4) têm teste passando, com usuárias reais Ana (A), Bia (B) e Caio (sem vínculo)
@@ -93,6 +93,8 @@ Plans:
   3. Gabarito da planilha confere lido como a Ana
   4. Correção de preço grava registro imutável (D5); categoria arquivável (D4)
   5. `enable_signup = false`, senha 12 (teto 72 bytes), GraphQL desligado
+  6. Achados A1–A10 da auditoria 004 fechados, cada um com teste do ataque que fica vermelho com o furo aberto
+  7. Roteiro escrito para conferir os grants (A1/A2/A7) no Supabase Cloud antes do 1º deploy (execução na Fase 3)
 **Plans**: entrada = `Claude-Outputs/005-fase2-plano.md` (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
 `.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
 
@@ -106,6 +108,8 @@ Plans:
   2. Dona faz login e logout; sessão não sobrevive ao logout; cookie não legível por JavaScript
   3. Layout responsivo (barra < 600 px, trilho 600–1199, menu ≥ 1200) testado em 390 e 1366 px, claro e escuro
   4. Deploy na Cloudflare apontando para o Supabase Cloud (`db push` e `wrangler deploy` só com pedido explícito)
+  5. Checklist de deploy: nunca `db push --include-seed` (A11); grants conferidos no Cloud com o roteiro da Fase 2 antes do 1º `db push`
+  6. Nenhum `set:html`/`{@html}` com dado da usuária; teste de front com os nomes `<script>alert(1)</script>` e `=HYPERLINK("http://x")` (A13)
 **Plans**: TBD
 
 ### Phase 4: Cadastros
@@ -156,7 +160,7 @@ Plans:
 **Requirements**: ROB-01, ROB-02, ROB-03, ROB-04
 **Estudo do Lukas**: backup/restore, cron, e2e
 **Success Criteria** (what must be TRUE):
-  1. CSV exportado neutraliza fórmulas (`=`, `+`, `-`, `@`)
+  1. CSV exportado neutraliza fórmulas (`=`, `+`, `-`, `@`), testado com `=HYPERLINK("http://x")` e `<script>alert(1)</script>` (A13)
   2. `pg_dump` agendado no servidor e restore testado
   3. PWA instalável; Playwright nos fluxos principais
 **Plans**: TBD
@@ -176,13 +180,14 @@ Depois da Fase 9: auditoria final do MVP ("aja como atacante" no sistema inteiro
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 0 → 1 → 1.1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
+Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 3 (1.1 absorvida pela 2) → 4 → 5 → 6 → 7 → 8 → 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 0. Planejamento | 1/1 | Complete | 2026-12-01 |
-| 1. Fundação do banco | 1/1 | In Progress | executada em 2026-12-02; aguarda validação da auditoria |
-| 1.1. Correções da auditoria 004 | 0/TBD | Not started | - |
+| 1. Fundação do banco | 1/1 | Complete | 2026-12-02 (auditoria validada) |
+| 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
+| 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
 | 2. Multi-confeitaria e segurança | 0/TBD | Not started | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |

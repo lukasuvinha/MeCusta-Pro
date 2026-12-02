@@ -98,6 +98,15 @@
 - **Credenciais diferentes por ambiente** — o Supabase local usa senha e chaves padrão públicas (iguais em toda instalação); a produção usa as do Supabase Cloud, guardadas só em `.env`/secrets — 2026-12-01
 - **Portas do Supabase local (54320–54329) fechadas para a LAN e o Tailscale**, por regra de firewall no servidor (`raw/PREROUTING` IPv4 e IPv6 + `DOCKER-USER`; v2, em `infra/dev/servidor/`); acesso de outro PC só por túnel SSH — o Docker publica em todas as interfaces e passa por cima do UFW, e com credenciais públicas isso seria um banco aberto na rede — 2026-12-01
 - **No servidor só dados fictícios** (seed); nunca dados reais do <USUARIO> no ambiente de desenvolvimento — 2026-12-01
+- **Auditoria 004 validada pelo Lukas; Fase 1.1 absorvida pela Fase 2** — A1–A10 são corrigidos dentro da Fase 2 (já cobertos
+  por D1–D7 e D13; A8 por D1, sem `SECURITY DEFINER`), cada um com o teste do ataque antes. Motivo: evitar retrabalho nas
+  mesmas tabelas, grants e policies que a Fase 2 cria. A Fase 1 passa a verificada — 2026-12-02
+- **A11** (seed com UUIDs fixos) → checklist de deploy da Fase 3: nunca `db push --include-seed` — 2026-12-02
+- **A12** (views recalculam tudo) → só observar, registrado em `.planning/codebase/CONCERNS.md` — 2026-12-02
+- **A13** (`<script>` e fórmula aceitos nos nomes) → o banco guarda como veio; proteção na saída (Fase 3+: sem `set:html`/`{@html}`;
+  Fase 8: CSV neutraliza `= + - @`). Os testes de front usam exatamente `<script>alert(1)</script>` e `=HYPERLINK("http://x")` — 2026-12-02
+- **Grants no Supabase Cloud** (item "não consegui testar" do 004): o plano da Fase 2 inclui um roteiro de conferência de
+  A1/A2/A7 na nuvem; execução antes do 1º `db push` (Fase 3) — 2026-12-02
 
 ## Visual
 - **Celular e PC são igualmente importantes** — o <USUARIO> usa os dois — 2026-12-01
@@ -169,10 +178,10 @@
 - [ ] **Embalagem:** valor fixo por produto (planilha) ou item com custo próprio? — Fase 5 (MVP: valor fixo)
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
-- [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
+- [ ] **Grants padrão do Supabase** (Fase 2 local; nuvem conferida antes do 1º deploy): `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
 - [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
 - [x] ~~Publicar: escolher A ou B~~ → **A** (mesmo repositório), decidido em 2026-12-02; envio registrado no `008`
-- [ ] **Achados A1–A13 da auditoria 004 ainda abertos:** decidir se algum é corrigido antes de abrir (recomendação no `007` §6)
+- [x] ~~Achados A1–A13 da auditoria 004~~ → validados em 2026-12-02 (ver "Segurança": A1–A10 na Fase 2, A11 Fase 3, A12 observar, A13 saída)
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas
 - [x] ~~D4 — `categoria` sem DELETE~~ → **aprovado** em 2026-12-02: categoria só se arquiva (ver D4 em "Dados")

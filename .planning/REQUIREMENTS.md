@@ -15,7 +15,7 @@
 - [x] **DB-06**: RLS ligado em toda tabela; `anon`/`authenticated` sem acesso enquanto não houver policies
 - [x] **DB-07**: Portas do Supabase local fechadas para a rede; acesso só por túnel SSH
 
-### Correções da auditoria (Fase 1.1)
+### Correções da auditoria (absorvidas pela Fase 2 em 2026-12-02)
 
 - [ ] **SEC-AUD-01**: Achados aprovados da auditoria 004 corrigidos, com teste do ataque escrito antes
 
@@ -95,8 +95,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DB-01 … DB-07 | Phase 1 | Complete (aguarda validação da auditoria) |
-| SEC-AUD-01 | Phase 1.1 | Pending |
+| DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
+| SEC-AUD-01 | Phase 2 (era 1.1) | Pending |
 | SEC-01 … SEC-10 | Phase 2 | Pending |
 | APP-01 … APP-04 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |

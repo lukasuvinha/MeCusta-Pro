@@ -32,7 +32,9 @@ Nenhum conhecido; 193/193 testes passando em 2026-12-02.
 
 ## Performance Bottlenecks
 
-- Views recalculam custo a cada consulta (A12). Irrelevante no volume do <USUARIO>; medir com `explain analyze` na Fase 2.
+- **A12 (auditoria 004) — só observar** (decisão do Lukas, 2026-12-02): views recalculam custo a cada consulta, sem limite de volume por
+  confeitaria. Irrelevante no volume do <USUARIO> (dezenas de itens; PostgREST já corta em `max_rows = 1000`). Reavaliar
+  com `explain analyze` se virar produto com muitas confeitarias ou centenas de itens.
 
 ## Fragile Areas
 

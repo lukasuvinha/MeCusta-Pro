@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 10
-  completed_phases: 0
+  completed_phases: 2
   total_plans: 1
   completed_plans: 1
-  percent: 0
+  percent: 20
 ---
 <!-- STATE-MD-SCHEMA:END:frontmatter -->
 
@@ -19,16 +19,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 1 — Fundação do banco (executada; aguarda validação da auditoria)
+**Current focus:** Phase 2 — Multi-confeitaria e segurança (planejamento)
 
 ## Current Position
 
-Phase: 1 of 10 (Fundação do banco)
-Plan: 1 of 1 in current phase
-Status: Phase complete — aguardando verificação humana (validar `Claude-Outputs/004-auditoria-fase1.md`)
-Last activity: 2026-12-02 — Phase 1.2 executada na branch `test/integracao` (licença, CONTRIBUTING, integração pgTAP + HTTP, CI; `Claude-Outputs/009`); sem push
+Phase: 2 of 10 (Multi-confeitaria e segurança)
+Plan: 0 of TBD in current phase (planejamento em andamento)
+Status: Planning — Phase 1 verificada (auditoria 004 validada pelo Lukas em 2026-12-02); Phase 1.1 absorvida pela Phase 2;
+Phase 1.2 mesclada na `main` (PR #1)
+Last activity: 2026-12-02 — auditoria 004 validada; branch `fase-2/multi-confeitaria` criada; `/gsd-plan-phase 2`
 
-Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase 1 conta quando a verificação passar)
+Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
 ## Performance Metrics
 
@@ -52,11 +53,13 @@ Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase
 Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo trabalho:
 
 - [Phase 2]: D1–D16 aprovadas em 2026-12-02; D4, D5, D9, D14 ajustadas (ver `005-fase2-plano.md` §0)
+- [Phase 1.1]: absorvida pela Phase 2 em 2026-12-02 (A1–A10 corrigidos lá; evita retrabalho nas mesmas tabelas)
+- [Auditoria 004]: A11 → checklist de deploy da Fase 3; A12 observar (CONCERNS); A13 → saída na Fase 3+ e CSV na Fase 8
 - [Processo]: GSD é o motor das fases; `CLAUDE.md` da raiz prevalece; `commit_docs: false`
 
 ### Pending Todos
 
-- Lukas: validar a auditoria A1–A13 e decidir o que entra na Phase 1.1 × Phase 2
+- Lukas: aprovar o plano da Phase 2 antes da execução
 - Lukas: atualizar o Node do sistema para 24 (projeto já declara `.nvmrc` = 24 e `engines`)
 
 ### Blockers/Concerns
@@ -72,5 +75,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-02
-Stopped at: Phase 1.2 executada (human_needed: push + 1ª execução do CI); depois validar auditoria 004 → Phase 1.1
-Resume file: Claude-Outputs/006-gsd-instalacao-e-uso.md
+Stopped at: planejando a Phase 2 (aguarda aprovação do plano pelo Lukas)
+Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md
