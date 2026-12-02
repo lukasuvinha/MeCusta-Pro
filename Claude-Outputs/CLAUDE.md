@@ -13,7 +13,8 @@
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
 - **Onde roda:** desenvolvimento no **servidor** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `mecusta-pro`, público no GitHub (vitrine).
+- **Repositório:** `mecusta-pro` no GitHub, **privado por enquanto**; vira público (vitrine) quando o Lukas decidir abrir.
+  Antes de abrir: `Claude-Outputs/` volta ao `.gitignore` e o histórico é revisado (ver pendências no DECISOES).
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
 - **Estado atual:** ver `Claude-Outputs/STATUS.md`.
 - **Este projeto também é o estudo de SQL/Postgres do Lukas:** em toda migration, view, policy ou
@@ -104,7 +105,7 @@ O nome "MeCusta Pro" pode mudar. Renomear tem que ser trocar poucos arquivos, se
 - **Toda alteração neste CLAUDE.md** é copiada na mesma hora para `Claude-Outputs/CLAUDE.md` (os dois ficam
   idênticos) e descrita no relatório da etapa (o que mudou, onde e por quê).
 
-## Estrutura de `Claude-Outputs/` (gitignored)
+## Estrutura de `Claude-Outputs/` (versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir)
 
 ```
 Claude-Outputs/

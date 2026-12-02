@@ -16,7 +16,7 @@ lucro e markup; combos; registro de vendas e acompanhamento da meta do mês.
 - **Agora:** o <USUARIO> (uma confeitaria, uma usuária), no celular e no PC.
 - **Depois (talvez):** outras confeitarias, como produto vendável. Por isso o projeto nasce
   **multi-confeitaria** e com padrão profissional, mesmo que nunca seja vendido.
-- **Sempre:** vitrine pública no GitHub do Lukas.
+- **Depois:** vitrine pública no GitHub do Lukas. Até lá o repositório fica **privado** (ver DECISOES, 2026-12-01).
 
 ### Objetivos (em ordem de prioridade)
 1. **Aprender** SQL, Postgres, modelagem de dados e segurança de aplicações ("build to learn").
@@ -253,7 +253,8 @@ projeto é reproduzível. `supabase db push` aplica as mesmas migrations na nuve
 │   ├── unit/                # Vitest
 │   └── e2e/                 # Playwright
 ├── wrangler.jsonc
-└── Claude-Outputs/          # gitignored (planejamento e relatórios)
+└── Claude-Outputs/          # planejamento e relatórios: versionado enquanto o repo for privado;
+                             # volta ao .gitignore antes de abrir
 ```
 
 ### Marca e renomeação

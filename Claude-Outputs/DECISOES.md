@@ -6,7 +6,9 @@
 ## Produto e escopo
 - **O app substitui a planilha de precificação da <CONFEITARIA-PILOTO>**, mantendo a lógica dela — a planilha funciona e é o gabarito — 2026-12-01
 - **Feito para o <USUARIO>, projetado como produto** (padrão profissional, podendo ser vendido ou só ficar como vitrine) — é a referência real de uso e também um portfólio — 2026-12-01
-- **Repositório público no GitHub** — vitrine do trabalho; por isso nenhum segredo no código e README de produto — 2026-12-01
+- ~~**Repositório público no GitHub** — vitrine do trabalho; por isso nenhum segredo no código e README de produto — 2026-12-01~~ → substituída em 2026-12-01 (abaixo)
+- **Repositório privado no GitHub por enquanto; público (vitrine) só quando o Lukas decidir abrir** — com o repo privado dá para versionar o planejamento (`Claude-Outputs/`) e o Claude Desktop/backup acessarem tudo pelo git; a regra de nenhum segredo no código e o README de produto continuam valendo, para que abrir seja só uma checagem — 2026-12-01
+- **`Claude-Outputs/` versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir** — planejamento e relatórios são internos e não fazem parte da vitrine — 2026-12-01
 - **Só confeitaria no MVP**; outros nichos depois — mesmo critério usado no cardápio — 2026-12-01
 - **Fora do MVP:** estoque, encomendas, clientes, pagamentos, multiusuário por confeitaria, offline completo — manter o escopo pequeno — 2026-12-01
 - **Objetivo nº 1 é aprender** (SQL/Postgres/segurança); as Fases 1–2 são o próprio roteiro de estudo de banco — "build to learn" antes de "build to earn" — 2026-12-01
@@ -45,7 +47,7 @@
 - **Cada caso de abuso do ESCOPO (seção 6) vira teste**; auditoria "aja como atacante" no fim de cada fase — 2026-12-01
 
 - **Credenciais diferentes por ambiente** — o Supabase local usa senha e chaves padrão públicas (iguais em toda instalação); a produção usa as do Supabase Cloud, guardadas só em `.env`/secrets — 2026-12-01
-- **Portas do Supabase local (54320–54329) fechadas para a LAN e o Tailscale**, por regra de firewall no servidor (`DOCKER-USER` + `INPUT`, IPv4 e IPv6); acesso de outro PC só por túnel SSH — o Docker publica em todas as interfaces e passa por cima do UFW, e com credenciais públicas isso seria um banco aberto na rede — 2026-12-01
+- **Portas do Supabase local (54320–54329) fechadas para a LAN e o Tailscale**, por regra de firewall no servidor (`raw/PREROUTING` IPv4 e IPv6 + `DOCKER-USER`; v2, em `infra/dev/servidor/`); acesso de outro PC só por túnel SSH — o Docker publica em todas as interfaces e passa por cima do UFW, e com credenciais públicas isso seria um banco aberto na rede — 2026-12-01
 - **No servidor só dados fictícios** (seed); nunca dados reais do <USUARIO> no ambiente de desenvolvimento — 2026-12-01
 
 ## Visual
@@ -62,3 +64,4 @@
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
 - [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
+- [ ] **Antes de abrir o repositório:** devolver `Claude-Outputs/` ao `.gitignore` (e `git rm -r --cached`), revisar o histórico inteiro (o commit `640ee11` tem IPs, interface e hostname reais da rede de casa no 002; limpar com `git filter-repo` + force push, só com pedido explícito) e conferir que nenhum segredo entrou no git — quando o Lukas decidir abrir

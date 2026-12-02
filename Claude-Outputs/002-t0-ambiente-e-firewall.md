@@ -244,6 +244,19 @@ alterações abaixo; conferido com `cmp` (idênticos).
 **`~/.claude/CLAUDE.md` global** (fora do projeto, não espelhado em `Claude-Outputs/` porque vale para todos os
 projetos): `Claude outputs/` → `Claude-Outputs/` (6 ocorrências), a pedido do Lukas.
 
-**Pendente:** o título da seção "Estrutura de `Claude-Outputs/` (gitignored)" ficou desatualizado: a pasta está
-versionada desde o commit `640ee11` e a linha do `.gitignore` foi comentada. Aguardando o Lukas confirmar se a
-mudança é intencional antes de editar (CLAUDE.md e ESCOPO seção 8).
+**Resolvido (2026-12-01):** o Lukas confirmou que versionar `Claude-Outputs/` é intencional enquanto o repo for privado.
+
+| # | Onde | O que mudou | Por quê |
+|---|---|---|---|
+| 7 | seção "Projeto", item "Repositório" | "público no GitHub (vitrine)" → "privado por enquanto; vira público quando o Lukas decidir abrir", + o que fazer antes de abrir | mudança de decisão (DECISOES) |
+| 8 | título da seção "Estrutura de `Claude-Outputs/`" | "(gitignored)" → "(versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir)" | idem |
+
+Espelho atualizado e conferido com `cmp`.
+
+Outras alterações deste passo (fora do CLAUDE.md):
+- ESCOPO seção 1 ("Sempre: vitrine pública" → "Depois: vitrine pública; até lá privado") e seção 8 (comentário de `Claude-Outputs/` na árvore).
+- DECISOES: "Repositório público" marcada como ~~substituída~~ + 2 decisões novas (repo privado; `Claude-Outputs/` versionado
+  até abrir) + pendência "antes de abrir o repositório" (`.gitignore`, limpeza do histórico com os IPs do `640ee11`, checagem de segredos).
+  Também corrigida a decisão do firewall, que ainda descrevia a v1 (`DOCKER-USER` + `INPUT`) → v2 (`raw/PREROUTING` + `DOCKER-USER`).
+- `.gitignore`: a linha `#Claude-Outputs/` ganhou comentário explicando que está desativada de propósito e como reativar.
+- `Claude-Outputs/servidor/` (v1 obsoleta) **apagada** a pedido do Lukas; aparece como `D` no `git status`, falta o commit.
