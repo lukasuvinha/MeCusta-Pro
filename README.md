@@ -1,5 +1,7 @@
 # MeCusta Pro
 
+[![CI](https://github.com/lukasuvinha/MeCusta-Pro/actions/workflows/ci.yml/badge.svg)](https://github.com/lukasuvinha/MeCusta-Pro/actions/workflows/ci.yml)
+
 Precificação, vendas e metas para confeitarias. O MeCusta Pro substitui a planilha de custos de quem vende doces:
 cadastro de ingredientes e receitas, custo real de cada produto, preço sugerido, combos, registro de vendas e
 acompanhamento da meta do mês. É a versão completa da calculadora grátis MeCusta.

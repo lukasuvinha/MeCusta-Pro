@@ -27,3 +27,6 @@ dist/
 
 # Cache derivado do ROADMAP gerado pelo gsd-tools (fonte da verdade: .planning/ROADMAP.md e STATE.md)
 .planning/state.json
+
+# Relatório de cobertura do Vitest (gerado; traz caminhos absolutos da máquina)
+coverage/
