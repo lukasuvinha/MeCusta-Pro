@@ -23,8 +23,12 @@ Requisitos: Node 24 (ver `.nvmrc`) e Docker.
 npm install
 npx supabase start        # sobe Postgres, API e Studio em Docker
 npx supabase db reset     # recria o banco com as migrations e o seed (dados fictícios)
-npx supabase test db      # roda os testes pgTAP
+npm test                  # testes do banco (pgTAP) + testes da API e de unidade (Vitest)
 ```
+
+Outros comandos: `npm run test:cobertura` (Vitest com cobertura) e `npm run licencas` (licenças das dependências).
+Os testes de integração falam com o Supabase local de verdade e leem as chaves do `supabase status`: nada de
+chave em arquivo.
 
 As portas do Supabase local ficam fechadas para a rede (ver `infra/dev/servidor/README.md`); de outro computador,
 o acesso é por túnel SSH.

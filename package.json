@@ -11,7 +11,10 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "licencas": "node scripts/verificar-licencas.mjs"
+    "licencas": "node scripts/verificar-licencas.mjs",
+    "test": "npm run db:test && npm run test:js",
+    "test:js": "vitest run",
+    "test:cobertura": "vitest run --coverage"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.120.0",
