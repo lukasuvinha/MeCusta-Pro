@@ -1,0 +1,60 @@
+---
+last_mapped_commit: 4858c3b4f33626a8eec97492f2160e0af4d53848
+last_mapped_at: 2026-12-02
+---
+# Codebase Concerns
+
+**Analysis Date:** 2026-12-02
+
+> Fonte detalhada: `Claude-Outputs/004-auditoria-fase1.md` (A1–A13). Correções: Etapa C (auditoria) e Fase 2.
+
+## Tech Debt
+
+- **Grants padrão do Supabase** dão `arwdDxtm` a `anon`/`authenticated` em toda tabela; hoje só a falta de policy segura o acesso.
+  Fix: D7 da Fase 2 (revoke + privilégio por coluna).
+- **`categoria`** sem `arquivado_em` e com nome único em todas as linhas — diverge de D4. Fix: T4b da Fase 2.
+- **Supabase CLI** fixo em 3.2.0 (há 3.5.0). Reavaliar na Fase 3.
+
+## Known Bugs
+
+Nenhum conhecido; 193/193 testes passando em 2026-12-02.
+
+## Security Considerations
+
+- **A1 (ALTA):** `TRUNCATE` como `anon` esvazia tabela de todas as confeitarias (RLS não se aplica a TRUNCATE). Não alcançável pela API REST hoje.
+- **A2 (ALTA):** `anon` tem DML em todas as tabelas.
+- **A3 (CRÍTICA, desenho):** se a usuária puder inserir em `membro`, toma outra confeitaria. Fix: D2.
+- **A5 (MÉDIA):** histórico de preço mutável sem registro. Fix: D5 (registro de correções imutável).
+- **A9 (BAIXA):** caracteres invisíveis/NFD burlam o nome único. Fix: D13.
+- **`config.toml`:** `enable_signup = true`, senha mínima 6, GraphQL ligado, Mailpit ligado sem uso — D8, D9, D14.
+- **Histórico do git:** commit `640ee11` contém IPs/hostname reais da rede de casa; limpar antes de abrir o repo (só com pedido).
+- **Firewall do servidor:** restart do Docker e Studio pelo túnel ainda não testados.
+
+## Performance Bottlenecks
+
+- Views recalculam custo a cada consulta (A12). Irrelevante no volume do <USUARIO>; medir com `explain analyze` na Fase 2.
+
+## Fragile Areas
+
+- `v_receita_custo`: custo vira NULL se um ingrediente não tem preço — a tela precisa tratar (`qtd_ingredientes_sem_preco`).
+- `70_acesso.test.sql`: muda de expectativa na Fase 2 (dona com vínculo passa a ver os próprios dados) — manter o cenário antigo e acrescentar o novo.
+
+## Scaling Limits
+
+- Plano Free do Supabase (pausa por inatividade; uso semanal evita).
+
+## Dependencies at Risk
+
+- GSD (`@opengsd/gsd-core` 1.24.0) pede Node ≥ 24 e npm ≥ 10; o servidor tem Node 22 e npm 9.2 (funciona hoje, sem garantia).
+
+## Missing Critical Features
+
+- `membro`, policies, Auth fechado (Fase 2); front inteiro (Fase 3+).
+
+## Test Coverage Gaps
+
+- Nada pela API HTTP com JWT real (fica para a Fase 3, D15).
+
+---
+
+*Concerns audit: 2026-12-02*

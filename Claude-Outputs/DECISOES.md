@@ -106,6 +106,20 @@
 - **Navegação com 4 destinos**: Início · Vendas · Cardápio (abas Produtos | Combos) · Cadastros (Receitas, Ingredientes, Custos fixos). Configurações e conta no topo (celular) ou no rodapé do menu (PC). Barra inferior < 600 px, trilho 600–1199 px, menu lateral ≥ 1200 px (Material 3 adaptativo) — os mesmos destinos em qualquer tela; o que a dona faz todo dia (vender, ver a meta) fica a um toque — 2026-12-02
 - **Venda lançada em lista**: uma ou várias vendas no mesmo fluxo, gravadas numa **transação única** com **uma chave de idempotência por lote** — no fim do dia o <USUARIO> lança várias vendas de uma vez; tudo-ou-nada evita lote pela metade, e a chave por lote evita duplicar o lote inteiro num duplo toque/reenvio — 2026-12-02
 
+## Processo e ferramentas
+- **GSD (`@opengsd/gsd-core` 1.24.0) como motor das fases**, instalado só neste projeto (`--claude --local`) — dá estrutura e
+  comandos para discutir/planejar/executar/verificar cada fase; o `CLAUDE.md` da raiz continua sendo a fonte das REGRAS e
+  prevalece sobre o GSD; `DECISOES.md` e os relatórios numerados continuam (material de estudo) — 2026-12-02
+- **Fontes da verdade únicas:** fases/progresso → `.planning/ROADMAP.md`; posição atual → `.planning/STATE.md`; decisões →
+  este arquivo; regras → `CLAUDE.md`. `Claude-Outputs/ROADMAP.md` virou apontador (conteúdo antigo comentado) e `STATUS.md`
+  virou resumo humano que aponta para o `STATE.md` — dois arquivos editáveis sobre o mesmo assunto acabam divergindo — 2026-12-02
+- **GSD sem commits nem tags automáticos** (`commit_docs: false`, `git.create_tag: false`, `branching_strategy: "none"`) —
+  regra do Lukas: commit só com pedido explícito — 2026-12-02
+- **Etapa C (correções da auditoria 004) virou a fase 1.1** do GSD (inserção decimal entre a 1 e a 2) — 2026-12-02
+- **Instalação do GSD (`.claude/`) fora do git** (só `.planning/` é versionado) — são ~880 arquivos de terceiros (~18 MB),
+  reinstaláveis com versão fixa e integridade conferida; contêm caminhos absolutos da máquina e o `settings.local.json` pessoal.
+  **A confirmar com o Lukas** — 2026-12-02
+
 ## Pendências (decidir na fase indicada)
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
 - [ ] **Venda no cartão:** o faturamento registra o preço praticado (como a planilha) ou o preço no cartão quando ela repassa a taxa? — Fase 6
@@ -119,3 +133,7 @@
 - [ ] **Antes de abrir o repositório:** devolver `Claude-Outputs/` ao `.gitignore` (e `git rm -r --cached`), revisar o histórico inteiro (o commit `640ee11` tem IPs, interface e hostname reais da rede de casa no 002; limpar com `git filter-repo` + force push, só com pedido explícito) e conferir que nenhum segredo entrou no git — quando o Lukas decidir abrir
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas
+- [ ] **D4 — `categoria` sem DELETE?** Escolhido "só arquivar" (mais seguro) ao incluir categoria na lista de arquivamento; o plano original permitia DELETE — confirmar antes da T4b da Fase 2
+- [ ] **D5 — FK do registro de correções:** proposta `RESTRICT` (ingrediente com correção nunca é apagado, só arquivado) — confirmar antes da T5b da Fase 2
+- [ ] **GSD — versionar ou não `.claude/`** (proposta: não versionar) e **Node 24/npm 10** pedidos pelo GSD (o servidor tem Node 22/npm 9.2; atualizar é mexer no sistema, só com pedido) — revisar com o Lukas
+- [ ] **Hostname do servidor:** o nome da pasta `infra/dev/servidor/` e a palavra "servidor" nos documentos são iguais ao hostname real da máquina. Hoje é escolha consciente (nome do servidor no projeto); se quiser esconder também isso, trocar por marcador — revisar com o Lukas

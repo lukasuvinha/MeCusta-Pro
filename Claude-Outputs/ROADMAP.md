@@ -1,5 +1,20 @@
 # ROADMAP — MeCusta Pro
 
+> **Este arquivo agora só aponta.** Desde 2026-12-02 a fonte da verdade das fases e do progresso é **`.planning/ROADMAP.md`**
+> (mantido pelos comandos do GSD). Motivo: o GSD lê e atualiza aquele arquivo a cada fase; manter dois roadmaps editáveis
+> faria um deles ficar velho. As fases são as mesmas 0–9 (a Etapa C entrou como fase 1.1) e a coluna "Estudo do Lukas"
+> virou o campo **Estudo do Lukas** de cada fase. Explicação completa: `006-gsd-instalacao-e-uso.md`.
+>
+> - Ver o roadmap: `.planning/ROADMAP.md`
+> - Ver o progresso no terminal: `node .claude/gsd-core/bin/gsd-tools.cjs progress` (ou `/gsd-progress` numa sessão nova)
+>
+> O conteúdo original (até 2026-12-02) foi **comentado, não apagado**, logo abaixo. Para reativá-lo, remova as linhas
+> `<!-- ROADMAP ANTIGO` e `FIM DO ROADMAP ANTIGO -->`.
+
+<!-- ROADMAP ANTIGO (comentado em 2026-12-02 na instalação do GSD; fonte atual: .planning/ROADMAP.md)
+
+# ROADMAP — MeCusta Pro
+
 > Cada fase segue o ciclo do CLAUDE.md global: **discutir → planejar → executar → verificar → auditar**.
 > Nenhuma fase fecha com teste falhando nem com achado CRÍTICO/ALTO aberto na auditoria.
 > Escopo completo: `ESCOPO.md`.
@@ -25,3 +40,5 @@
 - Lucro médio ponderado pelas vendas.
 - Importar a planilha existente.
 - Integração com o cardápio digital (produtos e preços vindos daqui).
+
+FIM DO ROADMAP ANTIGO -->

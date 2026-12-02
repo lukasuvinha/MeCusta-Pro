@@ -20,3 +20,8 @@ dist/
 .wrangler/
 .DS_Store
 *.log
+
+# Instalação local do GSD (@opengsd/gsd-core 1.24.0): ~880 arquivos de terceiros (~18 MB), com caminhos absolutos
+# da máquina e o settings.local.json pessoal (hooks). Reinstalável com o comando do Claude-Outputs/006.
+# O que é do projeto (.planning/) é versionado. Decisão a confirmar com o Lukas (DECISOES, 2026-12-02).
+.claude/
