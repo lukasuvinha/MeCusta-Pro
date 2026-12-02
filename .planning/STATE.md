@@ -60,6 +60,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 ### Pending Todos
 
 - Lukas: aprovar o plano da Phase 2 antes da execução
+- Fim da Phase 2: `/gsd-map-codebase` (mapa defasado desde a 1.2; agendado pelo Lukas em 2026-12-02)
 - Lukas: atualizar o Node do sistema para 24 (projeto já declara `.nvmrc` = 24 e `engines`)
 
 ### Blockers/Concerns

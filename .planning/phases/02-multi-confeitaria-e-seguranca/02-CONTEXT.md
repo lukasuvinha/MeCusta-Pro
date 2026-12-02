@@ -29,10 +29,10 @@ Os IDs abaixo são os do plano 005. Todas estão **travadas** (aprovadas pelo Lu
 ### Dados e integridade
 - **D4:** arquivar em vez de apagar; nome único (sem diferenciar maiúsculas) só entre não arquivados em `ingrediente`, `receita`,
   `produto` e `categoria`. `categoria` ganha `arquivado_em` + índice parcial (T4b). DELETE só em `receita_ingrediente` e `custo_fixo`.
-  *A confirmar com o Lukas:* `categoria` sem DELETE.
+  `categoria` **sem DELETE** (só arquiva) — aprovado pelo Lukas em 2026-12-02 (DECISOES, "Dados").
 - **D5:** preço editável (`qtd_embalagem`, `preco_embalagem`); cada UPDATE grava por trigger em `ingrediente_preco_correcao`
   (antigo, novo, `auth.uid()`, `now()`); registro imutável para todos (UPDATE/DELETE/TRUNCATE recusados); view de impacto
-  `v_ingrediente_impacto` (`security_invoker`). Vendas não mudam (snapshot, Fase 6). *A confirmar na T5b:* FK do registro com RESTRICT.
+  `v_ingrediente_impacto` (`security_invoker`). Vendas não mudam (snapshot, Fase 6). FK do registro com **RESTRICT** — aprovado pelo Lukas em 2026-12-02 (DECISOES, "Dados").
 - **D6:** `vigente_desde` futuro livre; passado até 1 dia; trigger só para `authenticated`.
 - **D13:** `nome_curto` em NFC e sem caracteres invisíveis (U+200B–U+200F, U+2028–U+202F, U+2060–U+206F, U+FEFF).
 - **D16:** só migrations novas; nada da Fase 1 é editado.
@@ -61,6 +61,8 @@ Os IDs abaixo são os do plano 005. Todas estão **travadas** (aprovadas pelo Lu
 - **Método por tarefa** (pedido do Lukas): skill `migration-tdd` em toda tarefa — teste vermelho antes, três níveis
   (unidade pgTAP, integração banco/API, ataque validado por mutação), migration nova, suíte inteira verde.
   No fim da fase: skill `auditoria-atacante` (relatório numerado, sem corrigir sozinho).
+- **Fim da fase:** rodar `/gsd-map-codebase` para atualizar `.planning/codebase/` (defasado desde a Fase 1.2: CI, README, licença, Vitest),
+  depois da auditoria-atacante. Pedido do Lukas em 2026-12-02.
 - **Git:** branch `fase-2/multi-confeitaria`; commits pequenos, um assunto cada, `npm test` verde em cada um.
   Sem `push`, `db push`, deploy ou sudo sem pedido explícito.
 
