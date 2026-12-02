@@ -1,0 +1,16 @@
+[Unit]
+Description=Fecha as portas do Supabase local (54320-54329) para fora do localhost
+# Precisa da chain DOCKER-USER, que o Docker cria ao iniciar.
+After=docker.service
+Requires=docker.service
+# Se o Docker reiniciar, este serviço reinicia junto e reaplica as regras.
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/supabase-local-firewall.sh aplicar
+ExecStop=/usr/local/sbin/supabase-local-firewall.sh remover
+
+[Install]
+WantedBy=multi-user.target docker.service

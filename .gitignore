@@ -1,0 +1,22 @@
+# Planejamento e relatórios internos (lidos pelo Claude Desktop, não vão para a vitrine).
+# DESATIVADO de propósito: enquanto o repositório for privado, Claude-Outputs/ é versionado.
+# Para reativar antes de abrir o repo: descomente a linha abaixo e rode `git rm -r --cached Claude-Outputs`.
+#Claude-Outputs/
+
+# Segredos: qualquer .env fica fora do git, exceto o modelo com campos vazios
+.env*
+!.env.example
+
+# Dependências
+node_modules/
+
+# Arquivos temporários do Supabase CLI (estado local, link com o projeto da nuvem)
+supabase/.temp/
+supabase/.branches/
+
+# Build e ferramentas
+dist/
+.astro/
+.wrangler/
+.DS_Store
+*.log
