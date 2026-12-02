@@ -97,3 +97,28 @@ Ao fim de cada fase, uma auditoria de segurança assume o papel de quem quer que
 acesso, injeção, validação de entrada, race conditions, abuso de regra de negócio, segredos expostos e dependências
 (OWASP Top 10). Cada achado sai com severidade, forma de reproduzir e correção sugerida. Só é corrigido depois de
 validado, e sempre começando por um teste que reproduz o ataque.
+
+## Licença
+
+Este projeto é distribuído sob a **GNU Affero General Public License v3.0, só esta versão** (`AGPL-3.0-only`).
+O texto oficial está em [`LICENSE`](LICENSE). Em português simples, sem substituir o texto legal:
+
+**Você pode:**
+- usar o software para qualquer fim, inclusive comercial;
+- estudar e modificar o código;
+- redistribuir cópias, modificadas ou não.
+
+**Você precisa, se redistribuir ou modificar:**
+- manter a mesma licença (AGPL-3.0) e os avisos de copyright;
+- entregar o código-fonte completo junto com o software, incluindo as suas modificações.
+
+**Uso como serviço pela rede (o ponto que diferencia a AGPL):** se você rodar uma versão **modificada** deste software
+num servidor e deixar outras pessoas usarem pela internet (como um site ou app online), precisa oferecer a essas pessoas
+o código-fonte da sua versão, sob a mesma licença. Na GPL comum isso só vale quando você entrega o programa; na AGPL vale
+também quando você só o disponibiliza pela rede. É o que impede alguém de pegar o projeto, fechar o código e vendê-lo
+como serviço.
+
+**Sem garantia:** o software é fornecido "como está".
+
+**Licença comercial:** o autor pode oferecer, à parte, uma licença comercial para quem precisar usar o software sem as
+obrigações da AGPL (por exemplo, para manter modificações fechadas). Para isso, abra uma issue pedindo contato.
