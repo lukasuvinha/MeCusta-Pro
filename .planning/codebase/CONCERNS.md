@@ -27,7 +27,7 @@ Nenhum conhecido; 193/193 testes passando em 2026-12-02.
 - **A5 (MÉDIA):** histórico de preço mutável sem registro. Fix: D5 (registro de correções imutável).
 - **A9 (BAIXA):** caracteres invisíveis/NFD burlam o nome único. Fix: D13.
 - **`config.toml`:** `enable_signup = true`, senha mínima 6, GraphQL ligado, Mailpit ligado sem uso — D8, D9, D14.
-- **Histórico do git:** commit `497e216` contém IPs/hostname reais da rede de casa; limpar antes de abrir o repo (só com pedido).
+- **Histórico do git:** limpo em 2026-12-02 (`Claude-Outputs/007`); o repo privado no GitHub ainda tem o histórico antigo (publicar pela opção B).
 - **Firewall do servidor:** restart do Docker e Studio pelo túnel ainda não testados.
 
 ## Performance Bottlenecks

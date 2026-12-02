@@ -3,7 +3,7 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-02 (tarde)
+**Atualizado:** 2026-12-02 (fim da tarde)
 
 - **Fase atual:** 1 — Fundação do banco · **executada e verde** (193 testes); no GSD aparece como **"Needs Review"**: falta você
   validar a auditoria `004-auditoria-fase1.md` (A1–A13, nenhum corrigido).
@@ -15,13 +15,16 @@
   - sessão nova: `/gsd-progress` e `/gsd-help` funcionando; hook de segredos bloqueia `cat`/Read de `.env` (testado);
     006 corrigido; decisões aprovadas registradas; Node 24 declarado (`.nvmrc` + `engines`); nome do servidor trocado por
     "servidor" em todos os arquivos versionados (`infra/dev/servidor/`); `README.md` criado. Commit na `chore/gsd`.
+- **Repositório pronto para ser público** (`007-preparacao-repositorio-publico.md`): histórico reescrito e varrido (limpo),
+  nome da cliente → marcadores, gitleaks + hook de pre-commit, "Armadilhas conhecidas" no CLAUDE.md. **Nada foi enviado.**
+  O `origin` foi removido pelo filter-repo. Recomendação: repo público NOVO (opção B); checklist no `007` §10.
 - **Próximo passo:** você e o Claude do chat revisam a branch `chore/gsd` → validar a auditoria → **Fase 1.1** (Etapa C, correções da
   auditoria; `/gsd-discuss-phase 1.1`) → **Fase 2** (entrada: plano 005 aprovado, já em `.planning/phases/02-.../02-CONTEXT.md`).
 - **Aprovado em 2026-12-02:** `.claude/` fora do git; D4 (`categoria` só arquiva); D5 (FK `RESTRICT`); Node 24 no projeto;
   "servidor" no lugar do hostname. Detalhes: DECISOES.
-- **Com você:** atualizar o Node do sistema para 24 (hoje 22); validar a auditoria 004; limpar o histórico do git antes de abrir o repo.
+- **Com você:** atualizar o Node do sistema para 24 (hoje 22); validar a auditoria 004; escolher A/B e publicar (`007` §9–§10).
 - **Pendentes do T0 (firewall):** restart do Docker **não testado**; Studio pelo túnel SSH **não testado**.
 - **Bloqueios:** nenhum. O Supabase local continua rodando.
-- **Repositório:** privado por enquanto; `Claude-Outputs/` e `.planning/` versionados; `.claude/` (instalação do GSD) ignorada.
+- **Repositório:** privado no GitHub (ainda com o histórico antigo); local já limpo; `Claude-Outputs/` e `.planning/` versionados e públicos por decisão; `.claude/` ignorada.
 - **Documentos:** `CLAUDE.md` (raiz, regras; espelho em `Claude-Outputs/CLAUDE.md`); `ESCOPO.md`, `DECISOES.md`, `STATUS.md`,
   `ROADMAP.md` (apontador) e `design-system/` em `Claude-Outputs/`; `.planning/` (GSD); firewall em `infra/dev/servidor/`.

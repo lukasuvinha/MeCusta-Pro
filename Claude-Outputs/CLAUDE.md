@@ -13,8 +13,9 @@
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
 - **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `mecusta-pro` no GitHub, **privado por enquanto**; vira público (vitrine) quando o Lukas decidir abrir.
-  Antes de abrir: `Claude-Outputs/` volta ao `.gitignore` e o histórico é revisado (ver pendências no DECISOES).
+- **Repositório:** `mecusta-pro` no GitHub, preparado para ser **público** (vitrine); o Lukas decide quando abrir.
+  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). Histórico limpo em
+  2026-12-02 (`Claude-Outputs/007-preparacao-repositorio-publico.md`).
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
 - **Estado atual:** ver `Claude-Outputs/STATUS.md` (resumo humano), que aponta para `.planning/STATE.md` (posição exata, mantida pelo GSD).
 - **Este projeto também é o estudo de SQL/Postgres do Lukas:** em toda migration, view, policy ou
@@ -120,6 +121,20 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   escrever o relatório `NNN-*.md` com o que foi feito, pendências, riscos e comandos para verificar.
 - Fases do GSD = fases 1–9 do roadmap (a 0 já está concluída e o GSD numera a partir de 1); inserções urgentes usam decimal (ex.: 1.1).
 
+## Armadilhas conhecidas
+
+- **Relatórios, auditorias e `.planning/` são PÚBLICOS.** Nunca escrever neles (nem em commit, código, teste ou seed)
+  IP público, IPv6, IP de LAN/Tailscale, hostname, nome de interface, localização (cidade, bairro, endereço, CEP,
+  provedor), dados pessoais (nome completo, telefone, e-mail, dados de clientes) ou segredo (chave, token, senha,
+  hash de senha). Usar marcadores legíveis: `<IP_LAN_SERVIDOR>`, `<IPV6_LAN_SERVIDOR>`, `<IP_TAILSCALE>`,
+  `<HOST_SERVIDOR>`, `<IP-PUBLICO>`, `<CIDADE>`, `<PROVEDOR>`, `<EMAIL>`, `<USUARIO>`, `<CONFEITARIA-PILOTO>`.
+  Saída de comando (`ip addr`, `tailscale status`, `supabase status`) vai para o relatório **já com marcador**.
+- **Apagar um arquivo não limpa o histórico.** Se algo sensível entrar num commit, pare e avise o Lukas: limpar
+  exige `git filter-repo` e, se for segredo, **revogar** a credencial (método no `007`).
+- **Barreiras:** `.gitignore` (`.env*`, exceto `.env.example`), hook `infra/git-hooks/pre-commit` (gitleaks no
+  que está staged; instalar uma vez por clone) e `.gitleaks.toml` (allowlist só das chaves públicas do Supabase
+  local). Nunca ampliar a allowlist sem pedido do Lukas.
+
 ## Visual
 
 Referência única: `Claude-Outputs/design-system/README.md` (fundamentos, navegação, componentes) e `tokens.json`
@@ -135,7 +150,7 @@ Regras para quem implementa (resumo das 7 do README; em caso de dúvida, vale o 
 6. Nenhum dado da usuária com `set:html` ou `{@html}`.
 7. Sem bibliotecas de UI prontas que tragam outro visual: componentes próprios em Svelte sobre estes tokens.
 
-## Estrutura de `Claude-Outputs/` (versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir)
+## Estrutura de `Claude-Outputs/` (versionado e público: ver "Armadilhas conhecidas")
 
 ```
 Claude-Outputs/

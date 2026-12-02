@@ -43,7 +43,8 @@ O processo é tão parte da vitrine quanto o código.
   ficou pendente, riscos e os comandos para conferir sozinho. É por esses relatórios que o planejamento continua.
 - Decisões importantes ficam em `Claude-Outputs/DECISOES.md`, com o motivo e a data.
 
-> `Claude-Outputs/` é material interno de planejamento; ele sai do repositório antes de o projeto ficar público.
+> `Claude-Outputs/` fica público de propósito: é o registro real de como o projeto foi planejado, executado e auditado.
+> Dados de rede, localização e nomes reais aparecem como marcadores (`<IP_LAN_SERVIDOR>`, `<USUARIO>`…).
 
 ### GSD: o motor das fases
 
@@ -79,7 +80,9 @@ GSD sugerir algo que contraria o `CLAUDE.md` (fazer commit, publicar, mexer em p
   compostas `(confeitaria_id, id)`, para que uma receita de uma confeitaria nunca aponte para o ingrediente de outra.
 - **Casos de abuso viram testes:** IDOR, troca de `confeitaria_id`, valores absurdos, divisão por zero, venda
   duplicada, XSS, injeção de fórmula em CSV, sessão após logout.
-- **Segredos fora do código:** `.env` fica fora do git, e um hook bloqueia a leitura de arquivos `.env` pela IA.
+- **Segredos fora do código:** `.env` fica fora do git, um hook bloqueia a leitura de arquivos `.env` pela IA e um
+  hook de pre-commit com [gitleaks](https://github.com/gitleaks/gitleaks) barra segredo antes do commit
+  (`infra/git-hooks/`).
 
 ### TDD com pgTAP
 

@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 1 of 10 (Fundação do banco)
 Plan: 1 of 1 in current phase
 Status: Phase complete — aguardando verificação humana (validar `Claude-Outputs/004-auditoria-fase1.md`)
-Last activity: 2026-12-02 — GSD testado em sessão nova; decisões aprovadas (`.claude/` fora do git, D4, D5, Node 24, nome do servidor); README criado
+Last activity: 2026-12-02 — repositório preparado para ser público (histórico limpo com filter-repo, gitleaks + hook); ver `Claude-Outputs/007-preparacao-repositorio-publico.md`
 
 Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase 1 conta quando a verificação passar)
 
@@ -62,7 +62,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 ### Blockers/Concerns
 
 - Firewall do servidor: restart do Docker e Studio pelo túnel SSH ainda não testados
-- Histórico do git: commit `497e216` tem IPs/hostname reais e todos os commits até 2026-12-02 têm o nome antigo do servidor — limpar antes de abrir o repo (só com pedido)
+- Histórico do git: limpo localmente em 2026-12-02 (`007`); o GitHub ainda guarda o histórico antigo no repo privado — publicar pela opção B (repo novo) evita expô-lo
 - Projeto e GSD pedem Node ≥ 24; o servidor ainda tem Node 22 / npm 9.2 (funciona hoje, `npm install` vai avisar EBADENGINE)
 
 ## Deferred Items
@@ -72,5 +72,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-02
-Stopped at: fim da tarefa "teste do GSD + decisões + README" (commit na `chore/gsd`); esperando revisão antes da Phase 1.1
+Stopped at: fim da tarefa intermediária "preparar repo público" (sem push); esperando o Lukas escolher A/B e publicar; depois Phase 1.1
 Resume file: Claude-Outputs/006-gsd-instalacao-e-uso.md
