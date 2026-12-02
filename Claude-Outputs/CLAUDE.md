@@ -13,9 +13,9 @@
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
 - **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `mecusta-pro` no GitHub, preparado para ser **público** (vitrine); o Lukas decide quando abrir.
-  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). Histórico limpo em
-  2026-12-02 (`Claude-Outputs/007-preparacao-repositorio-publico.md`).
+- **Repositório:** `lukasuvinha/MeCusta-Pro` no GitHub, **público** (vitrine; a visibilidade quem muda é o Lukas).
+  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). **`git push` só com pedido
+  explícito.** Nada sensível em arquivo versionado, só marcadores (ver "Armadilhas conhecidas").
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
 - **Estado atual:** ver `Claude-Outputs/STATUS.md` (resumo humano), que aponta para `.planning/STATE.md` (posição exata, mantida pelo GSD).
 - **Este projeto também é o estudo de SQL/Postgres do Lukas:** em toda migration, view, policy ou

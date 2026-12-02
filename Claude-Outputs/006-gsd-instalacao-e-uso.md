@@ -312,7 +312,7 @@ Nenhuma foi feita pelo instalador. Todas são minhas e estão descritas aqui, co
 3. **D4:** `categoria` sem DELETE (escolhido por segurança).
 4. **D5:** FK `RESTRICT` no registro de correções.
 5. **Hostname:** o nome antigo do servidor (pasta de infra e documentos) era igual ao hostname real. **Resolvido em 2026-12-02:** virou "servidor" em todo arquivo versionado, pasta `infra/dev/servidor/`. Os 25 outros
-   valores reais (IPs v4/v6, interfaces) não aparecem em lugar nenhum. O histórico antigo do git ainda tem o nome (pendência de abertura no DECISOES).
+   valores reais (IPs v4/v6, interfaces) não aparecem em lugar nenhum. O histórico do git foi limpo depois (`007`).
 
 **Riscos:**
 - Um comando do GSD sugerir commit, push ou PR. Mitigado por `commit_docs: false`, pela seção nova do `CLAUDE.md` e pela lista de

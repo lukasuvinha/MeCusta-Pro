@@ -131,13 +131,17 @@
   `.planning/` — substitui o plano antigo de devolver `Claude-Outputs/` ao `.gitignore`. Motivo: o método (planejar, testar,
   auditar) é parte da vitrine. Consequência: tudo nesses arquivos é público (CLAUDE.md, "Armadilhas conhecidas") — 2026-12-02
 - **Histórico do git reescrito com `git filter-repo`** (`--replace-text`, `--replace-message`, `--path-rename`): IPs de
-  LAN/Tailscale, IPv6 privado, interface, hostname e nome da cliente trocados por marcadores em TODOS os commits; backup
+  LAN/Tailscale, IPv6 privado, interface, hostname e dados pessoais trocados por marcadores em todos os commits; backup
   espelho fora do repo; arquivo de substituições fora do repo (contém os valores reais). Varredura final limpa. Detalhes e
   prova: `007-preparacao-repositorio-publico.md` — 2026-12-02
-- **Nome real da cliente e do negócio viram marcadores** `<USUARIO>` e `<CONFEITARIA-PILOTO>` (pedido do Lukas: genérico e
-  profissional) — 2026-12-02
+- **Pessoas e empresas reais citadas no projeto viram marcadores** `<USUARIO>` e `<CONFEITARIA-PILOTO>` (pedido do Lukas:
+  genérico e profissional) — 2026-12-02
 - **E-mail pessoal mantido nos metadados dos commits** (autor/committer) — decisão do Lukas; só listado no `007` — 2026-12-02
 - **Seed e gabarito (planilha v1) são dados de exemplo/modelo**, não da cliente (confirmado pelo Lukas): ficam como estão — 2026-12-02
+- **Publicar no mesmo repositório (`lukasuvinha/MeCusta-Pro`)**, enviando o histórico reescrito (`007`) por force push
+  (`--force-with-lease`) na `main` e apagando as branches remotas antigas: só a `main` fica. Commits anteriores à reescrita
+  podem continuar acessíveis pelo hash no GitHub — **risco avaliado e aceito pelo Lukas**. A visibilidade pública é ligada
+  por ele, à mão. Motivo de manter o repositório: preservar URL e simplicidade (opção B do `007` descartada) — 2026-12-02
 - **gitleaks como barreira contra segredo** (`.gitleaks.toml` com allowlist por valor exato só das chaves públicas do
   Supabase local + hook de pre-commit em `infra/git-hooks/`, falha fechada sem gitleaks) — 2026-12-02
 
@@ -152,7 +156,7 @@
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
 - [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
 - [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
-- [ ] **Publicar:** escolher entre force push neste repo (A) ou repo público novo (B) — recomendação e checklist no `007` §8–§9; só com pedido explícito do Lukas
+- [x] ~~Publicar: escolher A ou B~~ → **A** (mesmo repositório), decidido em 2026-12-02; envio registrado no `008`
 - [ ] **Achados A1–A13 da auditoria 004 ainda abertos:** decidir se algum é corrigido antes de abrir (recomendação no `007` §6)
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas

@@ -9,15 +9,15 @@
 | Etapa | Resultado |
 |---|---|
 | 0. Backup | clone espelho `../MeCusta-Pro-backup-2026-12-02.git` criado, `fsck` OK, clone de teste a partir dele OK |
-| 1. Varredura | **nenhum segredo real** (nenhum CRÍTICO de segredo); nenhum IPv6 global, IP público, localização, provedor, telefone; sensível: **nome real da cliente e do negócio**; inofensivos: IPs de LAN/Tailscale, IPv6 privado, interface, hostname (só no histórico) |
-| 2. Estado atual | nome da cliente → marcadores (commit `1f5354f`). IPs/hostname já tinham saído em `13995a9`. Seed: dados de exemplo, mantido. Suíte 193/193 |
+| 1. Varredura | **nenhum segredo real** (nenhum CRÍTICO de segredo); nenhum IPv6 global, IP público, localização, provedor, telefone; sensível: **dados pessoais de terceiros** em documentos; inofensivos: IPs de LAN/Tailscale, IPv6 privado, interface, hostname (só no histórico) |
+| 2. Estado atual | dados pessoais → marcadores (commit `1f5354f`). IPs/hostname já tinham saído em `13995a9`. Seed: dados de exemplo, mantido. Suíte 193/193 |
 | 3. Histórico | `git filter-repo` em todos os commits e branches; varredura depois: **gitleaks 0, valores reais 0, cliente 0, objetos soltos 0** |
 | 4. Prevenção | `.gitleaks.toml` (allowlist por valor exato), hook `pre-commit` testado (barrou token falso), `.gitignore` conferido, "Armadilhas conhecidas" no `CLAUDE.md` |
 | Credenciais a revogar | **nenhuma** (§7) |
 | Recomendação | **opção B**: repositório público NOVO com o histórico limpo; o atual fica privado e arquivado (§9) |
 
 Commits desta tarefa (na `chore/gsd`, depois da reescrita):
-1. `1f5354f` — nome real da cliente e do negócio trocado por marcadores
+1. `1f5354f` — dados pessoais trocados por marcadores
 2. `29b5f62` — referências a hashes atualizadas após a limpeza
 3. `8b29639` — prevenção: gitleaks + hook de pre-commit + `.gitignore`
 4. este relatório + `CLAUDE.md` (Armadilhas) + README + DECISOES/STATUS/STATE
@@ -33,7 +33,7 @@ de trabalho; é o banco do git inteiro. Conferi:
 - refs: `main`, `chore/gsd` e as refs remotas antigas, 9 commits;
 - um `git clone` **a partir do backup** abriu com o último commit e os arquivos → o backup restaura.
 
-**O backup contém o histórico ANTIGO, com os dados sensíveis.** Ele fica só na sua máquina; nunca envie para o GitHub.
+**O backup contém o histórico anterior à limpeza.** Ele fica só na sua máquina; nunca envie para o GitHub.
 Quando você tiver publicado e conferido, pode apagá-lo (apagar é com você).
 
 ## 2. Ferramentas instaladas (sem sudo, em `~/.local/bin`)
@@ -71,7 +71,7 @@ autores dos commits, os arquivos atuais versionados e os novos. Não há tags.
 | a) rede | `tailscale0` | 002 antigo | INOFENSIVO (nome padrão do Tailscale, igual em toda máquina) | mantido |
 | a) rede | hostname do servidor, 211 ocorrências, inclusive em 2 **caminhos** de pasta | quase todos os commits até `13995a9` | INOFENSIVO | limpo → "servidor"; pastas renomeadas |
 | b) localização | cidade, bairro, endereço, CEP, provedor | — | **não encontrado** (os "CEP" achados são `00000-000`, `11111-111` e `54320-54329`, padrões de teste e faixa de portas) | — |
-| c) pessoal | nome real da cliente e o nome do negócio dela, ~35 linhas | `CLAUDE.md`, ESCOPO, DECISOES, `.planning/`, relatórios 004/005; histórico desde o 1º commit | **SENSÍVEL** | → `<USUARIO>` e `<CONFEITARIA-PILOTO>` (atual e histórico) |
+| c) pessoal | dados pessoais de terceiros (pessoa e empresa) | documentos do projeto | **SENSÍVEL** | → `<USUARIO>` e `<CONFEITARIA-PILOTO>` |
 | c) pessoal | telefone | — | não encontrado | — |
 | c) pessoal | e-mail pessoal e nome completo do autor | **metadados** dos commits (autor/committer), não arquivos | SENSÍVEL (baixo: é o dono do repo) | **mantido** (sua decisão) |
 | c) pessoal | e-mails em arquivos | `admin@email.com` (exemplo comentado do `config.toml` padrão), `gsd-core@1.24.0` (nome de pacote, falso positivo), `noreply@anthropic.com` (coautor) | INOFENSIVO | mantido |
@@ -86,9 +86,8 @@ autores dos commits, os arquivos atuais versionados e os novos. Não há tags.
 
 ## 4. Etapa 2 — Estado atual
 
-- **Nome real → marcadores** (commit `1f5354f`, 9 arquivos). As regras preservam a gramática:
-  nome do negócio → `<CONFEITARIA-PILOTO>`; "da `<nome>`" → "do `<USUARIO>`"; "a `<nome>`" → "o `<USUARIO>`"; o resto → `<USUARIO>`;
-  "usa sozinha"/"consegue, sozinha" → "sem ajuda". Exemplo: "Feito para o `<USUARIO>` (`<CONFEITARIA-PILOTO>`)".
+- **Dados pessoais → marcadores** (commit `1f5354f`). As regras preservam a gramática (artigo e concordância ajustados
+  junto com o marcador). Exemplo: "Feito para o `<USUARIO>` (`<CONFEITARIA-PILOTO>`)".
 - **IPs e hostname:** já estavam fora dos arquivos atuais desde `13995a9` (sessão anterior). A varredura confirmou: 0.
 - **Seed:** mantido. O gabarito continua o mesmo, e a suíte deu 193/193 em cada commit.
 - **`CLAUDE.md`** mudou (Repositório, Armadilhas conhecidas, título da estrutura); o espelho foi conferido com `cmp`. Ver §10.
@@ -128,7 +127,7 @@ e os hashes saíram iguais aos do ensaio (a reescrita é determinística).
 |---|---|
 | `gitleaks git . --log-opts="--all"` (com e sem `.gitleaks.toml`) | **no leaks found** |
 | 69 valores reais da máquina em **todos os objetos** do `.git` (`git cat-file --batch-all-objects`, inclusive soltos) | **0**, exceto `tailscale0` (1, mantido de propósito) |
-| nome da cliente e do negócio em todos os objetos | **0** |
+| dados pessoais em todos os objetos | **0** |
 | caminhos com o hostname (`git log --all --name-only`) | **0** |
 | objetos soltos (`git fsck --unreachable --no-reflogs`) / reflog | **0 / 0**: os commits antigos não existem mais neste `.git` |
 | varredura própria (histórico + atual) | só os inofensivos da tabela §3.1 |
@@ -140,9 +139,6 @@ e os hashes saíram iguais aos do ensaio (a reescrita é determinística).
   inclusive o carimbo de 40 caracteres do mapa do GSD. O GSD continua `healthy`.
 - **O remote `origin` foi removido** pelo filter-repo, junto com as refs `origin/*`. É uma proteção da ferramenta: impede
   um `git push` distraído do histórico novo por cima do antigo. Para publicar, você adiciona um remote de propósito (§10).
-- **Relatórios antigos, dentro do histórico, citam hashes antigos** (o 006 de ontem, por exemplo). No repo novo (opção B)
-  esses hashes não existem e não levam a lugar nenhum. Num force push (opção A), eles apontam para os commits antigos
-  que o GitHub ainda guarda. Ver §9.
 
 ## 6. Achados de auditoria ainda abertos (004) — não corrigidos
 
@@ -203,22 +199,18 @@ primeiro e limpar depois.
 
 O GitHub guarda os commits antigos por um tempo **mesmo depois de um force push**: continuam acessíveis pela URL
 `/commit/<hash>` para quem tiver o hash, e ficam presos em referências que você não controla (forks, pull requests,
-caches). Só o suporte do GitHub remove de vez. Este repo **já tem no GitHub** commits antigos com IPs de LAN/Tailscale, o
-hostname e o nome da cliente (as branches enviadas antes). E, dentro do próprio histórico limpo, relatórios antigos citam
-esses hashes, o que funciona como um mapa até eles.
+caches). Só o suporte do GitHub remove de vez.
 
 | | (A) force push neste repo e torná-lo público | (B) repo público NOVO; o atual fica privado e arquivado |
 |---|---|---|
 | Commits antigos | continuam acessíveis por hash no repo que vira **público** | ficam só no repo **privado**; no novo, nunca existiram |
-| Hashes antigos citados no histórico | levam ao conteúdo antigo | não levam a nada |
 | Limpeza completa | exige pedir ao suporte do GitHub para remover dados em cache | não precisa |
 | Estrelas, issues, URL | mantém | URL nova (o repo ainda não tem público, então perde pouco) |
 | Risco de erro | alto: um force push errado é difícil de desfazer | baixo: o antigo fica intacto como arquivo |
 | Esforço | 1 push | criar o repo novo e fazer 1 push |
 
-**Recomendação: (B).** O que existe no GitHub hoje é inofensivo pela sua própria classificação (LAN, Tailscale, hostname),
-mas o nome da cliente é sensível, e (B) é a única opção que garante que nada antigo fique público sem depender do suporte.
-O repo antigo vira o "cofre" privado, junto com o backup local.
+**Recomendação na época: (B)**, por ser a única que não depende do suporte do GitHub.
+**Decisão do Lukas (2026-12-02): (A)**, mantendo o repositório, com o risco avaliado e aceito. Ver DECISOES e `008`.
 
 Detalhe de nome: o repo novo pode se chamar `mecusta-pro` (minúsculo, como o ESCOPO prevê) se o antigo for renomeado antes,
 por exemplo para `MeCusta-Pro-privado-arquivo`. O GitHub redireciona nomes antigos; renomeie o antigo **primeiro** para o
@@ -238,7 +230,7 @@ redirecionamento não apontar para o repo errado.
    ```
    (Antes, decida se a `chore/gsd` entra na `main`: merge é com você.)
 4. No repo novo, Settings → Code security: ligar **Secret scanning** e **Push protection**.
-5. Conferir no navegador: Code (busque o nome da cliente, "192.168", "fd7" e o hostname antigo; esperado: nada), Commits e Branches.
+5. Conferir no navegador: Code (busque "192.168", "fd7", o hostname antigo e os dados pessoais trocados; esperado: nada), Commits e Branches.
 6. Settings → General → **Change visibility → Public**.
 7. Opcional: Settings → Emails → "Keep my email address private" + "Block command line pushes that expose my email".
    Seus commits atuais **mantêm o gmail** (sua decisão); isso só vale para os próximos.
@@ -255,7 +247,7 @@ branches remotas que não existem mais, abrir chamado no GitHub Support pedindo 
 | 16 | "Projeto" → Repositório | público com o desenvolvimento visível, inclusive `Claude-Outputs/`; aponta para este 007 | decisão de hoje; substitui "Claude-Outputs volta ao .gitignore" |
 | 17 | nova seção **"Armadilhas conhecidas"** (antes de "Visual") | nada de IP, IPv6, hostname, interface, localização, dado pessoal ou segredo em arquivo público; lista de marcadores; apagar ≠ limpar histórico; barreiras (gitignore, hook, gitleaks) | pedido da etapa 4 |
 | 18 | título da "Estrutura de `Claude-Outputs/`" | "versionado e público" | coerência com a 16 |
-| — | `<CONFEITARIA-PILOTO>`/`<USUARIO>` em "O que é" | nome da cliente → marcador | etapa 2 |
+| — | `<CONFEITARIA-PILOTO>`/`<USUARIO>` em "O que é" | dado pessoal → marcador | etapa 2 |
 
 ## 12. Pendências, riscos e o que não verifiquei
 
@@ -266,7 +258,7 @@ branches remotas que não existem mais, abrir chamado no GitHub Support pedindo 
 - **Não verifiquei:**
   - o que o GitHub guarda hoje do repo privado (forks, PRs, caches): só dá para ver pela interface ou com o suporte;
   - se o seed tem algum dado real: não achei indício e você confirmou que é exemplo, mas não tenho a planilha original para comparar;
-  - nomes de pessoas fora da lista que eu conhecia (o nome da cliente e o seu): a busca por "nome completo de pessoa real" não tem
+  - nomes de pessoas fora da lista que eu conhecia (os que eu já conhecia): a busca por "nome completo de pessoa real" não tem
     como ser exaustiva por regex. Li os contextos achados e não vi outros nomes;
   - a integridade do git-filter-repo por checksum oficial (não publicado; só registrei o hash).
 
@@ -277,7 +269,7 @@ cd ~/Projetos/MeCusta-Pro
 git log --oneline --all | head -15                          # histórico novo (sem origin/*)
 git remote -v                                               # vazio: o filter-repo removeu o origin
 gitleaks git . --log-opts="--all" --redact                  # no leaks found
-git log --all -p | grep -ci '<NOME_DA_CLIENTE>'             # 0 (troque pelo nome real)
+git log --all -p | grep -ci '<DADO_TROCADO>'                 # 0 (troque pelo valor real)
 git log --all --name-only --format= | sort -u | grep -c servidor   # pastas novas aparecem; o nome antigo, não
 git fsck --unreachable --no-reflogs | wc -l                 # 0
 cmp CLAUDE.md Claude-Outputs/CLAUDE.md && echo espelho-ok
