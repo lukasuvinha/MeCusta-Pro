@@ -28,8 +28,9 @@
 - Recriar o banco do zero (migrations + seed): `npx supabase db reset` (só no local)
 - Nova migration: `npx supabase migration new <nome>`
 - Testes do banco: `npx supabase test db`
+- **Toda a suíte: `npm test`** (pgTAP + Vitest) · cobertura: `npm run test:cobertura` · licenças: `npm run licencas`
 - Front: `npm run dev -- --host` (para testar no celular pela LAN)
-- Testes do front: `npm test` · e2e: `npx playwright test`
+- e2e (a partir da Fase 6): `npx playwright test`
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
 - **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
@@ -90,7 +91,28 @@ O nome "MeCusta Pro" pode mudar. Renomear tem que ser trocar poucos arquivos, se
   Se um lugar novo precisar do nome, **adicione-o ao checklist na mesma tarefa**.
 - Testes conferem texto via `marca.ts`, não com o nome escrito à mão.
 
+## Testes: a pirâmide do projeto
+
+Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relatório `009`.
+
+1. **Unidade** — uma função/regra isolada: pgTAP por tabela (`10`–`14`), view (`50`) e gabarito (`60`); Vitest em
+   `tests/unidade/` para código TS/JS.
+2. **Integração no banco** — o dado atravessa camadas (tabela → view → view): pgTAP `65_integracao` em diante.
+3. **Integração pela API** — Vitest + `supabase-js` contra o Supabase **local de verdade** (HTTP, sem mock do banco),
+   em `tests/integracao/`. Chaves lidas do `supabase status` em tempo de execução, nunca em arquivo.
+4. **Ataque** — atravessa as camadas acima: IDOR, outra confeitaria, sem vínculo, valores absurdos, corrida.
+   Todo teste de ataque é **validado por mutação**: abrir o furo de propósito no banco local (policy permissiva,
+   view sem `security_invoker`), ver o teste ficar vermelho e desfazer com `db reset`. Teste que não fica vermelho
+   com o furo aberto não prova nada.
+5. **E2E** — navegador (Playwright), a partir da Fase 6.
+
+- **Toda tarefa tem pelo menos 1 teste de integração** (banco ou API), além dos de unidade.
+- O CI (`.github/workflows/ci.yml`) roda tudo a cada push; vermelho no CI = a fase não fecha.
+
 ## Regras específicas deste projeto
+
+- **Commits pequenos, um assunto por commit**, com a suíte (`npm test`) verde em cada um. A mensagem diz o que mudou
+  e por quê; se precisar de "e também", provavelmente são dois commits.
 
 - **Schema só por migration.** Nunca alterar o banco direto pelo Studio. Migration já aplicada
   em produção não se edita: cria-se outra.
@@ -133,7 +155,28 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   exige `git filter-repo` e, se for segredo, **revogar** a credencial (método no `007`).
 - **Barreiras:** `.gitignore` (`.env*`, exceto `.env.example`), hook `infra/git-hooks/pre-commit` (gitleaks no
   que está staged; instalar uma vez por clone) e `.gitleaks.toml` (allowlist só das chaves públicas do Supabase
-  local). Nunca ampliar a allowlist sem pedido do Lukas.
+  local). Nunca ampliar a allowlist sem pedido do Lukas. O CI roda o gitleaks no histórico inteiro a cada push.
+- **Repositório público = só marcadores.** Vale também para mensagem de commit, nome de branch, issue, PR e saída
+  de teste colada em relatório.
+- **Nunca dar `pull`/`push` de um clone anterior à reescrita do histórico (2026-12-02, `008`).** O histórico antigo
+  tem dados reais, e misturar os dois históricos o traria de volta. Clone antigo não se usa: clona-se de novo do GitHub.
+- **PR externo só com CLA assinado** (`CONTRIBUTING.md`; o CLA ainda não existe, ver pendência no DECISOES). Não mesclar
+  contribuição de terceiro, nem copiar código dela, antes disso.
+- **Dependência nova precisa de licença compatível com AGPL-3.0-only.** `npm run licencas` (e o CI) reprovam
+  GPL-2.0-only, licença desconhecida ou ausente. Ampliar a allowlist de `scripts/verificar-licencas.mjs` só com
+  pedido do Lukas.
+- **Firewall do servidor de dev e portas efêmeras:** a regra da tabela `raw` casa só `--syn` porque o Linux usa
+  32768–60999 como porta de origem das conexões que o próprio servidor abre, faixa que contém 54320–54329. Sem o
+  `--syn`, respostas legítimas seriam descartadas. Docker e Tailscale se reinserem no topo de `INPUT`/`FORWARD` a cada
+  reinício, por isso o bloqueio fica na `raw`, antes deles (`infra/dev/servidor/README.md`).
+- **Senha: teto de 72 bytes** (limite do bcrypt no Supabase Auth). Conta bytes UTF-8, não letras: 37 "é" já passam do
+  limite. A tela precisa avisar; testes que geram senha não podem passar disso.
+- **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
+- **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita e produto): dois
+  arquivados com o mesmo nome podem existir, mas **desarquivar** falha se já houver um ativo com o nome. A tela precisa
+  tratar esse erro. `categoria` e `custo_fixo` não arquivam: o nome é único sempre.
+- **Teste de ataque contra dado do seed engana:** UPDATE de nome bate no índice único e DELETE bate na FK com
+  RESTRICT, e o ataque "falha" por constraint, não por segurança. Mirar alvos sem dependentes, criados pelo teste.
 
 ## Visual
 
