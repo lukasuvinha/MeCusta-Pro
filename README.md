@@ -98,6 +98,16 @@ acesso, injeção, validação de entrada, race conditions, abuso de regra de ne
 (OWASP Top 10). Cada achado sai com severidade, forma de reproduzir e correção sugerida. Só é corrigido depois de
 validado, e sempre começando por um teste que reproduz o ataque.
 
+## Contribuindo
+
+**Issues são bem-vindas:** bugs, sugestões, dúvidas. Falha de segurança vai pelo relato privado da aba *Security*,
+nunca em issue pública.
+
+**Pull requests externos ainda não são mesclados.** O projeto usa licença dupla (AGPL-3.0 + licença comercial), e para
+isso o autor precisa de uma licença ampla sobre cada contribuição, dada por um CLA (acordo de licença de contribuidor)
+que ainda está sendo redigido. Enquanto ele não existir, PRs de fora ficam abertos, mas não entram. Detalhes e o
+porquê em [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Licença
 
 Este projeto é distribuído sob a **GNU Affero General Public License v3.0, só esta versão** (`AGPL-3.0-only`).
