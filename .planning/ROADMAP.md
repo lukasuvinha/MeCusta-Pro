@@ -21,7 +21,7 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] **Phase 0: Planejamento** - ESCOPO, CLAUDE.md, DECISOES, ROADMAP
 - [ ] **Phase 1: Fundação do banco** - (executada; falta validar a auditoria) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
 - [ ] **Phase 1.1: Correções da auditoria 004 (INSERTED)** - Etapa C: corrigir os achados aprovados de A1–A13 (teste do ataque primeiro)
-- [ ] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
+- [ ] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (executada; falta a 1ª execução do CI no GitHub) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
 - [ ] **Phase 2: Multi-confeitaria e segurança** - `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
@@ -79,7 +79,7 @@ auditoria `004-auditoria-fase1.md` (aguardando validação), firewall `002-t0-am
 **Plans**: 1 plan
 
 Plans:
-- [ ] 01.2-01-PLAN.md — licença, contribuição, integração, CI (T0–T10)
+- [x] 01.2-01-PLAN.md — licença, contribuição, integração, CI (T0–T10)
 
 ### Phase 2: Multi-confeitaria e segurança
 **Goal**: Cada dona vê e mexe só na própria confeitaria; visitante não vê nada; cadastro fechado
