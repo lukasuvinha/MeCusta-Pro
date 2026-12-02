@@ -10,16 +10,16 @@
 |---|---|
 | 0. Backup | clone espelho `../MeCusta-Pro-backup-2026-12-02.git` criado, `fsck` OK, clone de teste a partir dele OK |
 | 1. Varredura | **nenhum segredo real** (nenhum CRÍTICO de segredo); nenhum IPv6 global, IP público, localização, provedor, telefone; sensível: **dados pessoais de terceiros** em documentos; inofensivos: IPs de LAN/Tailscale, IPv6 privado, interface, hostname (só no histórico) |
-| 2. Estado atual | dados pessoais → marcadores (commit `1f5354f`). IPs/hostname já tinham saído em `13995a9`. Seed: dados de exemplo, mantido. Suíte 193/193 |
+| 2. Estado atual | dados pessoais → marcadores (commit `9f91602`). IPs/hostname já tinham saído em `13995a9`. Seed: dados de exemplo, mantido. Suíte 193/193 |
 | 3. Histórico | `git filter-repo` em todos os commits e branches; varredura depois: **gitleaks 0, valores reais 0, cliente 0, objetos soltos 0** |
 | 4. Prevenção | `.gitleaks.toml` (allowlist por valor exato), hook `pre-commit` testado (barrou token falso), `.gitignore` conferido, "Armadilhas conhecidas" no `CLAUDE.md` |
 | Credenciais a revogar | **nenhuma** (§7) |
 | Recomendação | **opção B**: repositório público NOVO com o histórico limpo; o atual fica privado e arquivado (§9) |
 
 Commits desta tarefa (na `chore/gsd`, depois da reescrita):
-1. `1f5354f` — dados pessoais trocados por marcadores
-2. `29b5f62` — referências a hashes atualizadas após a limpeza
-3. `8b29639` — prevenção: gitleaks + hook de pre-commit + `.gitignore`
+1. `9f91602` — dados pessoais trocados por marcadores
+2. `c096b76` — referências a hashes atualizadas após a limpeza
+3. `0df50ca` — prevenção: gitleaks + hook de pre-commit + `.gitignore`
 4. este relatório + `CLAUDE.md` (Armadilhas) + README + DECISOES/STATUS/STATE
 
 ## 1. Etapa 0 — Backup
@@ -86,7 +86,7 @@ autores dos commits, os arquivos atuais versionados e os novos. Não há tags.
 
 ## 4. Etapa 2 — Estado atual
 
-- **Dados pessoais → marcadores** (commit `1f5354f`). As regras preservam a gramática (artigo e concordância ajustados
+- **Dados pessoais → marcadores** (commit `9f91602`). As regras preservam a gramática (artigo e concordância ajustados
   junto com o marcador). Exemplo: "Feito para o `<USUARIO>` (`<CONFEITARIA-PILOTO>`)".
 - **IPs e hostname:** já estavam fora dos arquivos atuais desde `13995a9` (sessão anterior). A varredura confirmou: 0.
 - **Seed:** mantido. O gabarito continua o mesmo, e a suíte deu 193/193 em cada commit.
@@ -135,7 +135,7 @@ e os hashes saíram iguais aos do ensaio (a reescrita é determinística).
 
 ### 5.4 Efeitos colaterais (esperados)
 
-- **Todos os hashes mudaram.** Atualizei as referências em relatórios e `.planning/` (16 arquivos, commit `29b5f62`),
+- **Todos os hashes mudaram.** Atualizei as referências em relatórios e `.planning/` (16 arquivos, commit `c096b76`),
   inclusive o carimbo de 40 caracteres do mapa do GSD. O GSD continua `healthy`.
 - **O remote `origin` foi removido** pelo filter-repo, junto com as refs `origin/*`. É uma proteção da ferramenta: impede
   um `git push` distraído do histórico novo por cima do antigo. Para publicar, você adiciona um remote de propósito (§10).
