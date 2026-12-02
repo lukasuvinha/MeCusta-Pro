@@ -1,6 +1,6 @@
 # 002 — Fase 1 · T0: ambiente pós-topgrade, rede do Supabase local e proposta de firewall
 
-> Data: 2026-12-01 · Status: **regra de firewall proposta, NÃO aplicada** — aguardando aprovação do Lukas.
+> Data: 2026-12-01 · Status: **T0 FECHADO** — firewall v2 instalado e testado pelo Lukas (evidência na seção 8).
 >
 > **ATUALIZAÇÃO (mesmo dia): a proposta da seção 3 (v1) foi SUBSTITUÍDA pela v2 — ver seção 6.**
 > Cópia oficial: `infra/dev/servidor/` (script, unit e README). A cópia em `Claude-Outputs/servidor/` é a v1, obsoleta.
@@ -260,3 +260,32 @@ Outras alterações deste passo (fora do CLAUDE.md):
   Também corrigida a decisão do firewall, que ainda descrevia a v1 (`DOCKER-USER` + `INPUT`) → v2 (`raw/PREROUTING` + `DOCKER-USER`).
 - `.gitignore`: a linha `#Claude-Outputs/` ganhou comentário explicando que está desativada de propósito e como reativar.
 - `Claude-Outputs/servidor/` (v1 obsoleta) **apagada** a pedido do Lukas; aparece como `D` no `git status`, falta o commit.
+
+## 8. Evidência: firewall v2 instalado e testado (pelo Lukas, 2026-12-01, à noite)
+
+Testes feitos do PC do Lukas, com o Supabase local rodando (endereços omitidos de propósito):
+
+| Teste | Resultado | Esperado |
+|---|---|---|
+| LAN IPv4 → 54322 (Postgres) | timed out | timed out |
+| LAN IPv4 → 54323 (Studio) | timed out | timed out |
+| LAN IPv4 → 5678 (n8n, controle) | **succeeded** | succeeded (regra não afeta outros containers) |
+| Tailscale → 54322 | timed out | timed out |
+| Tailscale → 54322 **depois de `systemctl restart tailscaled`** | timed out | timed out |
+| LAN IPv6 → 54322 | timed out | timed out |
+
+**Hipótese da seção 6 confirmada.** Ordem da chain `FORWARD` (IPv4 e IPv6):
+- antes do restart do tailscaled: `DOCKER-USER` → `DOCKER-FORWARD` → `ts-forward`
+- depois: **`ts-forward` → `DOCKER-USER` → `DOCKER-FORWARD`**
+
+Ou seja: a Tailscale se reinsere na posição 1 e a `ts-forward` aceita o que vem da tailnet antes da `DOCKER-USER`.
+A v1 (só `filter`) teria sido furada depois de qualquer restart do tailscaled; a v2 segurou porque descarta o
+pacote antes, na `raw/PREROUTING`.
+
+**Contadores** (`supabase-local-firewall.sh status`): `raw` IPv4 = 15 pkts, `raw` IPv6 = 6 pkts, `DOCKER-USER` = 0.
+A camada 1 barrou tudo; a camada 2 (reforço) não precisou agir — é o esperado.
+
+**Não testado (pendente):** restart do Docker (passo 5 do README) e Studio pelo túnel SSH.
+
+**Lição:** uma regra de firewall que depende da *ordem* de inserção numa chain compartilhada com outros
+programas é frágil; filtrar numa etapa anterior do caminho do pacote elimina essa dependência.

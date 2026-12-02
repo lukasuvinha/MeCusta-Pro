@@ -73,7 +73,7 @@
 - Cálculos em views (`security_invoker = true`); calcular sem arredondar, arredondar só na exibição.
 - Dinheiro em `numeric`; unidades base g/ml/un; arquivar em vez de apagar.
 - Venda grava snapshot de preço/custo/taxa por trigger.
-- Visual: Material You básico agora, polimento só no fim.
+- Visual: identidade do MeCusta (Material You, `#D6204F`, Outfit + Roboto, claro e escuro desde o início); polimento só no fim.
 
 ## Marca e renomeação
 
@@ -105,6 +105,21 @@ O nome "MeCusta Pro" pode mudar. Renomear tem que ser trocar poucos arquivos, se
 - **Toda alteração neste CLAUDE.md** é copiada na mesma hora para `Claude-Outputs/CLAUDE.md` (os dois ficam
   idênticos) e descrita no relatório da etapa (o que mudou, onde e por quê).
 
+## Visual
+
+Referência única: `Claude-Outputs/design-system/README.md` (fundamentos, navegação, componentes) e `tokens.json`
+(cores claro/escuro, tipos, espaços, raios, sombras). **Leia o README antes de qualquer tarefa de interface.**
+Regras para quem implementa (resumo das 7 do README; em caso de dúvida, vale o README):
+
+1. Tokens viram variáveis CSS num arquivo só, `src/styles/tokens.css` (claro em `:root`, escuro em
+   `:root[data-theme="dark"]` + `prefers-color-scheme`). **Proibido hex, rgb, px de raio ou fonte soltos em componente.**
+2. Todo componente nasce testado em **390 px e 1366 px, claro e escuro**, com captura de antes e depois em toda mudança visual.
+3. Contraste AA nos dois temas (texto 4,5:1; contornos de controle, foco e ícones 3:1) e foco visível no teclado em todo controle.
+4. HTML semântico: `<button>`, `<a href>`, `<input>` com `<label>`. Nada de `onclick` em `div`.
+5. Sem barra de rolagem vazando: só a área da lista rola, nunca a folha inteira nem a página atrás dela.
+6. Nenhum dado da usuária com `set:html` ou `{@html}`.
+7. Sem bibliotecas de UI prontas que tragam outro visual: componentes próprios em Svelte sobre estes tokens.
+
 ## Estrutura de `Claude-Outputs/` (versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir)
 
 ```
@@ -114,5 +129,6 @@ Claude-Outputs/
 ├── ROADMAP.md         # fases
 ├── STATUS.md          # onde estamos e próxima fase
 ├── DECISOES.md        # decisões com motivo e data + pendências
+├── design-system/     # README.md + tokens.json: referência visual única
 └── NNN-*.md           # planos, relatórios e auditorias numerados
 ```
