@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 Phase: 1 of 10 (Fundação do banco)
 Plan: 1 of 1 in current phase
 Status: Phase complete — aguardando verificação humana (validar `Claude-Outputs/004-auditoria-fase1.md`)
-Last activity: 2026-12-02 — `chore/gsd` mesclada na `main`; publicação pela opção A aprovada (`Claude-Outputs/007`, `008`)
+Last activity: 2026-12-02 — histórico limpo publicado por force push na `main` (`Claude-Outputs/008`); repo ainda privado
 
 Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase 1 conta quando a verificação passar)
 
@@ -62,7 +62,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 ### Blockers/Concerns
 
 - Firewall do servidor: restart do Docker e Studio pelo túnel SSH ainda não testados
-- Publicação: opção A aprovada (force push do histórico limpo na `main`; resultado no `Claude-Outputs/008`); falta o Lukas ligar visibilidade pública, Secret scanning e Push protection
+- Publicação: histórico limpo enviado por force push, só a `main` no GitHub (`Claude-Outputs/008`); falta o Lukas ligar visibilidade pública, Secret scanning e Push protection
 - Projeto e GSD pedem Node ≥ 24; o servidor ainda tem Node 22 / npm 9.2 (funciona hoje, `npm install` vai avisar EBADENGINE)
 
 ## Deferred Items
@@ -72,5 +72,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-02
-Stopped at: tarefa "publicar" — docs prontos; push aguardando o `gh` (autenticação); depois Phase 1.1
+Stopped at: publicação feita; aguardando o Lukas mudar a visibilidade e ligar Secret scanning/Push protection; depois Phase 1.1
 Resume file: Claude-Outputs/006-gsd-instalacao-e-uso.md

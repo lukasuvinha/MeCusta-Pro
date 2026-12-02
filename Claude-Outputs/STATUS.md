@@ -16,15 +16,15 @@
     006 corrigido; decisões aprovadas registradas; Node 24 declarado (`.nvmrc` + `engines`); nome do servidor trocado por
     "servidor" em todos os arquivos versionados (`infra/dev/servidor/`); `README.md` criado. Commit na `chore/gsd`.
 - **Repositório pronto para ser público** (`007`): histórico reescrito e varrido (limpo), dados pessoais → marcadores,
-  gitleaks + hook de pre-commit. `chore/gsd` mesclada na `main` pelo Lukas e apagada. Publicação pela **opção A**
-  (mesmo repositório, force push), aprovada pelo Lukas; envio e conferência no `008`.
-- **Próximo passo:** publicar (`008`) → você liga visibilidade, Secret scanning e Push protection → validar a auditoria → **Fase 1.1** (Etapa C, correções da
+  gitleaks + hook de pre-commit. `chore/gsd` mesclada na `main` pelo Lukas e apagada. Publicado pela **opção A**
+  (mesmo repositório, force push) em 2026-12-02; repo ainda **privado** (`008`).
+- **Próximo passo:** você deixa público e liga visibilidade, Secret scanning e Push protection → validar a auditoria → **Fase 1.1** (Etapa C, correções da
   auditoria; `/gsd-discuss-phase 1.1`) → **Fase 2** (entrada: plano 005 aprovado, já em `.planning/phases/02-.../02-CONTEXT.md`).
 - **Aprovado em 2026-12-02:** `.claude/` fora do git; D4 (`categoria` só arquiva); D5 (FK `RESTRICT`); Node 24 no projeto;
   "servidor" no lugar do hostname. Detalhes: DECISOES.
 - **Com você:** atualizar o Node do sistema para 24 (hoje 22); validar a auditoria 004; escolher A/B e publicar (`007` §9–§10).
 - **Pendentes do T0 (firewall):** restart do Docker **não testado**; Studio pelo túnel SSH **não testado**.
 - **Bloqueios:** nenhum. O Supabase local continua rodando.
-- **Repositório:** `lukasuvinha/MeCusta-Pro`; publicação aprovada pela opção A (force push do histórico limpo na `main`; resultado no `008`); visibilidade pública ligada pelo Lukas à mão; `Claude-Outputs/` e `.planning/` públicos por decisão; `.claude/` ignorada.
+- **Repositório:** `lukasuvinha/MeCusta-Pro`; histórico limpo **enviado** por force push; só a `main` existe no GitHub (`008`); visibilidade pública ligada pelo Lukas à mão; `Claude-Outputs/` e `.planning/` públicos por decisão; `.claude/` ignorada.
 - **Documentos:** `CLAUDE.md` (raiz, regras; espelho em `Claude-Outputs/CLAUDE.md`); `ESCOPO.md`, `DECISOES.md`, `STATUS.md`,
   `ROADMAP.md` (apontador) e `design-system/` em `Claude-Outputs/`; `.planning/` (GSD); firewall em `infra/dev/servidor/`.
