@@ -62,7 +62,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 ### Blockers/Concerns
 
 - Firewall do servidor: restart do Docker e Studio pelo túnel SSH ainda não testados
-- Histórico do git: commit `640ee11` tem IPs/hostname reais e todos os commits até 2026-12-02 têm o nome antigo do servidor — limpar antes de abrir o repo (só com pedido)
+- Histórico do git: commit `497e216` tem IPs/hostname reais e todos os commits até 2026-12-02 têm o nome antigo do servidor — limpar antes de abrir o repo (só com pedido)
 - Projeto e GSD pedem Node ≥ 24; o servidor ainda tem Node 22 / npm 9.2 (funciona hoje, `npm install` vai avisar EBADENGINE)
 
 ## Deferred Items

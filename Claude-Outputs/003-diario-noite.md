@@ -21,9 +21,9 @@
 | 22:53 | T11 | Auditoria `004-auditoria-fase1.md`: 13 achados (1 CRÍTICA de design, 3 ALTAS, 4 MÉDIAS, 4 BAIXAS, 1 INFO), todos **reproduzidos** no banco (em transação com rollback) e via API REST no localhost. Destaque: `TRUNCATE` do anon apaga a tabela inteira ignorando o RLS (não alcançável pela API hoje). **Nada corrigido.** Corrigi 2 números que eu tinha escrito errado (9→5 e 7→6 testes). | 193/193 | Numeração: diário = 003 e relatório = 004 (fixados pelo Lukas); auditoria e aprendizado também levam 004 (mesma etapa) | — |
 | 22:54 | T12 | `004-fase1-aprendizado.md`: 14 conceitos com trechos do nosso schema + 10 exercícios (SELECT → JOIN N:N → agregação → transação "e se?"), respostas **executadas no banco**. DECISOES: registradas as decisões D1–D12 do plano aprovado. | 193/193 | — | — |
 | 22:55 | T13 | Relatório `004-fase1-etapa-b.md`. Verificação final do zero: **10 arquivos, 193 testes, PASS**. **Tarefa (A) concluída.** | 193/193 | — | — |
-| 22:57 | (B) 1ª tentativa | `git fetch`: nenhum commit novo no GitHub e concluí que `design-system/` não existia. **ERRO MEU (corrigido abaixo):** só olhei commits *depois* do HEAD, sem conferir a pasta; ela já estava no HEAD (commit `e28de86`). A tarefa B foi feita mais tarde, sem prejuízo. | — | — | — |
+| 22:57 | (B) 1ª tentativa | `git fetch`: nenhum commit novo no GitHub e concluí que `design-system/` não existia. **ERRO MEU (corrigido abaixo):** só olhei commits *depois* do HEAD, sem conferir a pasta; ela já estava no HEAD (commit `b902568`). A tarefa B foi feita mais tarde, sem prejuízo. | — | — | — |
 | 22:57 | (C) | Plano `005-fase2-plano.md`: membro, policies por subconsulta (sem SECURITY DEFINER), grants mínimos (inclusive por coluna), cadastro fechado, helpers de teste próprios; 16 dúvidas (D1–D16) com recomendação; 14 casos de abuso A×B; 9 tarefas. **Não executado.** | — | — | — |
-| 22:58 | (B) 2ª tentativa | `Claude-Outputs/design-system/` encontrado: README.md + tokens.json, **commitados pelo Lukas no `e28de86`** ("design system do app"), já presente no `main` local e no GitHub; `git pull` não foi necessário (local = origin). Li os dois por inteiro; `tokens.json` é JSON válido (claro/escuro, #D6204F, Outfit, Roboto), sem conteúdo executável. | — | — | — |
+| 22:58 | (B) 2ª tentativa | `Claude-Outputs/design-system/` encontrado: README.md + tokens.json, **commitados pelo Lukas no `b902568`** ("design system do app"), já presente no `main` local e no GitHub; `git pull` não foi necessário (local = origin). Li os dois por inteiro; `tokens.json` é JSON válido (claro/escuro, #D6204F, Outfit, Roboto), sem conteúdo executável. | — | — | — |
 | 22:58 | (B1) | DECISOES/Visual: "tokens do cardápio" marcada ~~substituída~~; novas: identidade MeCusta, protótipo aprovado, navegação de 4 destinos, venda em lista com transação única + idempotência por lote. Pendências: `lote_id` + Desfazer (Fase 6); ESCOPO §4 e §7 ainda citam o cardápio (não alterei: fora do pedido). | — | — | — |
 | 22:58 | (B2) | CLAUDE.md: seção **Visual** com as 7 regras do README; item Visual das decisões; árvore com `design-system/`. Espelho idêntico (cmp). Descrito no relatório 004, seção 7. | — | — | — |
 | 22:58 | (B3) | ROADMAP Fase 3: 1ª tarefa = `src/styles/tokens.css` do tokens.json + `@fontsource/outfit` e `@fontsource/roboto`. **Tarefa (B) concluída.** | — | — | — |
@@ -31,7 +31,7 @@
 
 ## Resumo da noite
 - (A) Fase 1 Etapa B: **completa e verde** — 7 migrations, seed = planilha v1, 193 testes, auditoria (13 achados, nada corrigido), aprendizado com 10 exercícios, relatório 004.
-- (B) Visual: **registrado** (DECISOES, CLAUDE.md + espelho, ROADMAP), a partir do commit `e28de86`. Errei na 1ª tentativa ao achar que os arquivos ainda não tinham chegado (corrigido).
+- (B) Visual: **registrado** (DECISOES, CLAUDE.md + espelho, ROADMAP), a partir do commit `b902568`. Errei na 1ª tentativa ao achar que os arquivos ainda não tinham chegado (corrigido).
 - (C) Plano da Fase 2: **escrito** (005), não executado.
 - (D) STATUS: atualizado.
 - Nada de commit, push, db push, deploy ou sudo. Nada apagado.

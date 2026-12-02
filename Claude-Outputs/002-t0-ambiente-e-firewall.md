@@ -256,7 +256,7 @@ Espelho atualizado e conferido com `cmp`.
 Outras alterações deste passo (fora do CLAUDE.md):
 - ESCOPO seção 1 ("Sempre: vitrine pública" → "Depois: vitrine pública; até lá privado") e seção 8 (comentário de `Claude-Outputs/` na árvore).
 - DECISOES: "Repositório público" marcada como ~~substituída~~ + 2 decisões novas (repo privado; `Claude-Outputs/` versionado
-  até abrir) + pendência "antes de abrir o repositório" (`.gitignore`, limpeza do histórico com os IPs do `640ee11`, checagem de segredos).
+  até abrir) + pendência "antes de abrir o repositório" (`.gitignore`, limpeza do histórico com os IPs do `497e216`, checagem de segredos).
   Também corrigida a decisão do firewall, que ainda descrevia a v1 (`DOCKER-USER` + `INPUT`) → v2 (`raw/PREROUTING` + `DOCKER-USER`).
 - `.gitignore`: a linha `#Claude-Outputs/` ganhou comentário explicando que está desativada de propósito e como reativar.
 - `Claude-Outputs/servidor/` (v1 obsoleta) **apagada** a pedido do Lukas; aparece como `D` no `git status`, falta o commit.

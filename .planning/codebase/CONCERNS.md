@@ -1,5 +1,5 @@
 ---
-last_mapped_commit: 4858c3b4f33626a8eec97492f2160e0af4d53848
+last_mapped_commit: 30a8ae7599ebda5b9aa5726c5a26521006e17e6e
 last_mapped_at: 2026-12-02
 ---
 # Codebase Concerns
@@ -27,7 +27,7 @@ Nenhum conhecido; 193/193 testes passando em 2026-12-02.
 - **A5 (MÉDIA):** histórico de preço mutável sem registro. Fix: D5 (registro de correções imutável).
 - **A9 (BAIXA):** caracteres invisíveis/NFD burlam o nome único. Fix: D13.
 - **`config.toml`:** `enable_signup = true`, senha mínima 6, GraphQL ligado, Mailpit ligado sem uso — D8, D9, D14.
-- **Histórico do git:** commit `640ee11` contém IPs/hostname reais da rede de casa; limpar antes de abrir o repo (só com pedido).
+- **Histórico do git:** commit `497e216` contém IPs/hostname reais da rede de casa; limpar antes de abrir o repo (só com pedido).
 - **Firewall do servidor:** restart do Docker e Studio pelo túnel ainda não testados.
 
 ## Performance Bottlenecks

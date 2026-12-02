@@ -7,8 +7,8 @@
 
 | Passo | Resultado |
 |---|---|
-| 1. Commit da noite | `1eed55d` na `main` (migrations, seed, testes, firewall, `CLAUDE.md`, `.gitignore`, `package*.json`). Relatórios 003/004/005, STATUS e a remoção de `Claude-Outputs/servidor/` **já estavam** nos seus commits `0c63c02` e `d63c695`. `acompanhamento-noite-claude.md` não existe no disco, então não havia o que excluir. Varredura de IP: 26 valores reais da máquina (IPs, interfaces, hostname) procurados em 41 arquivos; só o hostname aparecia, como nome do servidor nos documentos e na pasta de infra (ver §8; trocado por "servidor" em 2026-12-02). Suíte 193/193 antes do commit. |
-| 2. Decisões da Fase 2 | `4858c3b` na `chore/gsd`: DECISOES + plano 005 atualizados (D4, D5, D9, D14 ajustadas; tarefas novas T4b e T5b; caso de abuso 15). |
+| 1. Commit da noite | `954238d` na `main` (migrations, seed, testes, firewall, `CLAUDE.md`, `.gitignore`, `package*.json`). Relatórios 003/004/005, STATUS e a remoção de `Claude-Outputs/servidor/` **já estavam** nos seus commits `7a7f037` e `0d5f5ea`. `acompanhamento-noite-claude.md` não existe no disco, então não havia o que excluir. Varredura de IP: 26 valores reais da máquina (IPs, interfaces, hostname) procurados em 41 arquivos; só o hostname aparecia, como nome do servidor nos documentos e na pasta de infra (ver §8; trocado por "servidor" em 2026-12-02). Suíte 193/193 antes do commit. |
+| 2. Decisões da Fase 2 | `30a8ae7` na `chore/gsd`: DECISOES + plano 005 atualizados (D4, D5, D9, D14 ajustadas; tarefas novas T4b e T5b; caso de abuso 15). |
 | 3. GSD | `@opengsd/gsd-core` **1.24.0**, local, só Claude Code. Onboard feito: mapa do código, PROJECT, REQUIREMENTS, ROADMAP (fases 1–9 + 1.1), STATE, contexto da Fase 2 a partir do plano 005. |
 | 4. Documentação | este arquivo + STATUS + DECISOES ("Processo e ferramentas") + `CLAUDE.md` (seção GSD). |
 | 5. Commit | na `chore/gsd` (ver §7). |
@@ -368,13 +368,13 @@ a mais, não a única: o `.gitignore` continua impedindo o `.env` de ir para o g
 (O nome antigo continua só no histórico do git, que tem pendência de limpeza antes de abrir.)
 
 **Pendências que continuam** (de antes): validar a auditoria 004; firewall (restart do Docker e túnel não testados); limpar
-o histórico (`640ee11`) antes de abrir o repo; ESCOPO §4/§7 citando "tokens do cardápio".
+o histórico (`497e216`) antes de abrir o repo; ESCOPO §4/§7 citando "tokens do cardápio".
 
 ## 9. Comandos para você verificar sozinho
 
 ```bash
 cd ~/Projetos/MeCusta-Pro
-git log --oneline --graph --all -6          # main = 1eed55d; chore/gsd = 4858c3b + commit do GSD
+git log --oneline --graph --all -6          # main = 954238d; chore/gsd = 30a8ae7 + commit do GSD
 git status --short                          # limpo (a .claude/ é ignorada)
 git check-ignore -v .claude/settings.local.json
 

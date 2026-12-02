@@ -8,8 +8,8 @@
 - **Fase atual:** 1 — Fundação do banco · **executada e verde** (193 testes); no GSD aparece como **"Needs Review"**: falta você
   validar a auditoria `004-auditoria-fase1.md` (A1–A13, nenhum corrigido).
 - **Hoje (2026-12-02):**
-  - commit da noite na `main` (`1eed55d`);
-  - decisões da Fase 2 registradas (D4, D5, D9, D14 ajustadas; plano 005 atualizado com T4b e T5b) — commit `4858c3b` na `chore/gsd`;
+  - commit da noite na `main` (`954238d`);
+  - decisões da Fase 2 registradas (D4, D5, D9, D14 ajustadas; plano 005 atualizado com T4b e T5b) — commit `30a8ae7` na `chore/gsd`;
   - GSD 1.24.0 instalado local e integrado (onboard, mapa do código, `.planning/`), na branch `chore/gsd`, **sem merge e sem push**.
     Guia: `006-gsd-instalacao-e-uso.md`.
   - sessão nova: `/gsd-progress` e `/gsd-help` funcionando; hook de segredos bloqueia `cat`/Read de `.env` (testado);

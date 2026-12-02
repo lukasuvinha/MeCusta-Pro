@@ -32,7 +32,7 @@ Resumo importado de antes do GSD. Fonte completa:
 - Diário da noite: `Claude-Outputs/003-diario-noite.md`
 
 ## Task Commits
-- `1eed55d` — Fase 1: fundação do banco (migrations, seed, pgTAP) e firewall do servidor
+- `954238d` — Fase 1: fundação do banco (migrations, seed, pgTAP) e firewall do servidor
 
 ## Next Phase Readiness
 Pronta para a Fase 1.1 (correções da auditoria aprovadas) e, depois, a Fase 2.

@@ -9,7 +9,7 @@
 ## Codebase Context
 - Brownfield repo: yes
 - Map readiness: complete
-- Codebase map: complete (modo sequencial, 2026-12-02, base `4858c3b`)
+- Codebase map: complete (modo sequencial, 2026-12-02, base `30a8ae7`)
 - Fast map available: yes
 
 ## Docs Context
