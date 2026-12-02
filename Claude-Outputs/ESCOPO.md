@@ -303,7 +303,7 @@ cobra barato, e o Pro resolve. O nome pode mudar, então a arquitetura isola a m
 ---
 
 ## 11. Critério de pronto do MVP
-O <USUARIO> consegue, sozinha e no celular, cadastrar ingredientes e receitas, ver o preço sugerido,
+O <USUARIO> consegue, sem ajuda e no celular, cadastrar ingredientes e receitas, ver o preço sugerido,
 registrar as vendas do mês e acompanhar a meta. Os números batem com a planilha, todos os casos
 de abuso da seção 6 têm teste passando e a auditoria final não tem achado CRÍTICO ou ALTO aberto.
 

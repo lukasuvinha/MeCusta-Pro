@@ -17,7 +17,7 @@ Preço sugerido e lucro **iguais aos da planilha v1**, calculados no banco, sem 
 
 - **Customer**: o <USUARIO> (uma confeitaria); talvez outras confeitarias depois
 - **Revenue model**: nenhum no MVP (vitrine/portfólio; pode virar produto)
-- **Success metric**: o <USUARIO> usa sozinha, no celular, e os números batem com a planilha
+- **Success metric**: o <USUARIO> usa sem ajuda, no celular, e os números batem com a planilha
 - **Strategy notes**: `Claude-Outputs/ESCOPO.md` §1
 
 ## Requirements
