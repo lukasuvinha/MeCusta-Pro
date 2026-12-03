@@ -17,7 +17,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(44);
 
 -- ---- preparação como postgres (BYPASSRLS): usuárias, vínculos e alvos criados pelo teste ----
 -- Alvos criados aqui (nunca linhas do seed) e sem dependentes: um UPDATE de nome em linha do seed
@@ -89,6 +89,58 @@ select is((select nome::text from public.v_ingrediente_custo_atual where nome = 
   'Pão d''água 50% (1/2)',
   'B3 integração: a view v_ingrediente_custo_atual devolve exatamente o texto gravado (lida como Ana)');
 
+-- ---------------- N5 (efeito do ajuste da P1): ’ conta como ' e – conta como - no nome único ----------------
+-- Depois da P1 aprovada, o apóstrofo curvo ’ (U+2019) e o travessão – (U+2013) são aceitos. Sem tratamento,
+-- "Pão d'água" e "Pão d’água" passariam no índice único como DOIS nomes quase iguais na tela. O índice agora é
+-- sobre lower(translate(nome, '’–', '''-')): compara com os pares trocados, mas o banco GUARDA o texto digitado.
+-- Os alvos têm o sufixo " N5" e são criados aqui (nunca nome do seed). A mensagem 23505 cita o ÍNDICE: prova que
+-- foi o índice único que barrou (e não uma regra de domínio, que daria 23514).
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Pão d''água N5', 'g') $$,
+  'N5 controle: Ana cria "Pão d''água N5" (apóstrofo reto)');
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', U&'Pão d\2019água N5', 'g') $$,
+  '23505', 'duplicate key value violates unique constraint "ingrediente_nome_unico_ativo"',
+  'N5: Ana não cria "Pão d’água N5" (apóstrofo curvo) quando a versão com apóstrofo reto está ativa');
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Bolo - 1kg N5', 'g') $$,
+  'N5 controle: Ana cria "Bolo - 1kg N5" (hífen)');
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', U&'Bolo \2013 1kg N5', 'g') $$,
+  '23505', 'duplicate key value violates unique constraint "ingrediente_nome_unico_ativo"',
+  'N5: Ana não cria "Bolo – 1kg N5" (travessão) quando a versão com hífen está ativa');
+-- O inverso: primeiro o curvo, depois o reto.
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', U&'Doce d\2019leite N5', 'g') $$,
+  'N5 controle: Ana cria "Doce d’leite N5" (apóstrofo curvo primeiro)');
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Doce d''leite N5', 'g') $$,
+  '23505', 'duplicate key value violates unique constraint "ingrediente_nome_unico_ativo"',
+  'N5 inverso: Ana não cria "Doce d''leite N5" (apóstrofo reto) quando o curvo está ativo');
+-- O lower() continua valendo junto com o translate.
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', U&'PÃO D\2019ÁGUA N5', 'g') $$,
+  '23505', 'duplicate key value violates unique constraint "ingrediente_nome_unico_ativo"',
+  'N5: maiúsculas + apóstrofo curvo também colidem (lower e translate valem juntos)');
+-- Integração tabela -> view: o banco não troca o caractere, só compara normalizado.
+select is((select nome::text from public.v_ingrediente_custo_atual where nome = U&'Doce d\2019leite N5'),
+  U&'Doce d\2019leite N5',
+  'N5 integração: a view devolve o texto com U+2019 exatamente como foi digitado (o banco não troca o caractere)');
+-- Arquivado não bloqueia o nome (índice parcial), e desarquivar volta a colidir (armadilha conhecida do CLAUDE.md).
+select lives_ok($$ update public.ingrediente set arquivado_em = now()
+                   where confeitaria_id = '00000000-0000-0000-0000-00000000000a' and nome = 'Pão d''água N5' $$,
+  'N5: Ana arquiva "Pão d''água N5"');
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', U&'Pão d\2019água N5', 'g') $$,
+  'N5: com o reto arquivado, o nome com apóstrofo curvo é liberado (índice parcial: só vale para ativos)');
+select throws_ok($$ update public.ingrediente set arquivado_em = null
+                    where confeitaria_id = '00000000-0000-0000-0000-00000000000a' and nome = 'Pão d''água N5' $$,
+  '23505', 'duplicate key value violates unique constraint "ingrediente_nome_unico_ativo"',
+  'N5: desarquivar o reto volta a colidir com o curvo ativo (23505: a tela da Fase 4 precisa tratar)');
+-- Catálogo: o índice usa translate.
+select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'ingrediente_nome_unico_ativo'),
+  'translate\(', 'N5 catálogo: o índice ingrediente_nome_unico_ativo usa translate()');
+
 -- ---------------- colunas protegidas (A6, A10, D7): a Ana, dona legítima, também não pode ----------------
 -- Estes ataques usam payload válido em todas as outras camadas (nome inédito, unidade permitida),
 -- então o único motivo de falhar é o GRANT por coluna: 42501 = insufficient_privilege.
@@ -143,6 +195,10 @@ select throws_ok($$ update public.ingrediente set confeitaria_id = '00000000-000
 select lives_ok($$ update public.ingrediente set nome = 'Alvo da B editado'
                    where id = '7b000000-0000-0000-0000-000000000001' $$,
   'controle: Bia edita o alvo da B normalmente');
+-- N5 isolamento: a regra do nome único é POR confeitaria. O nome que a Ana já usa na A é livre na B.
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000b', U&'Pão d\2019água N5', 'g') $$,
+  'N5 isolamento: Bia cria "Pão d’água N5" na B (a mesma grafia que a Ana usa na A é livre: a regra é por confeitaria)');
 
 select tests.sair();
 select is((select nome::text from public.ingrediente where id = '7a000000-0000-0000-0000-000000000001'),

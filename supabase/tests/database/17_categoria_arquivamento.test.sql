@@ -34,8 +34,8 @@ select col_is_null('public', 'categoria', 'arquivado_em', 'arquivado_em aceita n
 select hasnt_index('public', 'categoria', 'categoria_nome_unico', 'o índice único total antigo não existe mais');
 select has_index('public', 'categoria', 'categoria_nome_unico_ativo', 'o índice único parcial existe');
 select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'categoria_nome_unico_ativo'),
-  'CREATE UNIQUE INDEX .*\(confeitaria_id, lower\(\(nome\)::text\)\)',
-  'o índice é UNIQUE sobre (confeitaria_id, lower(nome))');
+  'CREATE UNIQUE INDEX .*\(confeitaria_id, lower\(translate\(\(nome\)::text, ',
+  'o índice é UNIQUE sobre (confeitaria_id, lower(translate(nome, ...))): N5 trata ’ como '' e – como - (troca de expressão, não afrouxamento)');
 select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'categoria_nome_unico_ativo'),
   'WHERE \(arquivado_em IS NULL\)',
   'o índice só vale para categorias ativas (WHERE arquivado_em IS NULL)');

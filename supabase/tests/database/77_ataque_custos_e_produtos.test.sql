@@ -23,7 +23,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(77);
+select plan(84);
 
 -- ---- preparação como postgres (BYPASSRLS): usuárias, vínculos e alvos criados pelo teste ----
 -- Alvos próprios (nunca linhas do seed) e sem dependentes: um ataque contra linha do seed
@@ -89,6 +89,21 @@ select is((select count(*)::int from public.custo_fixo
   0, 'D4: o custo fixo realmente sumiu (lido como Ana)');
 select is((select custo_fixo_mensal from public.v_custo_fixo_unitario where confeitaria_id = '00000000-0000-0000-0000-00000000000a'),
   73::numeric, 'integração: apagado o custo fixo, a view volta a 68 + 5');
+
+-- N5: ’ conta como ' e – conta como - no nome único do custo fixo. Efeito do ajuste da P1 (’ e – são aceitos).
+-- custo_fixo_nome_unico é um índice TOTAL (custo fixo não arquiva), sobre lower(translate(nome, '’–', '''-')).
+-- Valor 0 e percentual 0 para não mexer na soma da view; os dois são apagados no fim do bloco (D4: a dona apaga).
+select lives_ok($$ insert into public.custo_fixo (confeitaria_id, nome, valor_mensal, percentual_confeitaria)
+                   values ('00000000-0000-0000-0000-00000000000a', 'CF - N5', 0, 0) $$,
+  'N5 controle: Ana cria o custo fixo "CF - N5" (hífen)');
+select throws_ok($$ insert into public.custo_fixo (confeitaria_id, nome, valor_mensal, percentual_confeitaria)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'CF \2013 N5', 0, 0) $$,
+  '23505', 'duplicate key value violates unique constraint "custo_fixo_nome_unico"',
+  'N5: Ana não cria o custo fixo com travessão quando o com hífen existe');
+select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'custo_fixo_nome_unico'),
+  'translate\(', 'N5 catálogo: o índice custo_fixo_nome_unico usa translate()');
+select lives_ok($$ delete from public.custo_fixo where confeitaria_id = '00000000-0000-0000-0000-00000000000a' and nome = 'CF - N5' $$,
+  'N5 limpeza: Ana apaga o custo fixo de teste (a soma da view volta ao que era)');
 
 -- ---------------- produto: criar, alterar preço, integrar com a view, ARQUIVAR (D4) ----------------
 select lives_ok($$ insert into public.produto (confeitaria_id, receita_id, nome, preco_praticado)
@@ -183,6 +198,18 @@ select throws_ok($$ insert into public.custo_fixo (confeitaria_id, nome, valor_m
 select throws_ok($$ insert into public.produto (confeitaria_id, receita_id, nome, preco_praticado)
                     values ('00000000-0000-0000-0000-00000000000b', '7b000000-0000-0000-0000-0000000000e1', 'Invasor da Ana', 1) $$,
   '42501', 'new row violates row-level security policy for table "produto"', 'caso 2: Ana não cria produto na B');
+
+-- N5: ’ conta como ' no nome único do produto (ativo). Os dois produtos de teste ficam (a dona não apaga produto,
+-- D4); o rollback do arquivo os desfaz.
+select lives_ok($$ insert into public.produto (confeitaria_id, receita_id, nome, preco_praticado)
+                   values ('00000000-0000-0000-0000-00000000000a', '7a000000-0000-0000-0000-0000000000e1', 'Produto d''água N5', 10) $$,
+  'N5 controle: Ana cria o produto "Produto d''água N5" (apóstrofo reto)');
+select throws_ok($$ insert into public.produto (confeitaria_id, receita_id, nome, preco_praticado)
+                    values ('00000000-0000-0000-0000-00000000000a', '7a000000-0000-0000-0000-0000000000e1', U&'Produto d\2019água N5', 10) $$,
+  '23505', 'duplicate key value violates unique constraint "produto_nome_unico_ativo"',
+  'N5: Ana não cria o produto com apóstrofo curvo quando o com apóstrofo reto está ativo');
+select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'produto_nome_unico_ativo'),
+  'translate\(', 'N5 catálogo: o índice produto_nome_unico_ativo usa translate()');
 
 select tests.sair();
 select is((select count(*)::int from public.custo_fixo where id = '7a000000-0000-0000-0000-0000000000f1'

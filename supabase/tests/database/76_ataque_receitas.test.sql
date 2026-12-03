@@ -24,7 +24,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(81);
+select plan(86);
 
 -- ---- preparação como postgres (BYPASSRLS): usuárias, vínculos e alvos criados pelo teste ----
 -- Alvos próprios (nunca linhas do seed) e sem dependentes, exceto a composição-alvo, que é o
@@ -146,6 +146,27 @@ select throws_ok($$ update public.receita_ingrediente set quantidade = 'NaN'
 select throws_ok($$ update public.receita_ingrediente set quantidade = 0
                     where receita_id = '7a000000-0000-0000-0000-0000000000e1' $$,
   '23514', null, 'caso 5: quantidade zero é recusada (23514)');
+
+-- ---------------- N5: ’ conta como ' e – conta como - no nome único (receita e categoria) ----------------
+-- Efeito do ajuste da P1 (’ e – são aceitos): o índice único passa a ser sobre lower(translate(nome, '’–', '''-')),
+-- então a grafia curva colide com a reta. O banco guarda o texto digitado; só compara normalizado. Alvos com sufixo
+-- " N5", criados pelo teste. A mensagem 23505 cita o índice da tabela.
+select lives_ok($$ insert into public.receita (confeitaria_id, nome, rendimento_informado)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Receita d''água N5', 10) $$,
+  'N5 controle: Ana cria a receita "Receita d''água N5" (apóstrofo reto)');
+select throws_ok($$ insert into public.receita (confeitaria_id, nome, rendimento_informado)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'Receita d\2019água N5', 10) $$,
+  '23505', 'duplicate key value violates unique constraint "receita_nome_unico_ativo"',
+  'N5: Ana não cria a receita com apóstrofo curvo quando a com apóstrofo reto está ativa');
+select lives_ok($$ insert into public.categoria (confeitaria_id, nome)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Cat - N5') $$,
+  'N5 controle: Ana cria a categoria "Cat - N5" (hífen)');
+select throws_ok($$ insert into public.categoria (confeitaria_id, nome)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'Cat \2013 N5') $$,
+  '23505', 'duplicate key value violates unique constraint "categoria_nome_unico_ativo"',
+  'N5: Ana não cria a categoria com travessão quando a com hífen está ativa');
+select matches((select indexdef from pg_indexes where schemaname = 'public' and indexname = 'receita_nome_unico_ativo'),
+  'translate\(', 'N5 catálogo: o índice receita_nome_unico_ativo usa translate()');
 
 -- ---------------- colunas protegidas (D7, A6, A10): a dona legítima também não pode ----------------
 select throws_ok($$ update public.receita set confeitaria_id = '00000000-0000-0000-0000-00000000000b'

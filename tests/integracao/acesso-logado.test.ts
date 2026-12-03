@@ -192,3 +192,34 @@ describe('B5: vigente_desde sem infinito e no máximo 1 ano à frente pela API r
     expect(r.error).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------
+// N5 (Fase 2.1): o nome único trata ’ (U+2019) como ' e – (U+2013) como -, pela API real.
+//
+// Efeito do ajuste da P1 (’ e – passaram a ser aceitos): sem tratamento, "Pão d'água" e "Pão d’água" seriam
+// dois ingredientes ativos quase iguais na tela. O índice único usa lower(translate(nome, ...)), e guarda o
+// texto original. Só INSERT; os ids que voltarem (o controle e, durante o RED, o ataque aceito) são
+// apagados pelo admin no afterAll, para não deixar ingrediente para trás (o outro describe conta 14).
+// ---------------------------------------------------------------------------------------------------
+describe('N5: apóstrofo curvo colide com o reto no nome único, pela API real', () => {
+  const criados: string[] = [];
+
+  afterAll(async () => {
+    if (criados.length > 0) await admin.from('ingrediente').delete().in('id', criados);
+  });
+
+  async function inserir(nome: string) {
+    const r = await ana.from('ingrediente').insert({ confeitaria_id: A, nome, unidade: 'un' }).select('id');
+    for (const linha of r.data ?? []) criados.push(linha.id);
+    return r;
+  }
+
+  it('cria "Pão d\'água <sufixo>" e recusa a versão com ’: 23505 ingrediente_nome_unico_ativo', async () => {
+    const sufixo = randomUUID().slice(0, 8);
+    const reto = await inserir(`Pão d'água ${sufixo}`);
+    expect(reto.error).toBeNull(); // controle: o primeiro entra
+    const curvo = await inserir(`Pão d’água ${sufixo}`);
+    expect(curvo.error?.code).toBe('23505');
+    expect(curvo.error?.message).toContain('ingrediente_nome_unico_ativo');
+  });
+});
