@@ -130,3 +130,65 @@ describe('B3: nome fora da lista de permitidos é recusado pela API real', () =>
     expect(r.data).toHaveLength(1);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------
+// B5 (auditoria 010, Fase 2.1): vigente_desde sem infinito e no máximo 1 ano à frente, pela API real.
+//
+// Regra de ouro deste arquivo para preço: NUNCA fazer UPDATE em ingrediente_preco. Corrigir qtd/preço
+// cria uma linha imutável em ingrediente_preco_correcao que nenhum afterAll consegue apagar. Aqui só há
+// INSERT, e toda linha que entrar (o controle positivo e, durante o RED, os ataques aceitos) é apagada
+// pelo admin no afterAll, junto com o ingrediente-alvo criado pelo próprio teste.
+// A fronteira EXATA de 1 ano fica no pgTAP (18_vigente_desde): o relógio do cliente difere do do
+// servidor, então por HTTP só se usa margem grande (+11 meses passa, +13 meses falha).
+// ---------------------------------------------------------------------------------------------------
+describe('B5: vigente_desde sem infinito e no máximo 1 ano à frente pela API real', () => {
+  let alvo = '';
+  const DIA = 864e5;
+
+  beforeAll(async () => {
+    const r = await admin
+      .from('ingrediente')
+      .insert({ confeitaria_id: A, nome: `Alvo preço ${randomUUID().slice(0, 8)}`, unidade: 'g' })
+      .select('id')
+      .single();
+    if (r.error) throw r.error;
+    alvo = r.data.id;
+  });
+
+  afterAll(async () => {
+    if (!alvo) return;
+    // Os preços saem primeiro: a FK de ingrediente_preco para ingrediente é RESTRICT no apagar do alvo
+    // (e o admin apaga pelo ingrediente_id, como o acesso-sem-vinculo.test.ts).
+    await admin.from('ingrediente_preco').delete().eq('ingrediente_id', alvo);
+    await admin.from('ingrediente').delete().eq('id', alvo);
+  });
+
+  function lancar(vigente_desde: string) {
+    return ana
+      .from('ingrediente_preco')
+      .insert({ confeitaria_id: A, ingrediente_id: alvo, qtd_embalagem: 1, preco_embalagem: 1, vigente_desde });
+  }
+
+  it("recusa 'infinity' (payload da auditoria): 23514 pela mensagem do teto", async () => {
+    const r = await lancar('infinity');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('posterior a 1 ano');
+  });
+
+  it("recusa '294276-01-01' (payload da auditoria): 23514 pela mensagem do teto", async () => {
+    const r = await lancar('294276-01-01');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('posterior a 1 ano');
+  });
+
+  it('recusa data 13 meses à frente: 23514 pela mensagem do teto', async () => {
+    const r = await lancar(new Date(Date.now() + 395 * DIA).toISOString());
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('posterior a 1 ano');
+  });
+
+  it('controle: data 11 meses à frente (reajuste agendado) é aceita', async () => {
+    const r = await lancar(new Date(Date.now() + 330 * DIA).toISOString());
+    expect(r.error).toBeNull();
+  });
+});
