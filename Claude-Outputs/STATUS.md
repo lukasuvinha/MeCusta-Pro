@@ -3,10 +3,10 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-02 (noite, depois do PR #1)
+**Atualizado:** 2026-12-02 (noite, planos da Fase 2 aprovados)
 
-- **Fase atual:** 2 — Multi-confeitaria e segurança · **planejamento** na branch `fase-2/multi-confeitaria` (sem push).
-  Pesquisa → plano → verificação do plano pelo GSD; **a execução só começa depois que você aprovar o plano.**
+- **Fase atual:** 2 — Multi-confeitaria e segurança · **planos aprovados** (`02-01` a `02-09`) na branch `fase-2/multi-confeitaria` (sem push).
+  **A execução ainda não começou:** será em sessão nova, com `/gsd-execute-phase 2`.
 - **Fase 1:** verificada. Auditoria `004` validada por você em 2026-12-02: A1–A10 corrigidos dentro da Fase 2; A11 → checklist
   de deploy da Fase 3; A12 só observar (`.planning/codebase/CONCERNS.md`); A13 → saída (Fase 3+ e CSV na Fase 8).
 - **Fase 1.1:** absorvida pela Fase 2 (mesmas tabelas; evita retrabalho). Registro em ROADMAP, STATE e DECISOES.
@@ -14,10 +14,10 @@
   AGPL-3.0-only, `CONTRIBUTING.md` (PR externo só com CLA), integração pgTAP + Vitest, `npm test`, CI (`009`).
 - **Fim da Fase 2 (agendado):** auditoria-atacante e depois `/gsd-map-codebase` (mapa do código defasado desde a 1.2).
 - **Hoje (2026-12-02), em ordem:** GSD instalado e integrado (`006`); repositório preparado e publicado por force push (`007`, `008`);
-  Fase 1.2 executada (`009`) e mesclada; auditoria 004 validada; Fase 2 iniciada (commit `d2ef41a` na `fase-2/multi-confeitaria`).
-- **Aprovado em 2026-12-02:** `.claude/` fora do git; D4 (`categoria` só arquiva); D5 (FK `RESTRICT`); Node 24 no projeto;
+  Fase 1.2 executada (`009`) e mesclada; auditoria 004 validada; Fase 2 iniciada (commit `d2ef41a`); planos 02-01 a 02-09 aprovados e commitados.
+- **Aprovado em 2026-12-02:** planos da Fase 2 com ajustes (OQ1: função do registro no schema `interno`, fora de `public`; OQ2: U+00AD e U+3164 recusados; OQ6: smoke HTTP da Ana); `.claude/` fora do git; D4 (`categoria` só arquiva); D5 (FK `RESTRICT`); Node 24 no projeto;
   "servidor" no lugar do hostname. Detalhes: DECISOES.
-- **Com você:** aprovar o plano da Fase 2; atualizar o Node do sistema para 24 (hoje 22); apagar a branch local
+- **Com você:** atualizar o Node do sistema para 24 (hoje 22); apagar a branch local
   `backup/test-integracao-antes-fixup` e a remota `test/integracao` quando quiser (ainda existem); decidir "Collaborators only" para PRs;
   conferir se Secret scanning e Push protection estão ligados no GitHub (não verifiquei).
 - **Pendentes do T0 (firewall):** restart do Docker **não testado**; Studio pelo túnel SSH **não testado**.

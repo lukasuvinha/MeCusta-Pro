@@ -167,6 +167,22 @@
 - **DCO sozinho não basta** — o `Signed-off-by` só atesta o direito de enviar o código sob a licença do projeto
   (AGPL); não dá ao autor direito de relicenciar o código de terceiros sob licença comercial — 2026-12-02
 
+## Plano da Fase 2 aprovado com ajustes (2026-12-02)
+
+Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`. Perguntas em aberto (OQ) resolvidas:
+
+- **OQ1 — função SECURITY DEFINER do registro de correções fora de `public`.** A função do trigger fica no schema `interno`,
+  que a API não expõe (`[api] schemas = ["public"]`), sem USAGE para `anon`/`authenticated` e sem EXECUTE da API. Motivo: uma
+  função em `public` pode virar RPC por descuido; fora dela, não. Exceção à D1 (policies sem SECURITY DEFINER) aceita. Vigiado
+  por meta-teste: o `71` proíbe SECURITY DEFINER em `public`; o `79` prova o schema fechado e a função não chamável. Sobrepõe
+  o esboço do RESEARCH, que punha a função em `public` — 2026-12-02
+- **OQ2 — caracteres invisíveis do `nome_curto`.** A faixa da D13 ganha U+00AD (hífen suave) e U+3164 (filler Hangul), porque
+  os dois são invisíveis e burlariam o nome único. NBSP (U+00A0) e U+2800 continuam aceitos, caracterizados nos testes — 2026-12-02
+- **OQ6 — teste HTTP da Ana.** Entra um smoke "Ana logada lê a A" por HTTP (`tests/integracao/acesso-logado.test.ts`, na
+  tarefa 2 do `02-07`). É controle positivo (a Ana precisa ver as linhas da A), não ataque; ataques A × B por HTTP seguem para a
+  Fase 3 — 2026-12-02
+- **OQ3, OQ4, OQ5, OQ8, OQ9, OQ10, OQ11 (D14)** aprovadas como estão no plano (`02-01`, tabela de decisões) — 2026-12-02
+
 ## Pendências (decidir na fase indicada)
 - [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
   CLA Assistant — antes de aceitar a 1ª contribuição externa
