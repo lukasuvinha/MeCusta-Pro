@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: "Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto"
 status: executing
-stopped_at: Completed 02.1-01-PLAN.md (B3, B5 e N5 commitados; próximo 02.1-02)
-last_updated: "2026-12-03T23:42:46.589Z"
+stopped_at: Completed 02.1-02-PLAN.md (portão local verde, DECISOES/ROADMAP/CLAUDE.md; próximo 02.1-03)
+last_updated: "2026-12-03T23:50:26.384Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02.1 execution started
-state_head: 75fe389ada913d1960560622e459b14201da0804
+state_head: 977320323440ba9daef2494f7a7704286c40c471
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 27
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Phase 1.2 mesclada na `main` (PR #1)
 Last activity: 2026-12-03 — Phase 02.1 execution started
@@ -68,6 +68,7 @@ Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de 
 | Phase 02 P08 | 40min | 2 tasks | 3 files |
 | Phase 2 P09 | 30min | 3 tasks | 6 files |
 | Phase 02.1 P01 | 30min | 3 tasks | 10 files |
+| Phase 02.1 P02 | 8min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -120,8 +121,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-03T23:42:46.340Z
-Stopped at: Completed 02.1-01-PLAN.md (3 commits: 4f3dabf, c800c18, 75fe389; pgTAP Files=26 Tests=782; Vitest 206)
-Resume: executar o plano 02.1-02 (portão local e registros em DECISOES/ROADMAP/CLAUDE.md) com `GSD_SKIP_SCHEMA_CHECK=true`
+Last session: 2026-12-03T23:50:26.127Z
+Stopped at: Completed 02.1-02-PLAN.md (commit 9773203; db reset + pgTAP Files=26 Tests=782 PASS; Vitest 206; 22 migrations; roteiro da nuvem no local RESULTADO_GERAL|OK)
+Resume: executar o plano 02.1-03 (relatório 012, auditoria 013, STATUS) com `GSD_SKIP_SCHEMA_CHECK=true`
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None
