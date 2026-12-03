@@ -17,19 +17,19 @@
 
 ### Correções da auditoria (absorvidas pela Fase 2 em 2026-12-02)
 
-- [ ] **SEC-AUD-01**: Achados aprovados da auditoria 004 corrigidos, com teste do ataque escrito antes
+- [x] **SEC-AUD-01**: Achados aprovados da auditoria 004 corrigidos, com teste do ataque escrito antes
 
 ### Segurança e multi-confeitaria (Fase 2)
 
-- [ ] **SEC-01**: Dona lê e altera só dados da própria confeitaria (IDOR, mover dado e ligação cruzada recusados)
-- [ ] **SEC-02**: Ninguém cria vínculo em `membro` nem `confeitaria` pelo app (só o admin)
-- [ ] **SEC-03**: Usuária sem vínculo e visitante não veem nada
-- [ ] **SEC-04**: Grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; colunas protegidas)
-- [ ] **SEC-05**: Correção de preço permitida e registrada em registro imutável, com view de impacto
-- [ ] **SEC-06**: Arquivar em vez de apagar, com nome único só entre ativos, inclusive em `categoria`
-- [ ] **SEC-07**: `vigente_desde` sem retroagir mais de 1 dia
-- [ ] **SEC-08**: Nomes em NFC e sem caracteres invisíveis
-- [ ] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
+- [x] **SEC-01**: Dona lê e altera só dados da própria confeitaria (IDOR, mover dado e ligação cruzada recusados)
+- [x] **SEC-02**: Ninguém cria vínculo em `membro` nem `confeitaria` pelo app (só o admin)
+- [x] **SEC-03**: Usuária sem vínculo e visitante não veem nada
+- [x] **SEC-04**: Grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; colunas protegidas)
+- [x] **SEC-05**: Correção de preço permitida e registrada em registro imutável, com view de impacto
+- [x] **SEC-06**: Arquivar em vez de apagar, com nome único só entre ativos, inclusive em `categoria`
+- [x] **SEC-07**: `vigente_desde` sem retroagir mais de 1 dia
+- [x] **SEC-08**: Nomes em NFC e sem caracteres invisíveis
+- [x] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
 - [ ] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
 
 ### App (Fase 3)
@@ -96,7 +96,7 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
-| SEC-AUD-01 | Phase 2 (era 1.1) | Pending |
+| SEC-AUD-01 | Phase 2 (era 1.1) | Complete |
 | SEC-01 … SEC-10 | Phase 2 | Pending |
 | APP-01 … APP-04 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |

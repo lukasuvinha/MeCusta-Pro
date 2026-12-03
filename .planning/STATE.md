@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Multi-confeitaria e segurança
 status: executing
-stopped_at: "Ondas 1-2 concluídas (02-01, 02-02); parado por contexto. Retomar: /gsd-execute-phase 2 em sessão nova (próximo: 02-03, onda 3)"
-last_updated: "2026-12-03T14:27:06.703Z"
+stopped_at: "Ondas 3-7 concluídas (02-03 a 02-07); parado por contexto. Retomar: /gsd-execute-phase 2 em sessão nova (próximo: 02-08, onda 8)"
+last_updated: "2026-12-03T15:51:57.374Z"
 last_activity: 2026-12-03
-last_activity_desc: 02-01 e 02-02 executados e verificados (npm test verde: pgTAP 291, Vitest 138); docs commitados
-state_head: 646f56c82e2bc99452acc873a5a169b8400b6510
+last_activity_desc: "02-01 e 02-02 executados e verificados (npm test verde: pgTAP 291, Vitest 138); docs commitados"
+state_head: 9b06bb4ea8f2a138a01e6feb95bbe13da43759c6
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 11
-  completed_plans: 4
+  completed_plans: 9
   percent: 20
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 02 (Multi-confeitaria e segurança) — EXECUTING
-Plan: 3 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Phase 1.2 mesclada na `main` (PR #1)
 Last activity: 2026-12-03 — Phase 02 execution started
@@ -59,6 +59,11 @@ Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de 
 |------|----------|-------|-------|
 | Phase 02 P01 | 9 min | 2 tasks | 6 files |
 | Phase 02 P02 | 9 min | 2 tasks | 4 files |
+| Phase 02 P03 | 20 min | 2 tasks | 6 files |
+| Phase 02 P04 | 25min | 2 tasks | 5 files |
+| Phase 2 P05 | 30min | 2 tasks | 8 files |
+| Phase 02 P06 | 70min | 3 tasks | 9 files |
+| Phase 2 P07 | 45min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -76,6 +81,14 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 02]: 02-02: grants_base: anon sem nenhum privilégio, authenticated sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, views só SELECT, default privileges fechados; service_role intocado — A1/A2/A7/A8 da auditoria 004; o RLS não cobre TRUNCATE nem LOCK, só o privilégio
 - [Phase 02]: 02-02: meta A8 escopado às SECURITY DEFINER donas de postgres (qualquer schema), pois supabase_functions tem uma legítima executável pela API — o escopo literal 'qualquer schema' falharia por função gerenciada pelo Supabase
 - [Phase 02]: 02-02: resíduo para a auditoria 02-09: custo_fixo e receita_ingrediente mantêm DELETE de tabela (D4) e seguem trancáveis por LOCK TABLE via conexão SQL direta como authenticated — PostgREST não expõe LOCK; LOCK ACCESS EXCLUSIVE no PG17 exige UPDATE/DELETE/TRUNCATE/MAINTAIN de tabela
+- [Phase 02]: 02-03: confeitaria sem INSERT/DELETE para authenticated (D3) e UPDATE só em 5 colunas (D7); policy compara o próprio id com membro; categoria arquiva com índice único parcial (D4)
+- [Phase 02]: 02-03: teste de 42501 de GRANT confere a mensagem 'permission denied for table ...', pois a policy também dá 42501; UPDATE permissivo sozinho não vaza (precisa do SELECT)
+- [Phase 02]: 02-04: preço de ingrediente editável só em qtd_embalagem e preco_embalagem; vigente_desde e ingrediente_id estruturais; sem DELETE (D5, decisão 9)
+- [Phase 02]: 02-04: categoria e receita só arquivam (sem DELETE); composição (receita_ingrediente) é a única com DELETE e só edita quantidade (D4)
+- [Phase 2]: 02-05: custo_fixo apaga (nada aponta para ele) e produto so arquiva; produto.receita_id so no INSERT (decisao 9); meta-testes 72 e 78 vigiam policies, grants e isolamento de toda tabela futura
+- [Phase 02]: 02-06: funcao SECURITY DEFINER do registro de correcao em schema interno (OQ1); imutabilidade por trigger; limite aceito: o dono postgres pode desligar o trigger (T-02-33)
+- [Phase 2]: 02-07: nome_curto recusa NFD e invisíveis (U+00AD, 200B-200F, 2028-202F, 2060-206F, 2800, 3164, FEFF) no domínio; NBSP aceito e caracterizado
+- [Phase 2]: 02-07: config.toml fecha cadastro (enable_signup=false), senha mínima 12 com teto de 72 bytes, reautenticação, GraphQL fora de [api] schemas, smtp/s3/vector desligados; cada serviço ligado com Ligado (D14)
 
 ### Pending Todos
 
@@ -95,8 +108,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-03T14:27:06.559Z
-Stopped at: ondas 1 e 2 concluídas (02-01, 02-02); parado por limite de contexto, não por erro
-Resume: `/gsd-execute-phase 2` em sessão nova; o GSD pula 02-01/02-02 (têm SUMMARY) e começa no 02-03
+Last session: 2026-12-03T15:51:57.164Z
+Stopped at: ondas 3 a 7 concluídas (02-03 a 02-07); parado por limite de contexto, não por erro (npm test verde: pgTAP 655, Vitest 197)
+Resume: `/gsd-execute-phase 2`; o GSD pula 02-01 a 02-07 (têm SUMMARY) e começa no 02-08
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde, sem commit RED separado (CLAUDE.md prevalece sobre tdd.md)
-Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-02-SUMMARY.md
+Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-07-SUMMARY.md

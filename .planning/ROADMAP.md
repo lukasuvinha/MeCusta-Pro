@@ -96,7 +96,7 @@ Plans:
   6. Achados A1–A10 da auditoria 004 fechados, cada um com teste do ataque que fica vermelho com o furo aberto
   7. Roteiro escrito para conferir os grants (A1/A2/A7) no Supabase Cloud antes do 1º deploy (execução na Fase 3)
   8. Ao fechar: `/gsd-map-codebase` atualiza `.planning/codebase/` (defasado desde a Fase 1.2)
-**Plans**: 2/9 plans executed (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
+**Plans**: 7/9 plans executed (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
 (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
 `.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
 
@@ -108,19 +108,19 @@ Plans:
 - [x] 02-02-PLAN.md — grants mínimos: visitante sem nada, sem TRUNCATE/MAINTAIN, objetos futuros fechados (A1, A2, A7, A8)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-03-PLAN.md — categoria arquivável (D4) e confeitaria só lida/ajustada pela dona, sem criar nem apagar (D3, A4)
+- [x] 02-03-PLAN.md — categoria arquivável (D4) e confeitaria só lida/ajustada pela dona, sem criar nem apagar (D3, A4)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-04-PLAN.md — policies de preço, categoria, receita e composição; ligação cruzada recusada
+- [x] 02-04-PLAN.md — policies de preço, categoria, receita e composição; ligação cruzada recusada
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-05-PLAN.md — policies de custo fixo e produto; meta-testes de policies/grants; isolamento em toda relação
+- [x] 02-05-PLAN.md — policies de custo fixo e produto; meta-testes de policies/grants; isolamento em toda relação
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 02-06-PLAN.md — `vigente_desde` limitado (D6) e registro imutável de correção de preço com view de impacto (D5, A5)
+- [x] 02-06-PLAN.md — `vigente_desde` limitado (D6) e registro imutável de correção de preço com view de impacto (D5, A5)
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 02-07-PLAN.md — nomes em NFC sem invisíveis (D13, A9) e config: cadastro fechado, senha 12, GraphQL fora (D8, D9, D14)
+- [x] 02-07-PLAN.md — nomes em NFC sem invisíveis (D13, A9) e config: cadastro fechado, senha 12, GraphQL fora (D8, D9, D14)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 02-08-PLAN.md — gabarito conferido como a Ana e roteiro somente leitura de grants para a nuvem (Fase 3)
@@ -218,7 +218,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 3 (1.1 absorvida pela
 | 1. Fundação do banco | 1/1 | Complete | 2026-12-02 (auditoria validada) |
 | 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
-| 2. Multi-confeitaria e segurança | 2/9 | In Progress | - |
+| 2. Multi-confeitaria e segurança | 7/9 | In Progress | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
