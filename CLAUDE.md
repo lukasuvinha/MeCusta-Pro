@@ -182,7 +182,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
   desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um
   ativo com o nome, sem diferenciar maiúsculas. A tela precisa tratar esse erro. Só `custo_fixo` não arquiva: o nome é
-  único sempre.
+  único sempre. Desde a Fase 2.1 (N5) o índice compara `lower(translate(nome, '’–', '''-'))`, então `’`/`'` e `–`/`-` contam
+  como o mesmo nome (também ao desarquivar), e o texto digitado é guardado como veio.
 - **Teste de ataque contra dado do seed engana:** UPDATE de nome bate no índice único e DELETE bate na FK com
   RESTRICT, e o ataque "falha" por constraint, não por segurança. Mirar alvos sem dependentes, criados pelo teste.
 - **Trigger BEFORE roda antes do `WITH CHECK` do RLS** (Fase 2): um ataque com dado inválido para a regra do trigger é barrado
@@ -202,6 +203,18 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   precisam de grant explícito, por coluna, na migration que os cria, e de policy de SELECT `to authenticated`. Os
   meta-testes `71`/`72`/`78` e o roteiro `infra/producao/conferir-grants-nuvem.sql` reprovam o que ficar de fora; na nuvem os
   default privileges são os do Supabase (tudo liberado), por isso o roteiro roda lá antes do primeiro deploy.
+- **Constraints de um domínio são conferidas em ordem alfabética do nome** (Fase 2.1): a mensagem do erro 23514 cita só a
+  primeira que falhou (`nome_curto_check` → `nome_curto_nfc` → `nome_curto_permitidos` → `nome_curto_sem_espaco_duplo` →
+  `nome_curto_sem_invisiveis`). Teste que confere a mensagem precisa saber qual vem antes, e uma constraint redundante que vem
+  depois (hoje a `nome_curto_sem_invisiveis`) não fica vermelha sozinha numa mutação. Constraint nova com outro nome muda a
+  ordem: conferir os testes que citam a mensagem.
+- **O domínio é conferido antes de trigger e RLS** (Fase 2.1): o valor vira o tipo do domínio (e passa pelas constraints dele)
+  antes do trigger BEFORE e do `WITH CHECK` do RLS. Ataque de outra confeitaria com nome inválido recebe 23514 do domínio, não
+  42501: o payload de teste de RLS usa nome válido, e o teste de domínio confere a mensagem com o nome da constraint.
+- **`create or replace function` troca o corpo E os atributos SET/SECURITY** (Fase 2.1): o que não for repetido volta ao
+  padrão (sem `set search_path = ''` a função perde o caminho fixo; `security definer` some se não for reescrito). Trigger,
+  dono, grants e comentário ficam. Repetir sempre `set search_path = ''` e o `revoke` de EXECUTE; os testes `01`, `71` e `18`
+  vigiam.
 
 ## Visual
 

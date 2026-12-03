@@ -164,7 +164,7 @@ Plans:
   3. Layout responsivo (barra < 600 px, trilho 600–1199, menu ≥ 1200) testado em 390 e 1366 px, claro e escuro
   4. Deploy na Cloudflare apontando para o Supabase Cloud (`db push` e `wrangler deploy` só com pedido explícito)
   5. Checklist de deploy: nunca `db push --include-seed` (A11); grants conferidos no Cloud com o roteiro da Fase 2 antes do 1º `db push`
-  6. Nenhum `set:html`/`{@html}` com dado da usuária; teste de front com os nomes `<script>alert(1)</script>` e `=HYPERLINK("http://x")` (A13)
+  6. Nenhum `set:html`/`{@html}` com dado da usuária; teste de front com `<script>alert(1)</script>` e `=HYPERLINK("http://x")` injetados no componente (props) ou gravados num campo `texto_longo` (observações), porque o `nome_curto` os recusa desde a Fase 2.1 (`nome_curto_permitidos`); a proteção na saída continua obrigatória (A13)
   7. **(B1)** O front fala com o Supabase só pelo servidor (SSR); o navegador nunca chama a API do Supabase. Checklist de deploy:
      `/pg/query` e `/pg/tables` chamados **na nuvem sem chave** respondem 401 ou 404
   8. **(B2, requisito)** Proteção de login no servidor, testável no local e na nuvem: contadores de falha por e-mail **e** por IP
@@ -226,7 +226,7 @@ Plans:
 **Requirements**: ROB-01, ROB-02, ROB-03, ROB-04
 **Estudo do Lukas**: backup/restore, cron, e2e
 **Success Criteria** (what must be TRUE):
-  1. CSV exportado neutraliza fórmulas (`=`, `+`, `-`, `@`), testado com `=HYPERLINK("http://x")` e `<script>alert(1)</script>` (A13)
+  1. CSV exportado neutraliza fórmulas (`=`, `+`, `-`, `@`), testado com `=HYPERLINK("http://x")` e `<script>alert(1)</script>` injetados direto no gerador do CSV (o `nome_curto` os recusa desde a Fase 2.1) e com nomes válidos que começam por `+` ou `-`, como `-2+3` (A13)
   2. `pg_dump` agendado no servidor e restore testado
   3. PWA instalável; Playwright nos fluxos principais
 **Plans**: TBD

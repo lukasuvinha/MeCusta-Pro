@@ -105,6 +105,12 @@
 - **A12** (views recalculam tudo) → só observar, registrado em `.planning/codebase/CONCERNS.md` — 2026-12-02
 - **A13** (`<script>` e fórmula aceitos nos nomes) → o banco guarda como veio; proteção na saída (Fase 3+: sem `set:html`/`{@html}`;
   Fase 8: CSV neutraliza `= + - @`). Os testes de front usam exatamente `<script>alert(1)</script>` e `=HYPERLINK("http://x")` — 2026-12-02
+  - **Ajuste da Fase 2.1 (a decisão acima continua, mas a forma de testar muda):** desde a Fase 2.1 o `nome_curto` recusa os
+    dois payloads (`<`, `>`, `=`, `"`, `;` e `@` ficam fora da lista de permitidos; nem o admin consegue gravar). Os testes de
+    front (Fase 3+) os injetam no componente (props) ou os gravam num campo `texto_longo` (observações), que não tem lista de
+    permitidos. A proteção na saída continua obrigatória. `+` e `-` seguem permitidos no nome, então um nome válido como `-2+3`
+    ainda chega ao CSV e a Fase 8 precisa neutralizá-lo. Redação nova no `.planning/ROADMAP.md` (Fase 3, critério 6; Fase 8,
+    critério 1) — 2026-12-03
 - **Grants no Supabase Cloud** (item "não consegui testar" do 004): o plano da Fase 2 inclui um roteiro de conferência de
   A1/A2/A7 na nuvem; execução antes do 1º `db push` (Fase 3) — 2026-12-02
 
@@ -182,10 +188,13 @@ Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`
   por meta-teste: o `71` proíbe SECURITY DEFINER em `public`; o `79` prova o schema fechado e a função não chamável. Sobrepõe
   o esboço do RESEARCH, que punha a função em `public` — 2026-12-02
 - **OQ2 — caracteres invisíveis do `nome_curto`.** A faixa da D13 ganha U+00AD (hífen suave) e U+3164 (filler Hangul), porque
-  os dois são invisíveis e burlariam o nome único. NBSP (U+00A0) e U+2800 continuam aceitos, caracterizados nos testes — 2026-12-02
+  os dois são invisíveis e burlariam o nome único. ~~NBSP (U+00A0) e U+2800 continuam aceitos, caracterizados nos testes~~ →
+  substituída em 2026-12-03: U+2800 pelo Ajuste logo abaixo e NBSP pela P4 da Fase 2.1 (NBSP recusado pela lista de
+  permitidos; ver "Fase 2.1: plano aprovado"). U+00AD e U+3164 seguem recusados — 2026-12-02
   - **Ajuste (pedido do Lukas ao iniciar a execução):** U+2800 (padrão Braille vazio) também entra na faixa recusada, pelo
     mesmo motivo do U+3164: é desenhado em branco, não conta como espaço para o `btrim`, e "Ovo" seguido dele passaria pelo
-    índice único como um segundo "Ovo". Só o NBSP (U+00A0) segue aceito e caracterizado. Faixa final: U+00AD, U+200B–U+200F,
+    índice único como um segundo "Ovo". ~~Só o NBSP (U+00A0) segue aceito e caracterizado.~~ → substituída em 2026-12-03 pela P4
+    da Fase 2.1 (NBSP recusado pela lista de permitidos; o teste de caracterização virou recusa). Faixa final: U+00AD, U+200B–U+200F,
     U+2028–U+202F, U+2060–U+206F, U+2800, U+3164, U+FEFF. Plano `02-07` (Tarefa 1) atualizado — 2026-12-03
 - **Portão "schema drift" do GSD pulado em todas as ondas da Fase 2.** O portão (execute:wave:post) bloqueia até rodar
   `supabase db push`, que manda as migrations para a produção. Ainda não existe produção, e `db push` é proibido sem
@@ -266,7 +275,8 @@ Achados em `010-auditoria-fase2.md` (nenhum CRÍTICO/ALTO). Decisões:
   Motivo: o local não aplicou o `sign_in_sign_ups = 30` (300 senhas erradas, zero 429); controlar no servidor da app é
   testável nos dois ambientes e não depende de um limite por IP que pode não funcionar. Teto de 10 min e "esqueci a senha"
   sempre disponível evitam que um atacante tranque a dona fora da própria conta (negação de serviço) — 2026-12-03
-- **B3 + B5 (BAIXAS) — corrigidos AGORA, na Fase 2.1 (inserção decimal do GSD).** B3: `nome_curto` passa de lista de
+- **B3 + B5 (BAIXAS) — corrigidos AGORA, na Fase 2.1 (inserção decimal do GSD)** → corrigidos na Fase 2.1 (ver seção "Fase 2.1:
+  correções da auditoria 010, executadas"). B3: `nome_curto` passa de lista de
   proibidos para **lista de PERMITIDOS** (sem emoji) e **sem espaços duplos**. B5: `vigente_desde` **sem `infinity`** e **no
   máximo 1 ano à frente** para `authenticated`. Método: teste do ataque antes (os códigos da auditoria), skill
   `migration-tdd`, validação por mutação. O plano é aprovado pelo Lukas antes de executar. Motivo: são regras de dado que
@@ -311,6 +321,27 @@ Planos em `.planning/phases/02.1-correcoes-da-auditoria-010/` (tabela "Decisões
   celular), o que deixaria "Pão d'água" e "Pão d’água" coexistirem, quase iguais na tela (reabria o B3 para esses 2 pares).
   Entra como **Tarefa 3 do plano 02.1-01**, em migration própria (`nome_unico_equivalencia`), com o teste do ataque escrito
   antes (RED) e mutação (M8, M9). Os índices mantêm o nome; o teste `17` passa a conferir a expressão nova — 2026-12-03
+
+## Fase 2.1: correções da auditoria 010, executadas (B3 e B5)
+
+Os valores aprovados (P1–P5, N1–N5) estão na seção anterior, "Fase 2.1: plano aprovado"; aqui só o que a execução confirmou e
+o que muda para as próximas fases. Detalhe em `.planning/phases/02.1-correcoes-da-auditoria-010/02.1-01-SUMMARY.md` e `02.1-02-SUMMARY.md`.
+
+- **Executado com os valores aprovados, sem desvio de regra:** P1 (lista por code point, base estrita), P2 (CHECK `isfinite` para
+  todos; teto só para `authenticated` no trigger INVOKER), P3 (exatamente +1 ano passa) e P5 (constraints da D13 mantidas,
+  redundantes). **A P4 substitui a OQ2:** o NBSP (U+00A0) passa a ser recusado, e os testes #43–#46 do `00_dominios` viram
+  recusa (endurecimento por decisão do Lukas, não afrouxamento). As frases da OQ2 que diziam "NBSP aceito" ficam tachadas, com
+  "→ substituída em"; U+00AD, U+3164 e U+2800 continuam recusados — 2026-12-03
+- **Migrations: 3, não 2.** `nome_curto_permitidos` (B3), `vigente_desde_finito_e_teto` (B5) e `nome_unico_equivalencia`
+  (N5, aprovada depois do plano original). Nenhuma migration antiga foi editada, apagada ou renomeada (D16); total 22 — 2026-12-03
+- **Nota de mutação (P5):** derrubar SÓ a `nome_curto_sem_invisiveis` não deixa mais nenhum teste de comportamento vermelho,
+  porque a `nome_curto_permitidos` recusa os mesmos code points e vem antes na ordem alfabética das constraints. Só o `set_eq`
+  de existência das constraints da D13 fica vermelho. Não é teste enfraquecido: é a redundância aceita na P5 — 2026-12-03
+- **Consequência para a A13 (N4):** ver o "Ajuste da Fase 2.1" na própria A13 (em "Segurança") e a redação nova no
+  `.planning/ROADMAP.md` (Fase 3 critério 6, Fase 8 critério 1) — 2026-12-03
+- **CLAUDE.md ganhou 3 armadilhas** (ordem alfabética das constraints de domínio; domínio conferido antes de trigger e RLS;
+  `create or replace function` troca os atributos SET/SECURITY) e a armadilha do índice único parcial ganhou a regra da N5
+  (`’`/`'` e `–`/`-` contam como o mesmo nome). Espelho em `Claude-Outputs/CLAUDE.md` idêntico — 2026-12-03
 
 ## Pendências (decidir na fase indicada)
 - [x] ~~**N5 (Fase 2.1) — pares quase iguais `'`/`’` e `-`/`–`**~~ → **decidida em 2026-12-03** (ver "Fase 2.1: plano aprovado")
