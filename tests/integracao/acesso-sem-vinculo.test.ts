@@ -4,7 +4,7 @@
 // em algum dado? Duas personas:
 //   - visitante (chave anon, sem login);
 //   - usuária autenticada SEM vínculo (fez login, mas não é membro de nenhuma confeitaria).
-// Para cada uma: SELECT, INSERT, UPDATE e DELETE em todas as 9 tabelas e 4 views de `public`.
+// Para cada uma: SELECT, INSERT, UPDATE e DELETE em todas as 9 tabelas e 5 views de `public` (e, à parte, o registro de correção de preço).
 //
 // Duas causas diferentes de "não vê nada" (Fase 2):
 //   - o VISITANTE está barrado pelo PRIVILÉGIO (GRANT): a migration grants_base tirou tudo do anon,
@@ -34,7 +34,8 @@ const TABELAS = [
 // causa mais forte vence). Nas daqui a resposta é 200 com 0 linhas e sem erro: o RLS esconde o alvo.
 // Quem prova a lista contra o catálogo é o meta-teste do 72_policies; aqui ela prova o comportamento pela API real.
 const TABELAS_COM_DELETE = ['receita_ingrediente', 'custo_fixo'] as const;
-const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'] as const;
+const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco',
+  'v_ingrediente_impacto'] as const;
 type Tabela = (typeof TABELAS)[number];
 type Filtro = Record<string, string>;
 
@@ -67,6 +68,11 @@ async function fotografar(): Promise<string> {
     if (error) throw error;
     partes.push(`${t}:${JSON.stringify((data ?? []).map((l) => JSON.stringify(l)).sort())}`);
   }
+  // O registro de correção não está em TABELAS (ver o describe dele), mas entra na foto: nenhuma tentativa
+  // pode ter gravado linha nele.
+  const { count, error } = await admin.from('ingrediente_preco_correcao').select('*', { count: 'exact', head: true });
+  if (error) throw error;
+  partes.push(`ingrediente_preco_correcao:${count}`);
   return partes.join('\n');
 }
 
@@ -282,8 +288,63 @@ describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => {
   });
 });
 
+// REGISTRO DE CORREÇÃO DE PREÇO (D5, plano 02-06): fora de TABELAS de propósito. As tabelas de TABELAS têm uma linha-alvo
+// que o teste cria e apaga; o registro é IMUTÁVEL (trigger recusa UPDATE/DELETE/TRUNCATE para todos), então não existe
+// "alvo descartável" e o afterAll não conseguiria limpar nada que o teste gravasse. Por isso vale a regra:
+// NENHUM TESTE VITEST CORRIGE PREÇO (UPDATE de qtd_embalagem/preco_embalagem com mudança de valor, nem pela
+// service_role), e o registro tem de continuar com 0 linhas depois da suíte (conferido no fim deste arquivo).
+// Consequência honesta: com o registro vazio, "0 linhas" para a autenticada sem vínculo NÃO prova o RLS desta tabela
+// (a lista estaria vazia de qualquer jeito). Quem prova o RLS dele, com linhas reais, é o 79_ataque_historico (pgTAP).
+// Aqui a prova pela API real é a dos PRIVILÉGIOS: ninguém do app escreve (INSERT, UPDATE, DELETE = 42501 do GRANT) e o
+// visitante nem lê.
+let precoSeed = '';
+beforeAll(async () => {
+  const { data, error } = await admin.from('ingrediente_preco').select('id').eq('confeitaria_id', A).limit(1).single();
+  if (error) throw error;
+  precoSeed = data.id;
+});
+
+describe.each(personas)('registro de correção de preço — $nome', ({ semPrivilegio, cliente }) => {
+  const payload = () => ({
+    confeitaria_id: A, ingrediente_preco_id: precoSeed, qtd_antiga: 1, preco_antigo: 1, qtd_nova: 1, preco_novo: 2,
+    corrigido_por: idUsuaria, // forjar "quem corrigiu"
+  });
+
+  it('SELECT: visitante recebe 42501; autenticada sem vínculo, 200 e 0 linhas', async () => {
+    const { data, error } = await cliente().from('ingrediente_preco_correcao').select('*');
+    expect(data ?? []).toHaveLength(0);
+    if (semPrivilegio) expect(error?.code).toBe('42501');
+    else expect(error).toBeNull();
+  });
+
+  it('INSERT (inclusive forjando corrigido_por) é recusado pelo GRANT (42501)', async () => {
+    const r = await cliente().from('ingrediente_preco_correcao').insert(payload()).select();
+    expect(r.error?.code).toBe('42501');
+    expect(r.error?.message).toMatch(/permission denied/); // do GRANT; a policy diria "row-level security"
+    expect(r.data).toBeNull();
+    const asCegas = await cliente().from('ingrediente_preco_correcao').insert(payload());
+    expect(asCegas.error?.code).toBe('42501');
+    expect(asCegas.error?.message).toMatch(/permission denied/);
+  });
+
+  it('UPDATE e DELETE são recusados pelo GRANT (42501), nem chegam a olhar linha', async () => {
+    const upd = await cliente().from('ingrediente_preco_correcao').update({ preco_novo: 1 }).eq('confeitaria_id', A);
+    expect(upd.error?.code).toBe('42501');
+    expect(upd.error?.message).toMatch(/permission denied/);
+    const del = await cliente().from('ingrediente_preco_correcao').delete().eq('confeitaria_id', A);
+    expect(del.error?.code).toBe('42501');
+    expect(del.error?.message).toMatch(/permission denied/);
+  });
+});
+
 describe('depois de todos os ataques', () => {
   it('nenhuma tabela mudou (foto antes = foto depois, lida pela service_role)', async () => {
     expect(await fotografar()).toBe(fotoAntes);
+  });
+
+  it('o registro de correção de preço continua com 0 linhas (nenhum teste Vitest corrige preço nem forja linha)', async () => {
+    const { count, error } = await admin.from('ingrediente_preco_correcao').select('*', { count: 'exact', head: true });
+    expect(error).toBeNull();
+    expect(count).toBe(0);
   });
 });
