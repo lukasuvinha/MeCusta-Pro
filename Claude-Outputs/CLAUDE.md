@@ -36,9 +36,9 @@
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
 - **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
-  rede pelo firewall em `infra/dev/servidor/` (ver o README de lá). Do PC:
-  `ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 <HOST_SERVIDOR>`
-  e abra `http://localhost:54323` (Studio). 54321 = API, 54322 = Postgres. No servidor de dev só há dados fictícios.
+  rede pelo firewall em `infra/dev/servidor/` (ver o README de lá). Do PC, **só o Studio**:
+  `ssh -N -L 54323:localhost:54323 <HOST_SERVIDOR>` e abra `http://localhost:54323`. A 54321 (API) entra no túnel
+  **só enquanto testar o front** (ver "Armadilhas conhecidas"); a 54322 (Postgres) só quando for usar. No servidor de dev só há dados fictícios.
 - **Higiene de rede:** nenhum IP real, nome de interface ou hostname da rede de casa em arquivo versionado
   ou relatório; use marcadores (`<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>`, `<IP_TAILSCALE>`).
 - **Só com pedido explícito:** `npx supabase db push` (produção) e `npx wrangler deploy`.
@@ -167,6 +167,11 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **Dependência nova precisa de licença compatível com AGPL-3.0-only.** `npm run licencas` (e o CI) reprovam
   GPL-2.0-only, licença desconhecida ou ausente. Ampliar a allowlist de `scripts/verificar-licencas.mjs` só com
   pedido do Lukas.
+- **Porta 54321 aberta = admin do banco de dev** (B1, auditoria 010): o gateway local expõe `/pg/*` (pg-meta) **sem chave**;
+  `POST /pg/query` roda SQL como `postgres`, com CORS `*`. Com o túnel da 54321 ligado, qualquer página aberta no navegador do
+  PC lê e grava o banco de dev. Túnel padrão só com a 54323; a 54321 só durante teste de front, num perfil de navegador sem
+  outras abas. Na Fase 3 o front fala com o Supabase pelo servidor (SSR), e o checklist de deploy chama `/pg/query` **na nuvem
+  sem chave** e exige 401/404 (`infra/dev/servidor/README.md`).
 - **Firewall do servidor de dev e portas efêmeras:** a regra da tabela `raw` casa só `--syn` porque o Linux usa
   32768–60999 como porta de origem das conexões que o próprio servidor abre, faixa que contém 54320–54329. Sem o
   `--syn`, respostas legítimas seriam descartadas. Docker e Tailscale se reinserem no topo de `INPUT`/`FORWARD` a cada
