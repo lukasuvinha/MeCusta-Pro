@@ -17,7 +17,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(25);
 
 -- ---- preparação como postgres (BYPASSRLS): usuárias, vínculos e alvos criados pelo teste ----
 -- Alvos criados aqui (nunca linhas do seed) e sem dependentes: um UPDATE de nome em linha do seed
@@ -49,6 +49,17 @@ select lives_ok($$ update public.ingrediente
                    set nome = 'Alvo da A editado', observacoes = 'nota da Ana', arquivado_em = null
                    where id = '7a000000-0000-0000-0000-000000000001' $$,
   'controle: Ana edita nome, observações e arquivamento do alvo da A');
+
+-- ---------------- caso 13: nome igual para o olho, diferente em bytes ----------------
+-- "Ovo" já existe na A (seed). O nome único é por lower(nome), que não enxerga o caractere
+-- invisível: sem a barreira do domínio, "Ovo" + U+200B entraria como um segundo ingrediente "Ovo".
+-- 23514 (check do domínio) e não 23505 (índice único) prova que foi barrado NA ENTRADA.
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'Ovo\200B', 'un') $$,
+  '23514', null, 'caso 13: Ana não cria "Ovo" + espaço de largura zero (recusado na entrada, antes do índice único)');
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Ovo caipira', 'un') $$,
+  'controle do caso 13: Ana cria "Ovo caipira" (nome novo e visível) normalmente');
 
 -- ---------------- colunas protegidas (A6, A10, D7): a Ana, dona legítima, também não pode ----------------
 -- Estes ataques usam payload válido em todas as outras camadas (nome inédito, unidade permitida),
