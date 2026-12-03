@@ -192,6 +192,51 @@ Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`
   Fase 3 — 2026-12-02
 - **OQ3, OQ4, OQ5, OQ8, OQ9, OQ10, OQ11 (D14)** aprovadas como estão no plano (`02-01`, tabela de decisões) — 2026-12-02
 
+## Fase 2: decisões confirmadas na aprovação e decisões técnicas da execução
+
+Confirmadas pelo Lukas na aprovação dos planos (tabela "Decisões a confirmar" do `02-01-PLAN.md`), além das OQ1, OQ2 e OQ6 acima:
+
+- **OQ3 — FK composta no registro de correções:** `(confeitaria_id, ingrediente_preco_id)` -> `ingrediente_preco (confeitaria_id, id)`,
+  `ON DELETE RESTRICT`, com `unique (confeitaria_id, id)` novo em `ingrediente_preco`. Motivo: defesa em profundidade; o registro
+  não pode apontar para preço de outra confeitaria nem sumir com o preço — 2026-12-02
+- **OQ4 — `authenticated` sem NENHUM privilégio por padrão** (default privileges revogados) e grant explícito por coluna na
+  migration de cada tabela. Motivo: privilégio de coluna é aditivo ao de tabela; só assim `id`, `criado_em`, `confeitaria_id` e
+  `unidade` ficam fora do UPDATE (A6, A10). Consequência: DELETE sem grant dá 42501 (resultado mais forte que "0 linhas") — 2026-12-02
+- **OQ5 — usuárias de teste (Ana, Bia, Caio) criadas dentro de cada arquivo pgTAP** com `tests.criar_usuaria`, sem senha, e nada
+  no `seed.sql`. Motivo: repositório público (nenhuma credencial) e o rollback do arquivo apaga tudo — 2026-12-02
+- **OQ8 — FKs de `membro` com `ON DELETE RESTRICT`:** o admin desfaz o vínculo antes de apagar a usuária ou a confeitaria.
+  Motivo: mantém intacta a regra do `01_estrutura` (só as FKs "parte de" usam CASCADE; o resto é RESTRICT/NO ACTION), sem linha nova no `set_eq` — 2026-12-02
+- **OQ9 e decisão 9 — "coluna estrutural não se edita; arquiva e recria":** a dona não muda `ingrediente.unidade`,
+  `produto.receita_id`, `ingrediente_preco.ingrediente_id`/`vigente_desde` nem `receita_ingrediente.receita_id`/`ingrediente_id`.
+  Motivo: trocar g por un reprecificaria todas as receitas com quantidade errada — 2026-12-02
+- **OQ10 — `service_role` não é tocado** nesta fase (nunca no navegador, regra do CLAUDE.md) — 2026-12-02
+- **OQ11 (decisão a confirmar 10) — "imutável" tem limite aceito:** o dono do banco (`postgres`) consegue desligar os triggers do
+  registro de correções; eles barram `authenticated`, `service_role` e acidentes do `postgres`, não um ato deliberado do admin.
+  Alternativa descartada: log de DDL/auditoria externa (fora do escopo) — 2026-12-02
+- **D14 — serviços do `config.toml`:** `local_smtp` (Mailpit), `storage.s3_protocol` e `storage.vector` desligados (nada envia
+  e-mail nem usa storage na Fase 2); GraphQL fora de `[api] schemas`; cada serviço ligado leva comentário `Ligado (D14): motivo`.
+  Religar o `local_smtp` quando houver e-mail de convite — 2026-12-02
+
+Técnicas, tomadas durante a execução (2026-12-03):
+
+- **Ordem dos grants:** `revoke all` na tabela e só depois os grants por coluna, na mesma migration. Motivo: grants por coluna
+  somam aos de tabela, e um `grant update` de tabela inteira esquecido reabre as colunas protegidas. Vigiado pelos meta-testes
+  `71` e `72` — 2026-12-03
+- **Forma única de policy (D1):** toda policy de negócio é `to authenticated` com subconsulta direta em `membro` e
+  `(select auth.uid())`, sem SECURITY DEFINER. Motivo: uma forma só é auditável por meta-teste (`72` reprova qualquer policy
+  fora dela) e o `select` em volta faz o Postgres calcular `auth.uid()` uma vez por consulta — 2026-12-03
+- **Registro de correção imutável por trigger** (linha e comando TRUNCATE), e não só por falta de GRANT. Motivo: o GRANT não
+  barra `service_role` nem um acidente do `postgres`; o trigger sim. A escrita no registro é só pelo trigger `SECURITY DEFINER`
+  de `interno.registrar_correcao_de_preco()` (OQ1) — 2026-12-03
+- **A regra da data do preço (D6) é função INVOKER** que lê `current_user`: em DEFINER o papel viraria `postgres` e a regra nunca
+  se aplicaria à dona — 2026-12-03
+- **Roteiro de conferência da nuvem em SQL puro de catálogo** (`infra/producao/conferir-grants-nuvem.sql`), em transação
+  `read only`, uma linha `nome|OK/FALHA` por pergunta. Motivo: a nuvem não roda a suíte pgTAP; o roteiro faz ao catálogo as
+  mesmas perguntas dos meta-testes, e o Postgres recusa qualquer escrita. Roda na Fase 3, só com pedido: PARTE 1 antes do 1º
+  `db push`, PARTE 2 antes do 1º deploy — 2026-12-03
+- **Ataques A × B por HTTP ficam para a Fase 3 (D15):** na Fase 2 os ataques entre confeitarias são em pgTAP (banco), e pela API
+  só visitante, autenticada sem vínculo, o smoke da Ana e a configuração — 2026-12-02
+
 ## Pendências (decidir na fase indicada)
 - [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
   CLA Assistant — antes de aceitar a 1ª contribuição externa
@@ -204,6 +249,7 @@ Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
 - [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
 - [ ] **Grants padrão do Supabase** (Fase 2 local; nuvem conferida antes do 1º deploy): `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
+  - **Local resolvido na Fase 2** (2026-12-03: grants mínimos + default privileges revogados, provados em pgTAP). **Falta só a conferência na nuvem** com `infra/producao/conferir-grants-nuvem.sql` — Fase 3
 - [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
 - [x] ~~Publicar: escolher A ou B~~ → **A** (mesmo repositório), decidido em 2026-12-02; envio registrado no `008`
 - [x] ~~Achados A1–A13 da auditoria 004~~ → validados em 2026-12-02 (ver "Segurança": A1–A10 na Fase 2, A11 Fase 3, A12 observar, A13 saída)

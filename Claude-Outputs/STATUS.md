@@ -3,16 +3,20 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-03 (execução da Fase 2: ondas 1 a 7 de 9 concluídas)
+**Atualizado:** 2026-12-03 (Fase 2 concluída localmente: 9 de 9 planos executados; aguardando validação da auditoria e o push)
 
-- **Fase atual:** 2 — Multi-confeitaria e segurança · em execução na branch `fase-2/multi-confeitaria` (sem push).
-  **Feito (2026-12-03):** `02-01` (tracer: `membro`, helpers, RLS de `ingrediente`), `02-02` (grants mínimos), `02-03` (categoria
-  arquivável; confeitaria sem criar/apagar pelo app), `02-04` (RLS em preço, categoria, receita, composição), `02-05` (custo fixo,
-  produto e meta-testes de policies/grants), `02-06` (preço sem retroativo > 1 dia; registro imutável de correção; view de impacto),
-  `02-07` (nome em NFC e sem invisíveis; config: cadastro fechado, senha 12, reautenticação, GraphQL fora). `npm test` verde:
-  pgTAP 655, Vitest 197. Toda mutação de ataque registrada no SUMMARY do plano.
-  **Retomar:** sessão nova na pasta do projeto, `/gsd-execute-phase 2` (começa no `02-08`, onda 8 de 9). Parado por limite de
-  contexto, não por erro. `config push` para a nuvem não foi feito (02-07 deixa o checklist para o 02-08/Fase 3).
+- **Fase atual:** 2 — Multi-confeitaria e segurança · **concluída localmente** na branch `fase-2/multi-confeitaria` (sem push).
+  Suíte com o banco recriado do zero: pgTAP 688/688 (26 arquivos) + Vitest 197/197; `npm audit`, licenças e gitleaks verdes;
+  nenhuma migration da Fase 1 editada (D16). Relatório: `010-fase2-multi-confeitaria-e-seguranca.md`; auditoria atacante:
+  `010-auditoria-fase2.md` (só relata, nada corrigido). **O CI do GitHub ainda não rodou esta fase** (só roda depois do push).
+  **A fase só fecha de vez depois que você validar a auditoria** (achado CRÍTICO/ALTO, se houver, impede o fechamento).
+- **Próximos passos (em ordem):** (1) você valida a auditoria `010` e escolhe o que vira plano de correção; (2) numa sessão nova na
+  pasta do projeto, `/gsd-map-codebase` (critério 8 do ROADMAP: o mapa `.planning/codebase/` está defasado); (3) pedir o push
+  e ver o CI; (4) **Fase 3** (deploy): rodar o roteiro `infra/producao/conferir-grants-nuvem.sql` na nuvem, PARTE 1 antes do
+  primeiro `db push` e PARTE 2 antes do primeiro `wrangler deploy` (só com seu pedido); ataques A×B por HTTP; `config push`
+  ainda não feito.
+- **Pendências herdadas da Fase 2:** desfazer correção e aviso de impacto na tela (Fase 4); religar o `local_smtp` quando houver
+  e-mail de convite; decisão a confirmar 10 (o dono `postgres` pode desligar os triggers do registro de correção).
 - **Fase 1:** verificada. Auditoria `004` validada por você em 2026-12-02: A1–A10 corrigidos dentro da Fase 2; A11 → checklist
   de deploy da Fase 3; A12 só observar (`.planning/codebase/CONCERNS.md`); A13 → saída (Fase 3+ e CSV na Fase 8).
 - **Fase 1.1:** absorvida pela Fase 2 (mesmas tabelas; evita retrabalho). Registro em ROADMAP, STATE e DECISOES.

@@ -178,6 +178,23 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   único sempre.
 - **Teste de ataque contra dado do seed engana:** UPDATE de nome bate no índice único e DELETE bate na FK com
   RESTRICT, e o ataque "falha" por constraint, não por segurança. Mirar alvos sem dependentes, criados pelo teste.
+- **Trigger BEFORE roda antes do `WITH CHECK` do RLS** (Fase 2): um ataque com dado inválido para a regra do trigger é barrado
+  por ele, não pelo RLS, e "passa" pelo motivo errado. O payload do teste de ataque usa dado válido para todas as outras
+  camadas, e o teste confere a mensagem do erro (a mesma SQLSTATE 42501 serve para GRANT, policy e trigger de imutabilidade).
+  A mensagem de erro do trigger não pode trazer dado da linha.
+- **Grants por coluna somam aos de tabela, e um `revoke` de tabela apaga os de coluna** (Fase 2): sempre `revoke all` na tabela
+  e só depois os `grant select/insert/update (colunas)`, na mesma migration. Um `grant update` de tabela inteira esquecido
+  reabre `id`, `criado_em` e `confeitaria_id`.
+- **Teste Vitest nunca corrige preço:** cada correção de `qtd_embalagem`/`preco_embalagem` cria uma linha imutável em
+  `ingrediente_preco_correcao` que nenhum `afterAll` consegue limpar (nem o `DELETE` como admin passa pelo trigger). O ataque
+  de correção de preço mora no pgTAP, que dá rollback. Conferência: depois do `npm test`, a contagem do registro é 0.
+- **Mudar `supabase/config.toml` exige `npx supabase stop && npx supabase start`:** o `db reset` recria o banco, não os
+  containers (Auth, API), então a configuração antiga continua valendo. O teste HTTP de configuração só prova o novo valor
+  depois do reinício.
+- **Tabela, view e função nova nascem sem privilégio para `anon`/`authenticated`** (default privileges revogados na Fase 2):
+  precisam de grant explícito, por coluna, na migration que os cria, e de policy de SELECT `to authenticated`. Os
+  meta-testes `71`/`72`/`78` e o roteiro `infra/producao/conferir-grants-nuvem.sql` reprovam o que ficar de fora; na nuvem os
+  default privileges são os do Supabase (tudo liberado), por isso o roteiro roda lá antes do primeiro deploy.
 
 ## Visual
 
