@@ -172,9 +172,10 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **Senha: teto de 72 bytes** (limite do bcrypt no Supabase Auth). Conta bytes UTF-8, não letras: 37 "é" já passam do
   limite. A tela precisa avisar; testes que geram senha não podem passar disso.
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
-- **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita e produto): dois
-  arquivados com o mesmo nome podem existir, mas **desarquivar** falha se já houver um ativo com o nome. A tela precisa
-  tratar esse erro. `categoria` e `custo_fixo` não arquivam: o nome é único sempre.
+- **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
+  desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um
+  ativo com o nome, sem diferenciar maiúsculas. A tela precisa tratar esse erro. Só `custo_fixo` não arquiva: o nome é
+  único sempre.
 - **Teste de ataque contra dado do seed engana:** UPDATE de nome bate no índice único e DELETE bate na FK com
   RESTRICT, e o ataque "falha" por constraint, não por segurança. Mirar alvos sem dependentes, criados pelo teste.
 
