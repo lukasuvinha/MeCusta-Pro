@@ -3,16 +3,16 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-03 (Fase 2 concluída localmente: 9 de 9 planos executados; aguardando validação da auditoria e o push)
+**Atualizado:** 2026-12-03 (Fase 2 concluída localmente: 9 de 9 planos executados; aguardando validação da auditoria e o próximo push)
 
-- **Fase atual:** 2 — Multi-confeitaria e segurança · **concluída localmente** na branch `fase-2/multi-confeitaria` (sem push).
+- **Fase atual:** 2 — Multi-confeitaria e segurança · **concluída localmente** na branch `fase-2/multi-confeitaria` (no GitHub só até `e50cb77`, fim do 02-07; o 02-08 e o 02-09 estão só locais).
   Suíte com o banco recriado do zero: pgTAP 688/688 (26 arquivos) + Vitest 197/197; `npm audit`, licenças e gitleaks verdes;
   nenhuma migration da Fase 1 editada (D16). Relatório: `010-fase2-multi-confeitaria-e-seguranca.md`; auditoria atacante:
-  `010-auditoria-fase2.md` (só relata, nada corrigido). **O CI do GitHub ainda não rodou esta fase** (só roda depois do push).
+  `010-auditoria-fase2.md` (só relata, nada corrigido). **CI do GitHub: verde nos pushes já feitos (`d2221af`, `e50cb77`); os commits do 02-08 e do 02-09 ainda não foram enviados, então o CI não rodou sobre eles.**
   **A fase só fecha de vez depois que você validar a auditoria** (achado CRÍTICO/ALTO, se houver, impede o fechamento).
 - **Próximos passos (em ordem):** (1) você valida a auditoria `010` e escolhe o que vira plano de correção; (2) numa sessão nova na
   pasta do projeto, `/gsd-map-codebase` (critério 8 do ROADMAP: o mapa `.planning/codebase/` está defasado); (3) pedir o push
-  e ver o CI; (4) **Fase 3** (deploy): rodar o roteiro `infra/producao/conferir-grants-nuvem.sql` na nuvem, PARTE 1 antes do
+  dos commits novos e ver o CI; (4) **Fase 3** (deploy): rodar o roteiro `infra/producao/conferir-grants-nuvem.sql` na nuvem, PARTE 1 antes do
   primeiro `db push` e PARTE 2 antes do primeiro `wrangler deploy` (só com seu pedido); ataques A×B por HTTP; `config push`
   ainda não feito.
 - **Pendências herdadas da Fase 2:** desfazer correção e aviso de impacto na tela (Fase 4); religar o `local_smtp` quando houver

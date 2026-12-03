@@ -1,6 +1,6 @@
 # 010 — Fase 2: multi-confeitaria e segurança
 
-**Data:** 2026-12-03 · **Branch:** `fase-2/multi-confeitaria` (a partir da `main`, 22 commits desde `d8fb52e`, **sem push**) · **Fase GSD:** 2 (planos 02-01 a 02-09; esta é a verificação final do 02-09)
+**Data:** 2026-12-03 · **Branch:** `fase-2/multi-confeitaria` (a partir da `main`, 22 commits desde `d8fb52e` mais os do 02-09; **no GitHub só até `e50cb77` (fim do 02-07)**: os commits do 02-08 em diante ainda não foram enviados) · **Fase GSD:** 2 (planos 02-01 a 02-09; esta é a verificação final do 02-09)
 
 > A auditoria "aja como atacante" desta fase está no relatório irmão `010-auditoria-fase2.md` (mesmo número, como o `004` na Fase 1).
 
@@ -15,7 +15,7 @@ teste visto vermelho).
 
 **Suíte, rodada hoje com o banco recriado do zero (`db reset`): pgTAP 688/688 em 26 arquivos (`Result: PASS`) + Vitest 197/197
 em 4 arquivos.** Cobertura do Vitest, `npm audit` (0 vulnerabilidades) e `npm run licencas` verdes. Nenhuma migration da Fase 1
-foi editada (D16). **O CI do GitHub ainda não rodou esta fase**: ele só roda depois do `git push` que você pedir.
+foi editada (D16). **O CI do GitHub rodou verde (consultado em modo somente leitura) nos dois pushes já feitos da branch, `d2221af` e `e50cb77`; os commits do 02-08 e do 02-09 ainda não estão no GitHub, então o CI não rodou sobre eles.**
 
 ## 2. O que foi feito
 
@@ -141,7 +141,7 @@ Pendências (cada uma já tem fase):
 2. **Ataques A × B por HTTP** (D15): Fase 3. Hoje os ataques A×B são em pgTAP, no banco; pela API real só há visitante, sem vínculo, o smoke da Ana e a configuração.
 3. **Desfazer correção de preço e aviso de impacto na tela** (a view `v_ingrediente_impacto` já existe): Fase 4.
 4. **Religar o `local_smtp`** (Mailpit) quando houver e-mail de convite; hoje está desligado (D14).
-5. **CI**: só roda depois do push. Vermelho no CI = a fase não fecha, então o CI é a última checagem real.
+5. **CI**: verde até `e50cb77` (02-07). Os commits do 02-08 e do 02-09 só serão checados pelo CI depois do próximo `git push`, que só sai com pedido seu. Vermelho no CI = a fase não fecha, então o CI é a última checagem real.
 6. **Checklist de deploy da Fase 3:** nunca `db push --include-seed` (A11); `config push` para a nuvem não foi feito (o `config.toml` mudou, e a nuvem tem painel próprio).
 7. **Pós-fase:** rodar `/gsd-map-codebase` numa sessão nova na pasta do projeto, depois de validar a auditoria (critério 8 do ROADMAP: o mapa `.planning/codebase/` está defasado desde a Fase 1.2).
 
@@ -285,7 +285,7 @@ mostra `Seq Scan on membro` no lugar do `Index Only Scan`, pelo motivo acima. Co
 
 ## Pendente de decisão / o que ficou sem commit
 
-- Nada foi enviado ao GitHub (sem push) e nada foi rodado na nuvem.
+- Nenhum push foi feito por este plano (a branch já estava no GitHub até `e50cb77`, enviada antes) e nada foi rodado na nuvem.
 - Os arquivos do GSD (`.planning/STATE.md`, `ROADMAP.md`, `REQUIREMENTS.md` e o SUMMARY do 02-09) não são commitados por este plano (`commit_docs: false`); o orquestrador os versiona à parte.
 
 ## Revisão de consistência da documentação
