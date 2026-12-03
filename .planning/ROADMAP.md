@@ -23,7 +23,7 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] ~~**Phase 1.1: Correções da auditoria 004 (INSERTED)**~~ - **absorvida pela Phase 2** em 2026-12-02 (A1–A10 corrigidos lá; A11 → Fase 3; A12 observar; A13 → Fase 3+/8)
 - [x] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (mesclada na `main` pelo PR #1) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
 - [x] **Phase 2: Multi-confeitaria e segurança** - (9/9 planos; verificada `02-VERIFICATION.md` 8/8; auditoria 010 validada pelo Lukas em 2026-12-03, B3/B5 → 2.1, B1/B2/B4 → 3) inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais (completed 2026-12-03)
-- [ ] **Phase 02.1: Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto (INSERTED)** - B3 + B5 da auditoria 010; plano aprovado em 2026-12-03 (P1 com ajuste); N5 pendente antes de executar
+- [ ] **Phase 02.1: Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto (INSERTED)** - B3 + B5 da auditoria 010; plano aprovado em 2026-12-03 (P1 com ajuste) e N5 aprovada (Tarefa 3 do plano 01)
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
 - [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa
@@ -141,7 +141,7 @@ Plans:
   3. Seed (planilha v1) continua válido sob as regras novas; `npx supabase db reset` sem erro; `npm test` verde
   4. Cada teste de ataque validado por mutação (regra removida → teste vermelho → `db reset`)
   5. Só migrations novas (nenhuma migration existente editada)
-**Plans:** 3 plans (ondas 1–3, sequenciais: um só banco local) — **aprovados pelo Lukas em 2026-12-03** (P1 com ajuste: `º ª ’ – ! ? :` permitidos); N5 pendente
+**Plans:** 3 plans (ondas 1–3, sequenciais: um só banco local) — **aprovados pelo Lukas em 2026-12-03** (P1 com ajuste: `º ª ’ – ! ? :` permitidos); N5 aprovada em 2026-12-03 (Tarefa 3 do plano 01)
 
 Plans:
 **Wave 1**
@@ -255,7 +255,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorv
 | 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
-| 2.1. Correções da auditoria 010 (INSERTED) | 0/3 | Planned (aprovado; N5 pendente) | - |
+| 2.1. Correções da auditoria 010 (INSERTED) | 0/3 | Planned (aprovado; N5 aprovada) | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |

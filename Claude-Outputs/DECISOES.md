@@ -304,13 +304,16 @@ Planos em `.planning/phases/02.1-correcoes-da-auditoria-010/` (tabela "Decisões
 - **`/gsd-validate-phase` e `/gsd-secure-phase` da Fase 2: pulados.** Motivo: a auditoria de atacante `010` (validada) e o
   `02-VERIFICATION.md` (17 furos reabertos, testes vermelhos) cobriram o que esses comandos verificariam. Os avisos do GSD ao
   fechar a Fase 2 ficam aceitos — 2026-12-03
+- **N5 (aprovada) — nome único compara `’` como `'` e `–` como `-`:** os índices únicos de nome de `ingrediente`, `receita`,
+  `produto` e `categoria` (parciais, `where arquivado_em is null`) e o de `custo_fixo` (total) passam de `lower(nome)` para
+  `lower(translate(nome, '’–', '''-'))`. O banco **guarda o texto original** que a dona digitou (nada é trocado em silêncio);
+  só a comparação de "já existe" trata os pares como o mesmo nome. Motivo: o ajuste da P1 aceitou `’` e `–` (teclado do
+  celular), o que deixaria "Pão d'água" e "Pão d’água" coexistirem, quase iguais na tela (reabria o B3 para esses 2 pares).
+  Entra como **Tarefa 3 do plano 02.1-01**, em migration própria (`nome_unico_equivalencia`), com o teste do ataque escrito
+  antes (RED) e mutação (M8, M9). Os índices mantêm o nome; o teste `17` passa a conferir a expressão nova — 2026-12-03
 
 ## Pendências (decidir na fase indicada)
-- [ ] **N5 (Fase 2.1, antes de executar) — pares quase iguais criados pelo ajuste da P1:** `'`/`’` e `-`/`–` agora são ambos
-  permitidos, então "Pão d'água" e "Pão d’água" passam no índice único como dois nomes (reabre o B3 só para esses 2 pares).
-  Proposta do Claude: índice único sobre `lower(translate(nome, '’–', '''-'))` em `ingrediente`, `receita`, `produto`,
-  `categoria` e `custo_fixo` (3ª migration, com teste do ataque e mutação). Alternativa: aceitar o risco (só afeta a própria
-  confeitaria). **Não incluída nas tarefas até o Lukas decidir**
+- [x] ~~**N5 (Fase 2.1) — pares quase iguais `'`/`’` e `-`/`–`**~~ → **decidida em 2026-12-03** (ver "Fase 2.1: plano aprovado")
 - [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
   CLA Assistant — antes de aceitar a 1ª contribuição externa
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)

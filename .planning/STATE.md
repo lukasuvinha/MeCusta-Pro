@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: "Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto"
-status: planning
-stopped_at: "Phase 02.1 planejada e aprovada (P1 com ajuste); falta decidir N5 antes de executar"
-last_updated: "2026-12-03T22:57:00.810Z"
+status: executing
+stopped_at: Phase 02.1 planejada e aprovada (P1 com ajuste); N5 aprovada; executando
+last_updated: "2026-12-03T23:22:10.674Z"
 last_activity: 2026-12-03
-last_activity_desc: Phase 2 complete, transitioned to Phase 02.1
-state_head: 46a13daf285b09838e70e6a724cf9e83def95879
+last_activity_desc: Phase 02.1 execution started
+state_head: 5d9a2326d0e97b052e5edd3cd762307b5a924e79
 progress:
   total_phases: 11
   completed_phases: 3
@@ -27,15 +27,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 02 — Multi-confeitaria e segurança
+**Current focus:** Phase 02.1 — Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto
 
 ## Current Position
 
-Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — PLANEJADA E APROVADA
-Plan: 0 of 3
-Status: Pronta para executar depois da decisão N5 (pares ’/' e –/- no nome único)
+Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 02.1
 Phase 1.2 mesclada na `main` (PR #1)
-Last activity: 2026-12-03 — Phase 2 complete, transitioned to Phase 02.1
+Last activity: 2026-12-03 — Phase 02.1 execution started
 
 Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
