@@ -7,8 +7,8 @@ select plan(8);
 
 select tables_are('public',
   array['confeitaria', 'ingrediente', 'ingrediente_preco', 'categoria', 'receita',
-        'receita_ingrediente', 'custo_fixo', 'produto'],
-  'schema public tem exatamente as 8 tabelas da Fase 1');
+        'receita_ingrediente', 'custo_fixo', 'produto', 'membro'],
+  'schema public tem exatamente as 9 tabelas (8 da Fase 1 + membro)');
 
 select views_are('public',
   array['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'],
