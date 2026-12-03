@@ -13,9 +13,14 @@
 -- O cenário antigo é mantido ("anon não vê nada e não grava nada"), mas a causa agora é a mais
 -- forte: o GRANT recusa antes de o RLS ser consultado, então a resposta é erro 42501 e não
 -- "lista vazia". A seção authenticated (sem vínculo) segue como era: o RLS esconde as linhas.
+--
+-- Fase 2 (plano 02-08): acrescentado, no fim, o cenário "com vínculo". Ele é o controle positivo do
+-- cenário antigo: "sem vínculo não vê nada" só prova alguma coisa se quem TEM vínculo vê. A Ana (dona da
+-- A) lê os 14 ingredientes e os 6 produtos da A e nenhuma linha da B (a B tem ingredientes e produtos no
+-- seed, então o 0 não é vácuo). Nada do cenário antigo foi removido.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(41);
 
 -- sanidade: como postgres (BYPASSRLS) os dados do seed existem
 select isnt_empty('select 1 from public.produto', 'como postgres (BYPASSRLS) o seed é visível');
@@ -89,6 +94,24 @@ select isnt_empty('select * from public.v_demo_sem_invoker', 'DEMONSTRAÇÃO: vi
 -- A view do projeto continua sem vazar, agora pela causa mais forte: o anon nem tem SELECT nela.
 select throws_ok($$ select * from public.v_produto_preco $$, '42501', null, 'a view do projeto não vaza para o anon (42501: sem privilégio)');
 reset role;
+
+-- ---------------- cenário COM vínculo (plano 02-08): a dona lê o que é dela e só isso ----------------
+-- Como postgres: cria a Ana e o vínculo dela com a A. Depois `tests.autenticar_como` faz o que o PostgREST
+-- faz (claims do JWT + papel authenticated). Aqui o "sub" é o id de uma dona de verdade, e as policies
+-- passam a deixar as linhas da A aparecerem (a subconsulta em `membro` acha o vínculo).
+select tests.criar_usuaria('ana@exemplo.test', 'aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.membro (confeitaria_id, user_id, papel)
+  values ('00000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', 'dona');
+select tests.autenticar_como('aaaaaaaa-0000-0000-0000-000000000001');
+select is((select count(*)::int from public.ingrediente where confeitaria_id = '00000000-0000-0000-0000-00000000000a'),
+  14, 'com vínculo: Ana lê os 14 ingredientes da A');
+select is((select count(*)::int from public.produto where confeitaria_id = '00000000-0000-0000-0000-00000000000a'),
+  6, 'com vínculo: Ana lê os 6 produtos da A');
+select is((select count(*)::int from public.ingrediente where confeitaria_id = '00000000-0000-0000-0000-00000000000b'),
+  0, 'com vínculo: Ana não lê nenhum ingrediente da B');
+select is((select count(*)::int from public.produto where confeitaria_id = '00000000-0000-0000-0000-00000000000b'),
+  0, 'com vínculo: Ana não lê nenhum produto da B');
+select tests.sair();
 
 select * from finish();
 rollback;
