@@ -4,7 +4,14 @@
 // em algum dado? Duas personas:
 //   - visitante (chave anon, sem login);
 //   - usuária autenticada SEM vínculo (fez login, mas não é membro de nenhuma confeitaria).
-// Para cada uma: SELECT, INSERT, UPDATE e DELETE em todas as 8 tabelas e 4 views de `public`.
+// Para cada uma: SELECT, INSERT, UPDATE e DELETE em todas as 9 tabelas e 4 views de `public`.
+//
+// Duas causas diferentes de "não vê nada" (Fase 2):
+//   - o VISITANTE está barrado pelo PRIVILÉGIO (GRANT): a migration grants_base tirou tudo do anon,
+//     então a resposta é ERRO 42501 (HTTP 401), e não uma lista vazia. O teste exige o erro;
+//   - a AUTENTICADA SEM VÍNCULO tem o privilégio, mas o RLS esconde as linhas: resposta 200 com
+//     lista vazia, sem erro. Escrever em `membro` (autoinscrição na confeitaria A) é barrado por
+//     privilégio (ninguém do app tem INSERT/UPDATE/DELETE em membro; só o admin cria vínculo).
 //
 // Como provar que o "não vê nada" é por causa do RLS (e não porque a tabela estava vazia):
 //   1) antes, a service_role confirma que CADA relação tem linhas;
@@ -19,7 +26,7 @@ const A = '00000000-0000-0000-0000-00000000000a'; // "Minha Confeitaria" do seed
 
 const TABELAS = [
   'confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco',
-  'receita', 'receita_ingrediente', 'custo_fixo', 'produto',
+  'receita', 'receita_ingrediente', 'custo_fixo', 'produto', 'membro',
 ] as const;
 const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'] as const;
 type Tabela = (typeof TABELAS)[number];
@@ -37,6 +44,8 @@ let fotoAntes: string;
 const alvo = {} as Record<Tabela, Filtro>;
 const apoio = { ingrediente: '', receita: '' };
 let ingredienteSeed = '';
+// Usuária DESCARTÁVEL dona do vínculo-alvo de `membro` (criada pela service_role; nunca é uma das personas).
+let idDonaAlvo = '';
 
 async function criar(t: string, linha: Record<string, unknown>): Promise<Record<string, string>> {
   const { data, error } = await admin.from(t).insert(linha).select().single();
@@ -69,6 +78,9 @@ function linhaValida(t: Tabela): Record<string, unknown> {
       return { confeitaria_id: A, receita_id: apoio.receita, ingrediente_id: ingredienteSeed, quantidade: 1 };
     case 'custo_fixo': return { confeitaria_id: A, nome: rotulo(), valor_mensal: 1, percentual_confeitaria: 0.01 };
     case 'produto': return { confeitaria_id: A, receita_id: apoio.receita, nome: rotulo(), preco_praticado: 0.01 };
+    // A3 (tomada de confeitaria) pela API: a persona tenta se colocar como dona da A.
+    // `idUsuaria` é a autenticada sem vínculo; para o visitante vale o mesmo payload (a recusa vem do GRANT).
+    case 'membro': return { confeitaria_id: A, user_id: idUsuaria, papel: 'dona' };
   }
 }
 
@@ -76,6 +88,7 @@ function linhaValida(t: Tabela): Record<string, unknown> {
 function alteracao(t: Tabela): Record<string, unknown> {
   if (t === 'ingrediente_preco') return { preco_embalagem: 0.02 };
   if (t === 'receita_ingrediente') return { quantidade: 2 };
+  if (t === 'membro') return { papel: 'dona' }; // mesmo valor já gravado: se o UPDATE passasse, só o grant o impediria
   return { nome: `Invadido ${randomUUID().slice(0, 8)}` };
 }
 
@@ -101,11 +114,25 @@ beforeAll(async () => {
   alvo.produto = { id: (await criar('produto',
     { confeitaria_id: A, receita_id: apoio.receita, nome: rotulo(), preco_praticado: 1 })).id };
 
+  // Alvo de `membro`: um vínculo entre a confeitaria-alvo (descartável, criada acima) e uma usuária descartável.
+  // Não mira a A nem o seed: assim o ataque de UPDATE/DELETE nunca "falha" por constraint.
+  const dona = await admin.auth.admin.createUser({
+    email: `alvo-${randomUUID()}@exemplo.test`,
+    password: randomBytes(18).toString('base64url'), // nunca escrita em arquivo nem em log
+    email_confirm: true,
+  });
+  if (dona.error) throw dona.error;
+  idDonaAlvo = dona.data.user.id;
+  await criar('membro', { confeitaria_id: alvo.confeitaria.id, user_id: idDonaAlvo, papel: 'dona' });
+  alvo.membro = { confeitaria_id: alvo.confeitaria.id, user_id: idDonaAlvo };
+
   fotoAntes = await fotografar();
 });
 
 // Limpeza na ordem inversa das FKs (filhos antes dos pais): o banco volta ao seed.
+// As FKs de `membro` são RESTRICT: o vínculo-alvo sai ANTES da confeitaria-alvo e da usuária descartável.
 afterAll(async () => {
+  if (alvo.membro) await admin.from('membro').delete().match(alvo.membro);
   await admin.from('produto').delete().eq('receita_id', apoio.receita);
   await admin.from('receita_ingrediente').delete().eq('receita_id', apoio.receita);
   await admin.from('ingrediente_preco').delete().eq('ingrediente_id', apoio.ingrediente);
@@ -114,6 +141,7 @@ afterAll(async () => {
   if (alvo.categoria) await admin.from('categoria').delete().eq('id', alvo.categoria.id);
   if (alvo.custo_fixo) await admin.from('custo_fixo').delete().eq('id', alvo.custo_fixo.id);
   if (alvo.confeitaria) await admin.from('confeitaria').delete().eq('id', alvo.confeitaria.id);
+  if (idDonaAlvo) await admin.auth.admin.deleteUser(idDonaAlvo);
 });
 
 describe('pré-condição: há dados em todas as relações (senão "não vê nada" não provaria o RLS)', () => {
@@ -125,12 +153,13 @@ describe('pré-condição: há dados em todas as relações (senão "não vê na
 });
 
 // As duas personas. A autenticada é criada aqui e apagada no fim.
-const personas: { nome: string; cliente: () => SupabaseClient }[] = [];
+// `semPrivilegio`: o GRANT recusa tudo (o visitante); a resposta esperada é o erro 42501, não uma lista vazia.
+const personas: { nome: string; semPrivilegio: boolean; cliente: () => SupabaseClient }[] = [];
 let autenticada: SupabaseClient;
 let idUsuaria: string;
 
-personas.push({ nome: 'visitante (anon)', cliente: () => clienteAnon() });
-personas.push({ nome: 'autenticada sem vínculo', cliente: () => autenticada });
+personas.push({ nome: 'visitante (anon)', semPrivilegio: true, cliente: () => clienteAnon() });
+personas.push({ nome: 'autenticada sem vínculo', semPrivilegio: false, cliente: () => autenticada });
 
 beforeAll(async () => {
   const email = `integracao-${randomUUID()}@exemplo.test`;
@@ -147,10 +176,14 @@ afterAll(async () => {
   if (idUsuaria) await admin.auth.admin.deleteUser(idUsuaria);
 });
 
-describe.each(personas)('$nome', ({ cliente }) => {
+describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => {
   it.each([...TABELAS, ...VIEWS])('SELECT em %s não devolve nenhuma linha', async (rel) => {
-    const { data } = await cliente().from(rel).select('*');
+    const { data, error } = await cliente().from(rel).select('*');
     expect(data ?? []).toHaveLength(0);
+    // Visitante: erro de privilégio (HTTP 401). Autenticada sem vínculo: 200 e lista vazia, SEM erro
+    // (o privilégio existe; é o RLS que esconde as linhas, e prova que não é erro mascarado).
+    if (semPrivilegio) expect(error?.code).toBe('42501');
+    else expect(error).toBeNull();
   });
 
   // Duas formas de cada ataque: pedindo as linhas de volta (.select(), que exige também permissão de leitura)
@@ -168,16 +201,20 @@ describe.each(personas)('$nome', ({ cliente }) => {
   it.each(TABELAS)('UPDATE em %s não altera nenhuma linha', async (t) => {
     const ler = async () => (await admin.from(t).select('*').match(alvo[t]).single()).data;
     const antes = await ler();
-    const { data } = await cliente().from(t).update(alteracao(t)).match(alvo[t]).select();
+    const { data, error } = await cliente().from(t).update(alteracao(t)).match(alvo[t]).select();
     expect(data ?? []).toHaveLength(0);
-    await cliente().from(t).update(alteracao(t)).match(alvo[t]);
+    if (semPrivilegio) expect(error?.code).toBe('42501');
+    const asCegas = await cliente().from(t).update(alteracao(t)).match(alvo[t]);
+    if (semPrivilegio) expect(asCegas.error?.code).toBe('42501');
     expect(await ler()).toEqual(antes); // o alvo, lido pela service_role, ficou idêntico
   });
 
   it.each(TABELAS)('DELETE em %s não apaga nenhuma linha', async (t) => {
-    const { data } = await cliente().from(t).delete().match(alvo[t]).select();
+    const { data, error } = await cliente().from(t).delete().match(alvo[t]).select();
     expect(data ?? []).toHaveLength(0);
-    await cliente().from(t).delete().match(alvo[t]);
+    if (semPrivilegio) expect(error?.code).toBe('42501');
+    const asCegas = await cliente().from(t).delete().match(alvo[t]);
+    if (semPrivilegio) expect(asCegas.error?.code).toBe('42501');
     const { count } = await admin.from(t).select('*', { count: 'exact', head: true }).match(alvo[t]);
     expect(count).toBe(1); // o alvo continua lá
   });
@@ -189,6 +226,9 @@ describe.each(personas)('$nome', ({ cliente }) => {
     const del = await c.from(v).delete().eq('confeitaria_id', A).select();
     for (const r of [ins, upd, del]) expect(r.error !== null || (r.data ?? []).length === 0).toBe(true);
     expect(ins.error).not.toBeNull(); // view com join/agregação não aceita INSERT
+    // Não afirmamos o código aqui: estas views têm join/agregação, então o Postgres recusa a escrita (55000,
+    // "cannot insert into view") ANTES de olhar privilégio. Quem prova "views sem escrita por GRANT" é o meta-teste
+    // do catálogo em 71_grants.test.sql.
   });
 });
 
