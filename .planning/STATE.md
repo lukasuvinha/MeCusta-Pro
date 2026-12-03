@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Multi-confeitaria e segurança
-status: planning
-stopped_at: planos da Phase 2 aprovados (2026-12-02); execução pendente, em sessão nova (/gsd-execute-phase 2)
-last_updated: "2026-12-02T23:18:35.139Z"
-last_activity: 2026-12-02
-last_activity_desc: planos 02-01 a 02-09 aprovados com ajustes em OQ1, OQ2 e OQ6; commitados; execução não iniciada
-state_head: d8fb52e444a8850eb8c466128b194eeed8df6339
+status: executing
+stopped_at: "Ondas 1-2 concluídas (02-01, 02-02); parado por contexto. Retomar: /gsd-execute-phase 2 em sessão nova (próximo: 02-03, onda 3)"
+last_updated: "2026-12-03T14:27:06.703Z"
+last_activity: 2026-12-03
+last_activity_desc: 02-01 e 02-02 executados e verificados (npm test verde: pgTAP 291, Vitest 138); docs commitados
+state_head: 646f56c82e2bc99452acc873a5a169b8400b6510
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 11
-  completed_plans: 2
-  percent: 18
+  completed_plans: 4
+  percent: 20
 ---
 
 <!-- STATE-MD-SCHEMA:END:frontmatter -->
@@ -27,17 +27,17 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-02)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 2 — Multi-confeitaria e segurança (planejamento)
+**Current focus:** Phase 02 — Multi-confeitaria e segurança
 
 ## Current Position
 
-Phase: 02 (Multi-confeitaria e segurança) — READY TO EXECUTE
-Plan: 0 of 9 in current phase (planos prontos e aprovados; nenhum executado)
-Status: Planning — Phase 1 verificada (auditoria 004 validada pelo Lukas em 2026-12-02); Phase 1.1 absorvida pela Phase 2;
+Phase: 02 (Multi-confeitaria e segurança) — EXECUTING
+Plan: 3 of 9
+Status: Ready to execute
 Phase 1.2 mesclada na `main` (PR #1)
-Last activity: 2026-12-02 — planos da Phase 2 aprovados com ajustes (OQ1, OQ2, OQ6); próximo: `/gsd-execute-phase 2` em sessão nova
+Last activity: 2026-12-03 — Phase 02 execution started
 
-Progress: [██░░░░░░░░] 18% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
+Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
 ## Performance Metrics
 
@@ -53,6 +53,12 @@ Progress: [██░░░░░░░░] 18% (Fases 0 e 1 concluídas; 1.2 de 
 | 1 | 1 | - | - |
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 02 P01 | 9 min | 2 tasks | 6 files |
+| Phase 02 P02 | 9 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -61,10 +67,15 @@ Progress: [██░░░░░░░░] 18% (Fases 0 e 1 concluídas; 1.2 de 
 Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo trabalho:
 
 - [Phase 2]: D1–D16 aprovadas em 2026-12-02; D4, D5, D9, D14 ajustadas (ver `005-fase2-plano.md` §0)
-- [Phase 2]: planos 02-01 a 02-09 aprovados em 2026-12-02: OQ1 (função do registro no schema `interno`, fora de public), OQ2 (U+00AD e U+3164 recusados, NBSP aceito), OQ6 (smoke HTTP "Ana logada lê a A")
+- [Phase 2]: planos 02-01 a 02-09 aprovados em 2026-12-02: OQ1 (função do registro no schema `interno`, fora de public), OQ2 (U+00AD e U+3164 recusados, NBSP aceito; em 2026-12-03 U+2800 também passou a ser recusado), OQ6 (smoke HTTP "Ana logada lê a A")
 - [Phase 1.1]: absorvida pela Phase 2 em 2026-12-02 (A1–A10 corrigidos lá; evita retrabalho nas mesmas tabelas)
 - [Auditoria 004]: A11 → checklist de deploy da Fase 3; A12 observar (CONCERNS); A13 → saída na Fase 3+ e CSV na Fase 8
 - [Processo]: GSD é o motor das fases; `CLAUDE.md` da raiz prevalece; `commit_docs: false`
+- [Phase 02]: 02-01: schema tests (helpers criar_usuaria/autenticar_como/sair) criado fora de transação em 000-setup.sql persiste entre arquivos no CLI 3.2.0 (Suposição A1 confirmada)
+- [Phase 02]: 02-01: FK com RESTRICT é reportada pelo Postgres como 23503 (não 23001); testes de RESTRICT esperam 23503
+- [Phase 02]: 02-02: grants_base: anon sem nenhum privilégio, authenticated sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, views só SELECT, default privileges fechados; service_role intocado — A1/A2/A7/A8 da auditoria 004; o RLS não cobre TRUNCATE nem LOCK, só o privilégio
+- [Phase 02]: 02-02: meta A8 escopado às SECURITY DEFINER donas de postgres (qualquer schema), pois supabase_functions tem uma legítima executável pela API — o escopo literal 'qualquer schema' falharia por função gerenciada pelo Supabase
+- [Phase 02]: 02-02: resíduo para a auditoria 02-09: custo_fixo e receita_ingrediente mantêm DELETE de tabela (D4) e seguem trancáveis por LOCK TABLE via conexão SQL direta como authenticated — PostgREST não expõe LOCK; LOCK ACCESS EXCLUSIVE no PG17 exige UPDATE/DELETE/TRUNCATE/MAINTAIN de tabela
 
 ### Pending Todos
 
@@ -84,6 +95,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-02
-Stopped at: planos da Phase 2 aprovados e commitados; execução não iniciada
-Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md
+Last session: 2026-12-03T14:27:06.559Z
+Stopped at: ondas 1 e 2 concluídas (02-01, 02-02); parado por limite de contexto, não por erro
+Resume: `/gsd-execute-phase 2` em sessão nova; o GSD pula 02-01/02-02 (têm SUMMARY) e começa no 02-03
+Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde, sem commit RED separado (CLAUDE.md prevalece sobre tdd.md)
+Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-02-SUMMARY.md

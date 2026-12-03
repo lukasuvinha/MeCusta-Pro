@@ -96,16 +96,16 @@ Plans:
   6. Achados A1–A10 da auditoria 004 fechados, cada um com teste do ataque que fica vermelho com o furo aberto
   7. Roteiro escrito para conferir os grants (A1/A2/A7) no Supabase Cloud antes do 1º deploy (execução na Fase 3)
   8. Ao fechar: `/gsd-map-codebase` atualiza `.planning/codebase/` (defasado desde a Fase 1.2)
-**Plans**: 9 plans (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
+**Plans**: 2/9 plans executed (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
 (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
 `.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
 
 Plans:
 **Wave 1**
-- [ ] 02-01-PLAN.md — tracer: `membro` + policies de `ingrediente` + helpers de teste; isolamento A×B provado ponta a ponta (A3, A6, A10)
+- [x] 02-01-PLAN.md — tracer: `membro` + policies de `ingrediente` + helpers de teste; isolamento A×B provado ponta a ponta (A3, A6, A10)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-02-PLAN.md — grants mínimos: visitante sem nada, sem TRUNCATE/MAINTAIN, objetos futuros fechados (A1, A2, A7, A8)
+- [x] 02-02-PLAN.md — grants mínimos: visitante sem nada, sem TRUNCATE/MAINTAIN, objetos futuros fechados (A1, A2, A7, A8)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-03-PLAN.md — categoria arquivável (D4) e confeitaria só lida/ajustada pela dona, sem criar nem apagar (D3, A4)
@@ -218,7 +218,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 3 (1.1 absorvida pela
 | 1. Fundação do banco | 1/1 | Complete | 2026-12-02 (auditoria validada) |
 | 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
-| 2. Multi-confeitaria e segurança | 0/TBD | Not started | - |
+| 2. Multi-confeitaria e segurança | 2/9 | In Progress | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |

@@ -178,6 +178,15 @@ Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`
   o esboço do RESEARCH, que punha a função em `public` — 2026-12-02
 - **OQ2 — caracteres invisíveis do `nome_curto`.** A faixa da D13 ganha U+00AD (hífen suave) e U+3164 (filler Hangul), porque
   os dois são invisíveis e burlariam o nome único. NBSP (U+00A0) e U+2800 continuam aceitos, caracterizados nos testes — 2026-12-02
+  - **Ajuste (pedido do Lukas ao iniciar a execução):** U+2800 (padrão Braille vazio) também entra na faixa recusada, pelo
+    mesmo motivo do U+3164: é desenhado em branco, não conta como espaço para o `btrim`, e "Ovo" seguido dele passaria pelo
+    índice único como um segundo "Ovo". Só o NBSP (U+00A0) segue aceito e caracterizado. Faixa final: U+00AD, U+200B–U+200F,
+    U+2028–U+202F, U+2060–U+206F, U+2800, U+3164, U+FEFF. Plano `02-07` (Tarefa 1) atualizado — 2026-12-03
+- **Portão "schema drift" do GSD pulado em todas as ondas da Fase 2.** O portão (execute:wave:post) bloqueia até rodar
+  `supabase db push`, que manda as migrations para a produção. Ainda não existe produção, e `db push` é proibido sem
+  pedido. Aqui o portão real é o local: `db reset` + pgTAP + Vitest. Pulado com `GSD_SKIP_SCHEMA_CHECK=true` em cada
+  execução, **sem mudar o `config.json`**: a chave `workflow.schema_drift_gate=false` desligaria também o aviso de
+  "codebase drift" nas ondas e no planejamento das próximas fases (efeito colateral). Rever no deploy (Fase 3) — 2026-12-03
 - **OQ6 — teste HTTP da Ana.** Entra um smoke "Ana logada lê a A" por HTTP (`tests/integracao/acesso-logado.test.ts`, na
   tarefa 2 do `02-07`). É controle positivo (a Ana precisa ver as linhas da A), não ataque; ataques A × B por HTTP seguem para a
   Fase 3 — 2026-12-02
