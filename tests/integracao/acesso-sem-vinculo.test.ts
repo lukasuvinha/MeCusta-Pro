@@ -28,11 +28,12 @@ const TABELAS = [
   'confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco',
   'receita', 'receita_ingrediente', 'custo_fixo', 'produto', 'membro',
 ] as const;
-// Tabelas em que `authenticated` NÃO tem privilégio de DELETE (a matriz de grants de cada uma já foi fechada nas
-// migrations policies_*). Aqui a autenticada sem vínculo recebe 42501 do GRANT e não "0 linhas" do RLS: a causa
-// mais forte vence. Só custo_fixo e receita_ingrediente mantêm DELETE (D4: a conta e a composição a dona apaga); nelas a resposta é "0 linhas" sem erro.
-// Ao fechar mais uma tabela, acrescente-a aqui (é apertar o teste, nunca afrouxar).
-const SEM_DELETE = ['confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco', 'receita', 'produto', 'membro'] as const;
+// Tabelas em que `authenticated` TEM privilégio de DELETE (D4: a composição da receita e o custo fixo a dona apaga;
+// nada aponta para elas). A lista é essa e não a inversa de propósito: tabela nova nasce SEM DELETE e, em todas
+// as que não estão aqui, a autenticada sem vínculo precisa receber 42501 do GRANT (e não "0 linhas" do RLS: a
+// causa mais forte vence). Nas daqui a resposta é 200 com 0 linhas e sem erro: o RLS esconde o alvo.
+// Quem prova a lista contra o catálogo é o meta-teste do 72_policies; aqui ela prova o comportamento pela API real.
+const TABELAS_COM_DELETE = ['receita_ingrediente', 'custo_fixo'] as const;
 const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'] as const;
 type Tabela = (typeof TABELAS)[number];
 type Filtro = Record<string, string>;
@@ -95,6 +96,14 @@ function alteracao(t: Tabela): Record<string, unknown> {
   if (t === 'receita_ingrediente') return { quantidade: 2 };
   if (t === 'membro') return { papel: 'dona' }; // mesmo valor já gravado: se o UPDATE passasse, só o grant o impediria
   return { nome: `Invadido ${randomUUID().slice(0, 8)}` };
+}
+
+// Uma coluna protegida por tabela (nunca atualizável por authenticated/anon): `id` onde existe; na composição, que tem
+// chave composta e não tem `id`, `criado_em`; em `membro`, `user_id` (o vínculo não se reatribui).
+function colunaProtegida(t: Tabela): Record<string, unknown> {
+  if (t === 'receita_ingrediente') return { criado_em: '2000-01-01T00:00:00Z' };
+  if (t === 'membro') return { user_id: randomUUID() };
+  return { id: randomUUID() };
 }
 
 beforeAll(async () => {
@@ -217,13 +226,44 @@ describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => {
   it.each(TABELAS)('DELETE em %s não apaga nenhuma linha', async (t) => {
     const { data, error } = await cliente().from(t).delete().match(alvo[t]).select();
     expect(data ?? []).toHaveLength(0);
-    const semGrantDeDelete = semPrivilegio || (SEM_DELETE as readonly string[]).includes(t);
-    if (semGrantDeDelete) expect(error?.code).toBe('42501');
+    const semGrantDeDelete = semPrivilegio || !(TABELAS_COM_DELETE as readonly string[]).includes(t);
     const asCegas = await cliente().from(t).delete().match(alvo[t]);
-    if (semGrantDeDelete) expect(asCegas.error?.code).toBe('42501');
+    if (semGrantDeDelete) {
+      expect(error?.code).toBe('42501');
+      expect(error?.message).toMatch(/permission denied/); // do GRANT, não de policy
+      expect(asCegas.error?.code).toBe('42501');
+    } else {
+      // Tem o grant: o RLS esconde o alvo, então o comando "funciona" e afeta 0 linhas, sem erro.
+      expect(error).toBeNull();
+      expect(asCegas.error).toBeNull();
+    }
     const { count } = await admin.from(t).select('*', { count: 'exact', head: true }).match(alvo[t]);
     expect(count).toBe(1); // o alvo continua lá
   });
+
+  // Colunas protegidas (D7, A6, A10) pela API real. A causa tem de ser o GRANT por coluna ("permission denied"),
+  // e não só o RLS: com o RLS escondendo a linha, um UPDATE de `id` de um grant aberto por engano viraria "0 linhas
+  // sem erro" para a autenticada (é exatamente o que o furo `grant update (id)` produz), e para o INSERT a policy
+  // também responderia 42501, mas com outra mensagem. Por isso conferimos código E mensagem.
+  it.each(TABELAS)('UPDATE de coluna protegida em %s é recusado pelo GRANT (42501)', async (t) => {
+    const ler = async () => (await admin.from(t).select('*').match(alvo[t]).single()).data;
+    const antes = await ler();
+    const protegida = colunaProtegida(t);
+    const r = await cliente().from(t).update(protegida).match(alvo[t]).select();
+    expect(r.error?.code).toBe('42501');
+    expect(r.error?.message).toMatch(/permission denied/);
+    const asCegas = await cliente().from(t).update(protegida).match(alvo[t]);
+    expect(asCegas.error?.code).toBe('42501');
+    expect(await ler()).toEqual(antes); // a coluna protegida do alvo não mudou
+  });
+
+  it.each(TABELAS.filter((t) => t !== 'receita_ingrediente' && t !== 'membro'))(
+    'INSERT em %s escolhendo o id é recusado pelo GRANT (42501)', async (t) => {
+      const r = await cliente().from(t).insert({ ...linhaValida(t), id: randomUUID() }).select();
+      expect(r.error?.code).toBe('42501');
+      expect(r.error?.message).toMatch(/permission denied/); // do GRANT; a policy diria "row-level security"
+      expect(r.data).toBeNull();
+    });
 
   it.each(VIEWS)('INSERT/UPDATE/DELETE na view %s falham', async (v) => {
     const c = cliente();

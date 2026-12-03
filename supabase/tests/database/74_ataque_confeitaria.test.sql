@@ -59,9 +59,9 @@ select is(pg_temp.afetadas($$ update public.confeitaria set markup_padrao = 1.5 
   1, 'controle: Ana altera markup_padrao da A (1 linha afetada)');
 
 -- ---------------- integração: o ajuste da Ana chega nos preços ----------------
--- Como postgres: as policies de produto/receita vêm no plano 02-04, até lá a Ana ainda não lê a view.
--- O que interessa aqui é que a alteração feita COMO ANA (pelo grant e pela policy) mexe no cálculo.
-select tests.sair();
+-- Lida COMO ANA (plano 02-05): com as policies de produto, receita, ingrediente e custo fixo abertas, a
+-- view (security_invoker) enxerga a cadeia inteira para ela. Antes (02-03) isto era lido como postgres
+-- porque a Ana ainda leria 0 linhas. O que interessa: a alteração feita COMO ANA mexe no cálculo que ela vê.
 select cmp_ok((select round(preco_sugerido, 2) from public.v_produto_preco
                where confeitaria_id = '00000000-0000-0000-0000-00000000000a' and nome = 'Brigadeiro Tradicional'),
   '>', 4.15::numeric, 'integração: com markup 150% o preço sugerido do Brigadeiro Tradicional passa de 4,15');
@@ -70,6 +70,8 @@ select is((select round(preco_sugerido, 2) from public.v_produto_preco
   5.19, 'integração: custo 2,07595... x (1 + 1,5) = 5,19 (o produto não tem markup próprio e usa o da confeitaria)');
 
 -- ---------------- Ana: as outras colunas permitidas e os valores absurdos ----------------
+-- sair() antes: a Ana (authenticated) não tem EXECUTE no helper autenticar_como, que só o postgres chama.
+select tests.sair();
 select tests.autenticar_como('aaaaaaaa-0000-0000-0000-000000000001');
 
 select is(pg_temp.afetadas($$ update public.confeitaria
