@@ -28,6 +28,11 @@ const TABELAS = [
   'confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco',
   'receita', 'receita_ingrediente', 'custo_fixo', 'produto', 'membro',
 ] as const;
+// Tabelas em que `authenticated` NÃO tem privilégio de DELETE (a matriz de grants de cada uma já foi fechada nas
+// migrations policies_*). Aqui a autenticada sem vínculo recebe 42501 do GRANT e não "0 linhas" do RLS: a causa
+// mais forte vence. Tabelas que ainda mantêm DELETE (custo_fixo, receita_ingrediente, produto...) seguem no caso "0 linhas".
+// Ao fechar mais uma tabela, acrescente-a aqui (é apertar o teste, nunca afrouxar).
+const SEM_DELETE = ['confeitaria', 'ingrediente', 'ingrediente_preco', 'membro'] as const;
 const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'] as const;
 type Tabela = (typeof TABELAS)[number];
 type Filtro = Record<string, string>;
@@ -212,9 +217,10 @@ describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => {
   it.each(TABELAS)('DELETE em %s não apaga nenhuma linha', async (t) => {
     const { data, error } = await cliente().from(t).delete().match(alvo[t]).select();
     expect(data ?? []).toHaveLength(0);
-    if (semPrivilegio) expect(error?.code).toBe('42501');
+    const semGrantDeDelete = semPrivilegio || (SEM_DELETE as readonly string[]).includes(t);
+    if (semGrantDeDelete) expect(error?.code).toBe('42501');
     const asCegas = await cliente().from(t).delete().match(alvo[t]);
-    if (semPrivilegio) expect(asCegas.error?.code).toBe('42501');
+    if (semGrantDeDelete) expect(asCegas.error?.code).toBe('42501');
     const { count } = await admin.from(t).select('*', { count: 'exact', head: true }).match(alvo[t]);
     expect(count).toBe(1); // o alvo continua lá
   });
