@@ -242,7 +242,75 @@ Técnicas, tomadas durante a execução (2026-12-03):
 - **Ataques A × B por HTTP ficam para a Fase 3 (D15):** na Fase 2 os ataques entre confeitarias são em pgTAP (banco), e pela API
   só visitante, autenticada sem vínculo, o smoke da Ana e a configuração — 2026-12-02
 
+## Auditoria 010 (Fase 2) validada pelo Lukas (2026-12-03)
+
+Achados em `010-auditoria-fase2.md` (nenhum CRÍTICO/ALTO). Decisões:
+
+- **B1 (MÉDIA, só dev) — porta 54321 aberta = admin do banco de dev.** Túnel SSH padrão **só com a 54323** (Studio); a 54321
+  entra no túnel **só enquanto testar o front**. Documentado em `infra/dev/servidor/README.md` e no CLAUDE.md ("Armadilhas
+  conhecidas"). Na **Fase 3 o front fala com o Supabase pelo servidor (Astro SSR)**, e o navegador não precisa da 54321.
+  **Checklist de deploy da Fase 3:** chamar `/pg/query` (e `/pg/tables`) **na nuvem, sem chave**, e exigir 401 ou 404.
+  Motivo: o pg-meta local roda SQL como `postgres` sem chave e com CORS `*`; com o túnel ligado, qualquer página aberta no
+  navegador alcança essa porta pela loopback, e o firewall do servidor não protege contra isso — 2026-12-03
+- **B2 (MÉDIA) — proteção de login na Fase 3, no servidor (SSR), testável no local e na nuvem.** Requisito da Fase 3
+  (`AUTH-01`…`AUTH-07` em `.planning/REQUIREMENTS.md`):
+  - contadores de falha **por e-mail E por IP**, em **janela deslizante**, guardados no **Postgres**;
+  - **a partir de 4 falhas: CAPTCHA Turnstile obrigatório** (chaves de teste da Cloudflare no local e no CI);
+  - **atraso progressivo por conta, com teto de 10 min; NUNCA bloqueio permanente**;
+  - durante a pausa, **"Esqueci minha senha" sempre funciona** (`resetPasswordForEmail` do Supabase Auth);
+  - ao atingir o limite: **e-mail de aviso à dona**;
+  - **login certo zera os contadores**;
+  - camadas extras: regra de **rate limit da Cloudflare** na rota de login + **limites nativos do Auth**; **MFA TOTP opcional depois**.
+  - **Recuperação de senha e SMTP entram na Fase 3.**
+  - **Repetir o teste de logins errados na nuvem só com pedido do Lukas.**
+  Motivo: o local não aplicou o `sign_in_sign_ups = 30` (300 senhas erradas, zero 429); controlar no servidor da app é
+  testável nos dois ambientes e não depende de um limite por IP que pode não funcionar. Teto de 10 min e "esqueci a senha"
+  sempre disponível evitam que um atacante tranque a dona fora da própria conta (negação de serviço) — 2026-12-03
+- **B3 + B5 (BAIXAS) — corrigidos AGORA, na Fase 2.1 (inserção decimal do GSD).** B3: `nome_curto` passa de lista de
+  proibidos para **lista de PERMITIDOS** (sem emoji) e **sem espaços duplos**. B5: `vigente_desde` **sem `infinity`** e **no
+  máximo 1 ano à frente** para `authenticated`. Método: teste do ataque antes (os códigos da auditoria), skill
+  `migration-tdd`, validação por mutação. O plano é aprovado pelo Lukas antes de executar. Motivo: são regras de dado que
+  moram no banco e ficam mais caras de mudar quando as telas da Fase 4 existirem — 2026-12-03
+- **B4 (BAIXA) — `jwt_expiry = 900` (15 min) na Fase 3, com renovação da sessão no servidor.** Motivo: o access token é um
+  JWT assinado e continua valendo no PostgREST até expirar mesmo depois do logout; 15 min reduz a janela de um token roubado
+  de 1 h para 15 min, e a renovação no SSR não pede login de novo à dona — 2026-12-03
+- **I3 — o Lukas protege a `main` (PR + CI verde) pelo GitHub.** O Claude não mexe em configuração do GitHub — 2026-12-03
+- **I1 (volume sem limite na escrita), I2 (LOCK residual só por SQL direto) e I4 (RLS pressupõe que a usuária não tem SQL
+  direto): aceitos como estão** (observar; I4 volta a ser avaliado se surgir conexão SQL direta para usuárias) — 2026-12-03
+- **Fase 2 marcada como concluída no GSD** após a validação da auditoria; **antes de planejar a 2.1, `/gsd-map-codebase`**
+  (critério 8 da Fase 2) — 2026-12-03
+
+## Fase 2.1: plano aprovado (2026-12-03)
+
+Planos em `.planning/phases/02.1-correcoes-da-auditoria-010/` (tabela "Decisões a confirmar" no topo do `02.1-01-PLAN.md`).
+
+- **P1 (aprovada com ajuste) — lista de permitidos do `nome_curto`:** letras `A-Z a-z`, dígitos `0-9`, Latin-1 acentuado
+  `À-Ö Ø-ö ø-ÿ` (sem `×` e `÷`), **`º` `ª` `’` `–`**, espaço ASCII e `. , ' ( ) / % + & ! ? : -`. Regex por code point
+  (independe da colação): `U&'^[A-Za-z0-9\00AA\00BA\00C0-\00D6\00D8-\00F6\00F8-\00FF\2013\2019 .,''()/%+&!?:-]+$'`.
+  Motivo do ajuste: todos são visíveis, e `’` e `–` vêm da correção automática do teclado do celular; recusá-los atrapalharia a
+  dona sem ganho de segurança. `°` (grau) fica fora por ser quase igual a `º`. Sem dois espaços seguidos (`nome_curto_sem_espaco_duplo`) — 2026-12-03
+- **P2 — `vigente_desde` infinito recusado para todos os papéis** (CHECK `isfinite`, que é IMMUTABLE); **teto de 1 ano só para
+  `authenticated`** (no trigger INVOKER, porque depende de `now()` e de quem chama) — 2026-12-03
+- **P3 — fronteira:** exatamente +1 ano passa; +1 ano e 1 segundo é recusado — 2026-12-03
+- **P4 — NBSP (U+00A0) passa a ser recusado.** ~~OQ2 (NBSP aceito e caracterizado)~~ → substituída por esta decisão. O teste de
+  caracterização vai de aceite para recusa: endurecimento por decisão do Lukas, não afrouxamento — 2026-12-03
+- **P5 — as constraints da D13 ficam** (`nome_curto_nfc`, `nome_curto_sem_invisiveis`), mesmo redundantes com a lista — 2026-12-03
+- **N1–N4 aprovados:** nomes `nome_curto_permitidos`, `nome_curto_sem_espaco_duplo`, `ingrediente_preco_vigente_finito`; duas
+  migrations (uma por achado); mensagem do teto `vigente_desde não pode ser posterior a 1 ano à frente`; consequência para a A13
+  (os payloads `<script>alert(1)</script>` e `=HYPERLINK("http://x")` deixam de poder ser gravados como nome; testes de front
+  injetam no componente; proteção na saída continua obrigatória; `-2+3` ainda chega ao CSV) — 2026-12-03
+- **Fase 4 (anotação): a tela troca NBSP por espaço comum antes de enviar** (além de NFC, trim e colapsar espaços seguidos). Motivo:
+  NBSP vem de texto colado de planilha; o banco recusa (P4), e a tela converte para a dona não ver um erro sem explicação — 2026-12-03
+- **`/gsd-validate-phase` e `/gsd-secure-phase` da Fase 2: pulados.** Motivo: a auditoria de atacante `010` (validada) e o
+  `02-VERIFICATION.md` (17 furos reabertos, testes vermelhos) cobriram o que esses comandos verificariam. Os avisos do GSD ao
+  fechar a Fase 2 ficam aceitos — 2026-12-03
+
 ## Pendências (decidir na fase indicada)
+- [ ] **N5 (Fase 2.1, antes de executar) — pares quase iguais criados pelo ajuste da P1:** `'`/`’` e `-`/`–` agora são ambos
+  permitidos, então "Pão d'água" e "Pão d’água" passam no índice único como dois nomes (reabre o B3 só para esses 2 pares).
+  Proposta do Claude: índice único sobre `lower(translate(nome, '’–', '''-'))` em `ingrediente`, `receita`, `produto`,
+  `categoria` e `custo_fixo` (3ª migration, com teste do ataque e mutação). Alternativa: aceitar o risco (só afeta a própria
+  confeitaria). **Não incluída nas tarefas até o Lukas decidir**
 - [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
   CLA Assistant — antes de aceitar a 1ª contribuição externa
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
@@ -252,7 +320,7 @@ Técnicas, tomadas durante a execução (2026-12-03):
 - [ ] **Desconto por quantidade:** faixas globais da confeitaria ou por combo? — Fase 7
 - [ ] **Embalagem:** valor fixo por produto (planilha) ou item com custo próprio? — Fase 5 (MVP: valor fixo)
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
-- [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
+- [x] ~~**Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3~~ → **decidido em 2026-12-03 (B1):** o Astro SSR faz as chamadas ao Supabase no servidor; o navegador nunca fala com a 54321
 - [ ] **Grants padrão do Supabase** (Fase 2 local; nuvem conferida antes do 1º deploy): `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
   - **Local resolvido na Fase 2** (2026-12-03: grants mínimos + default privileges revogados, provados em pgTAP). **Falta só a conferência na nuvem** com `infra/producao/conferir-grants-nuvem.sql` — Fase 3
 - [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
@@ -269,3 +337,5 @@ Técnicas, tomadas durante a execução (2026-12-03):
 - [ ] **Proteções do GitHub ainda desligadas** (conferido em 2026-12-03): a `main` não tem branch protection nem ruleset, e o
   Dependabot security updates está desligado. Já ligados: Secret scanning, Push protection e criação de PR só por colaboradores
   ("Collaborators only"). Decidir se liga proteção da `main` e Dependabot — Lukas, antes de aceitar contribuição externa
+  - **2026-12-03 (I3):** o Lukas vai proteger a `main` (exigir PR + CI verde) pelo GitHub; o Claude não mexe. Dependabot de
+    segurança: sem decisão registrada ainda.

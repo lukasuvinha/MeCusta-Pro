@@ -32,12 +32,29 @@
 - [x] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
 - [x] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
 
+### Correções da auditoria 010 (Fase 2.1, inserida em 2026-12-03)
+
+- [ ] **SEC-11**: `nome_curto` aceita só uma lista de PERMITIDOS (sem emoji, sem invisíveis, sem homóglifos de outro alfabeto) e recusa espaços duplos (B3)
+- [ ] **SEC-12**: `vigente_desde` recusa `infinity`/`-infinity` e, para `authenticated`, datas mais de 1 ano à frente (B5)
+
 ### App (Fase 3)
 
 - [ ] **APP-01**: Tokens do design system em `src/styles/tokens.css` (claro/escuro) e fontes hospedadas
 - [ ] **APP-02**: Login/logout com Supabase Auth; sessão revogada no logout; cookie HttpOnly
 - [ ] **APP-03**: Navegação de 4 destinos responsiva (barra / trilho / menu lateral)
 - [ ] **APP-04**: Deploy na Cloudflare + Supabase Cloud (só com pedido explícito)
+- [ ] **APP-05**: Front fala com o Supabase só pelo servidor (Astro SSR); checklist de deploy chama `/pg/query` e `/pg/tables` na nuvem sem chave e exige 401/404 (B1)
+- [ ] **APP-06**: `jwt_expiry = 900` (15 min) com renovação da sessão no servidor (B4)
+
+### Proteção de login (Fase 3, auditoria 010 B2 — decidido em 2026-12-03)
+
+- [ ] **AUTH-01**: Contadores de falha de login por e-mail E por IP, em janela deslizante, guardados no Postgres e controlados no servidor (SSR)
+- [ ] **AUTH-02**: A partir de 4 falhas, CAPTCHA Turnstile obrigatório (chaves de teste da Cloudflare no local e no CI)
+- [ ] **AUTH-03**: Atraso progressivo por conta com teto de 10 min; nunca bloqueio permanente
+- [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
+- [ ] **AUTH-05**: Ao atingir o limite, e-mail de aviso à dona
+- [ ] **AUTH-06**: Login certo zera os contadores
+- [ ] **AUTH-07**: Camadas extras: regra de rate limit da Cloudflare na rota de login + limites nativos do Auth (MFA TOTP opcional, depois). Repetir o teste de logins errados na nuvem só com pedido do Lukas
 
 ### Cadastros (Fase 4)
 
@@ -97,8 +114,10 @@
 |-------------|-------|--------|
 | DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
 | SEC-AUD-01 | Phase 2 (era 1.1) | Complete |
-| SEC-01 … SEC-10 | Phase 2 | Pending (implementados localmente nos planos 02-01 a 02-09; viram Complete quando a fase fechar, após a validação da auditoria 010) |
-| APP-01 … APP-04 | Phase 3 | Pending |
+| SEC-01 … SEC-10 | Phase 2 | Complete (2026-12-03: `02-VERIFICATION.md` passed; auditoria 010 validada) |
+| SEC-11, SEC-12 | Phase 2.1 | Pending |
+| APP-01 … APP-06 | Phase 3 | Pending |
+| AUTH-01 … AUTH-07 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |
 | PRC-01 … PRC-03 | Phase 5 | Pending |
 | VEN-01 … VEN-04 | Phase 6 | Pending |
@@ -107,10 +126,10 @@
 | VIS-01 … VIS-02 | Phase 9 | Pending |
 
 **Coverage:**
-- v1 requirements: 41 total
-- Mapped to phases: 41
+- v1 requirements: 52 total
+- Mapped to phases: 52
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-02*
-*Last updated: 2026-12-02 after instalação do GSD*
+*Last updated: 2026-12-03 após a validação da auditoria 010 (SEC-11/12, APP-05/06, AUTH-01…07)*

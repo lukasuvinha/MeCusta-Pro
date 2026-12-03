@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 02
-current_phase_name: Multi-confeitaria e segurança
-status: verifying
-stopped_at: "02-09 concluído (verificação, relatório 010 e auditoria 010); a fase aguarda a verificação do orquestrador e a validação da auditoria pelo Lukas"
-last_updated: "2026-12-03T18:22:50.811Z"
+current_phase: "02.1"
+current_phase_name: "Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto"
+status: planning
+stopped_at: "Phase 02.1 planejada e aprovada (P1 com ajuste); falta decidir N5 antes de executar"
+last_updated: "2026-12-03T22:57:00.810Z"
 last_activity: 2026-12-03
-last_activity_desc: "02-09 executado: suíte verde com banco recriado (pgTAP 688, Vitest 197), relatório 010 e auditoria 010 (sem CRÍTICO/ALTO); commits c54486c, c182720, 7309da1"
-state_head: 7309da189f2f65b10475bc487c7db14c68a0fe34
+last_activity_desc: Phase 2 complete, transitioned to Phase 02.1
+state_head: 46a13daf285b09838e70e6a724cf9e83def95879
 progress:
-  total_phases: 10
-  completed_phases: 2
-  total_plans: 11
+  total_phases: 11
+  completed_phases: 3
+  total_plans: 14
   completed_plans: 11
-  percent: 20
+  percent: 27
 ---
 
 <!-- STATE-MD-SCHEMA:END:frontmatter -->
@@ -31,18 +31,18 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 02 (Multi-confeitaria e segurança) — EXECUTING
-Plan: 9 of 9
-Status: Phase complete — ready for verification
+Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — PLANEJADA E APROVADA
+Plan: 0 of 3
+Status: Pronta para executar depois da decisão N5 (pares ’/' e –/- no nome único)
 Phase 1.2 mesclada na `main` (PR #1)
-Last activity: 2026-12-03 — 02-09 concluído (relatório 010 e auditoria 010)
+Last activity: 2026-12-03 — Phase 2 complete, transitioned to Phase 02.1
 
-Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
+Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1 (importado, executado antes do GSD)
+- Total plans completed: 10 (importado, executado antes do GSD)
 - Average duration: -
 - Total execution time: -
 
@@ -51,6 +51,7 @@ Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 1 | - | - |
+| 2 | 9 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -97,8 +98,10 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 
 ### Pending Todos
 
-- Próximo: Lukas valida a auditoria `Claude-Outputs/010-auditoria-fase2.md` (B1–B5) e pede o push dos commits do 02-08/02-09
-- Fim da Phase 2: `/gsd-map-codebase` (mapa defasado desde a 1.2; agendado pelo Lukas em 2026-12-02)
+- Próximo: Lukas decide a N5 (pares quase iguais ’/' e –/- criados pelo ajuste da P1); depois executar a 02.1. Plano aprovado em 2026-12-03 (P1 com ajuste; P2–P5 e N1–N4 ok)
+- Feito em 2026-12-03: auditoria 010 validada (DECISOES); `/gsd-map-codebase` (carimbo 46a13da); Phase 2 fechada no GSD
+- Phase 2 fechou com 2 avisos do GSD (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`): pulados por decisão do Lukas em 2026-12-03 (a auditoria 010 cobriu)
+- Push dos commits do 02-08/02-09 e desta etapa: só com pedido do Lukas
 - Lukas: atualizar o Node do sistema para 24 (projeto já declara `.nvmrc` = 24 e `engines`)
 
 ### Blockers/Concerns
@@ -114,7 +117,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-03T18:22:50.647Z
-Stopped at: 02-09 concluído (9 de 9 planos); falta a verificação da fase pelo orquestrador e a validação da auditoria 010 pelo Lukas
-Resume: verificar e fechar a Fase 2 (orquestrador); depois `/gsd-map-codebase` em sessão nova (critério 8 do ROADMAP)
+Stopped at: Phase 02.1 planejada e verificada (plan-checker passed, 0 blockers/warnings)
+Resume: Lukas decide N5 (DECISOES, Pendências); depois `/gsd-execute-phase 02.1` com `GSD_SKIP_SCHEMA_CHECK=true`
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

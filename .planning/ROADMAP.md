@@ -22,7 +22,8 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] **Phase 1: Fundação do banco** - (verificada: auditoria 004 validada pelo Lukas em 2026-12-02) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
 - [x] ~~**Phase 1.1: Correções da auditoria 004 (INSERTED)**~~ - **absorvida pela Phase 2** em 2026-12-02 (A1–A10 corrigidos lá; A11 → Fase 3; A12 observar; A13 → Fase 3+/8)
 - [x] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (mesclada na `main` pelo PR #1) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
-- [ ] **Phase 2: Multi-confeitaria e segurança** - (executada localmente, 9/9 planos; aguarda a validação da auditoria 010 e o push) inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
+- [x] **Phase 2: Multi-confeitaria e segurança** - (9/9 planos; verificada `02-VERIFICATION.md` 8/8; auditoria 010 validada pelo Lukas em 2026-12-03, B3/B5 → 2.1, B1/B2/B4 → 3) inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais (completed 2026-12-03)
+- [ ] **Phase 02.1: Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto (INSERTED)** - B3 + B5 da auditoria 010; plano aprovado em 2026-12-03 (P1 com ajuste); N5 pendente antes de executar
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
 - [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa
@@ -96,7 +97,7 @@ Plans:
   6. Achados A1–A10 da auditoria 004 fechados, cada um com teste do ataque que fica vermelho com o furo aberto
   7. Roteiro escrito para conferir os grants (A1/A2/A7) no Supabase Cloud antes do 1º deploy (execução na Fase 3)
   8. Ao fechar: `/gsd-map-codebase` atualiza `.planning/codebase/` (defasado desde a Fase 1.2)
-**Plans**: 9/9 plans executed (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
+**Plans**: 9/9 plans complete (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
 (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
 `.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
 
@@ -128,11 +129,35 @@ Plans:
 **Wave 9** *(blocked on Wave 8 completion)*
 - [x] 02-09-PLAN.md — [BLOCKING] verificação completa local, relatório 010 e auditoria de atacante 010
 
+### Phase 02.1: Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto (INSERTED)
+
+**Goal:** Fechar os achados B3 e B5 da auditoria 010 no banco: nome só com caracteres permitidos e data de preço sem infinito nem futuro absurdo
+**Requirements**: SEC-11, SEC-12
+**Depends on:** Phase 2
+**Estudo do Lukas**: `ALTER DOMAIN ... ADD CONSTRAINT`, expressão regular no Postgres, lista de permitidos x lista de proibidos, `infinity` em `date`, trigger INVOKER por papel
+**Success Criteria** (what must be TRUE):
+  1. (B3) `nome_curto` aceita só a lista de PERMITIDOS (sem emoji); todos os caracteres aceitos na auditoria 010 (U+00A0, U+034F, U+061C, U+1680, U+115F, U+1160, U+17B4, U+17B5, U+180E, U+2003, U+2007, U+200A, U+205F, U+3000, U+FFA0, U+FE00, U+FE0F, U+E0001, U+E0020, U+E007F, U+1D159, `о` cirílico) e espaços duplos são recusados por teste que falhou antes da migration
+  2. (B5) `vigente_desde` recusa `infinity`/`-infinity` para qualquer papel e, para `authenticated`, data mais de 1 ano à frente; o ataque `'infinity'` e `'294276-01-01'` da auditoria vira teste vermelho antes da migration
+  3. Seed (planilha v1) continua válido sob as regras novas; `npx supabase db reset` sem erro; `npm test` verde
+  4. Cada teste de ataque validado por mutação (regra removida → teste vermelho → `db reset`)
+  5. Só migrations novas (nenhuma migration existente editada)
+**Plans:** 3 plans (ondas 1–3, sequenciais: um só banco local) — **aprovados pelo Lukas em 2026-12-03** (P1 com ajuste: `º ª ’ – ! ? :` permitidos); N5 pendente
+
+Plans:
+**Wave 1**
+- [ ] 02.1-01-PLAN.md — B3 (tracer, TDD): lista de permitidos + sem espaço duplo no `nome_curto`; B5 (TDD): `vigente_desde` finito (CHECK) e teto de 1 ano para `authenticated`; mutações M1–M7
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02.1-02-PLAN.md — [BLOCKING] portão local (`db reset` + `npm test`, sem `db push`) e registro em DECISOES, ROADMAP e CLAUDE.md (+ espelho)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02.1-03-PLAN.md — relatório `012`, STATUS e auditoria de atacante `013` (sem corrigir)
+
 ### Phase 3: Esqueleto do app + 1º deploy
 **Goal**: App no ar com login/logout e a navegação de 4 destinos, no visual do MeCusta
 **Depends on**: Phase 2
-**Requirements**: APP-01, APP-02, APP-03, APP-04
-**Estudo do Lukas**: sessão e cookies, SSR, variáveis de ambiente, deploy
+**Requirements**: APP-01, APP-02, APP-03, APP-04, APP-05, APP-06, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07
+**Estudo do Lukas**: sessão e cookies, SSR, variáveis de ambiente, deploy, limite de tentativas (janela deslizante), CAPTCHA, e-mail transacional
 **Success Criteria** (what must be TRUE):
   1. `src/styles/tokens.css` gerado de `Claude-Outputs/design-system/tokens.json` (claro/escuro) com fontes hospedadas no app
   2. Dona faz login e logout; sessão não sobrevive ao logout; cookie não legível por JavaScript
@@ -140,6 +165,15 @@ Plans:
   4. Deploy na Cloudflare apontando para o Supabase Cloud (`db push` e `wrangler deploy` só com pedido explícito)
   5. Checklist de deploy: nunca `db push --include-seed` (A11); grants conferidos no Cloud com o roteiro da Fase 2 antes do 1º `db push`
   6. Nenhum `set:html`/`{@html}` com dado da usuária; teste de front com os nomes `<script>alert(1)</script>` e `=HYPERLINK("http://x")` (A13)
+  7. **(B1)** O front fala com o Supabase só pelo servidor (SSR); o navegador nunca chama a API do Supabase. Checklist de deploy:
+     `/pg/query` e `/pg/tables` chamados **na nuvem sem chave** respondem 401 ou 404
+  8. **(B2, requisito)** Proteção de login no servidor, testável no local e na nuvem: contadores de falha por e-mail **e** por IP
+     (janela deslizante, no Postgres); a partir de 4 falhas, Turnstile obrigatório (chaves de teste no local e no CI); atraso
+     progressivo por conta com teto de 10 min, **nunca** bloqueio permanente; "Esqueci minha senha" sempre funciona durante a pausa;
+     e-mail de aviso à dona ao atingir o limite; login certo zera os contadores; rate limit da Cloudflare na rota de login +
+     limites nativos do Auth. MFA TOTP opcional, depois. Teste de logins errados **na nuvem só com pedido do Lukas**
+  9. **(B2)** Recuperação de senha e SMTP funcionando (e-mail real só na nuvem; local pelo Mailpit, religado com motivo D14)
+  10. **(B4)** `jwt_expiry = 900` com renovação da sessão no servidor; token de antes do logout para de valer em até 15 min
 **Plans**: TBD
 
 ### Phase 4: Cadastros
@@ -151,6 +185,8 @@ Plans:
   1. Criar nome que já existe arquivado oferece restaurar; restaurar com conflito é recusado com mensagem clara
   2. Corrigir preço mostra o impacto ("muda o custo de X receitas e Y produtos") e pode ser desfeito por 30 dias
   3. Receita com ingrediente sem preço aparece sinalizada, sem custo inventado
+  4. Campos de nome: a tela troca NBSP (U+00A0) por espaço comum antes de enviar, além de NFC, trim e colapsar espaços seguidos;
+     o erro 23514 do domínio `nome_curto` (lista de permitidos da Fase 2.1) vira mensagem clara (DECISOES, 2026-12-03)
 **Plans**: TBD
 
 ### Phase 5: Custos e precificação
@@ -210,7 +246,7 @@ Depois da Fase 9: auditoria final do MVP ("aja como atacante" no sistema inteiro
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 3 (1.1 absorvida pela 2) → 4 → 5 → 6 → 7 → 8 → 9
+Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorvida pela 2) → 4 → 5 → 6 → 7 → 8 → 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -218,7 +254,8 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 3 (1.1 absorvida pela
 | 1. Fundação do banco | 1/1 | Complete | 2026-12-02 (auditoria validada) |
 | 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
-| 2. Multi-confeitaria e segurança | 9/9 | In Progress | - |
+| 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
+| 2.1. Correções da auditoria 010 (INSERTED) | 0/3 | Planned (aprovado; N5 pendente) | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
