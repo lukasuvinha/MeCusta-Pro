@@ -96,8 +96,37 @@ Plans:
   6. Achados A1–A10 da auditoria 004 fechados, cada um com teste do ataque que fica vermelho com o furo aberto
   7. Roteiro escrito para conferir os grants (A1/A2/A7) no Supabase Cloud antes do 1º deploy (execução na Fase 3)
   8. Ao fechar: `/gsd-map-codebase` atualiza `.planning/codebase/` (defasado desde a Fase 1.2)
-**Plans**: entrada = `Claude-Outputs/005-fase2-plano.md` (aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
+**Plans**: 9 plans (ondas 1–9, todas sequenciais: um só banco local) — entrada = `Claude-Outputs/005-fase2-plano.md`
+(aprovado em 2026-12-02, tarefas T1–T9 + T4b + T5b); contexto em
 `.planning/phases/02-multi-confeitaria-e-seguranca/02-CONTEXT.md`
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — tracer: `membro` + policies de `ingrediente` + helpers de teste; isolamento A×B provado ponta a ponta (A3, A6, A10)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-02-PLAN.md — grants mínimos: visitante sem nada, sem TRUNCATE/MAINTAIN, objetos futuros fechados (A1, A2, A7, A8)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-03-PLAN.md — categoria arquivável (D4) e confeitaria só lida/ajustada pela dona, sem criar nem apagar (D3, A4)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-04-PLAN.md — policies de preço, categoria, receita e composição; ligação cruzada recusada
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-05-PLAN.md — policies de custo fixo e produto; meta-testes de policies/grants; isolamento em toda relação
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-06-PLAN.md — `vigente_desde` limitado (D6) e registro imutável de correção de preço com view de impacto (D5, A5)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 02-07-PLAN.md — nomes em NFC sem invisíveis (D13, A9) e config: cadastro fechado, senha 12, GraphQL fora (D8, D9, D14)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 02-08-PLAN.md — gabarito conferido como a Ana e roteiro somente leitura de grants para a nuvem (Fase 3)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 02-09-PLAN.md — [BLOCKING] verificação completa local, relatório 010 e auditoria de atacante 010
 
 ### Phase 3: Esqueleto do app + 1º deploy
 **Goal**: App no ar com login/logout e a navegação de 4 destinos, no visual do MeCusta
