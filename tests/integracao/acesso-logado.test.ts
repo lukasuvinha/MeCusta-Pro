@@ -81,3 +81,52 @@ describe('Ana (dona da A) logada pela API real', () => {
     expect(dela.data).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------
+// B3 (auditoria 010, Fase 2.1): nome fora da lista de permitidos é recusado pela API real.
+//
+// A prova completa, code point por code point, mora no pgTAP (00_dominios e 73). Aqui só provamos que a
+// regra do domínio chega até a API de verdade (supabase-js -> Kong -> PostgREST -> Postgres) com o
+// código e a mensagem certos. Só INSERT. Se o banco aceitar o que devia recusar (o estado RED), o id da
+// linha criada volta no `.select('id')` e o afterAll abaixo a apaga: é a rede de segurança para este
+// teste nunca deixar ingrediente para trás (o outro describe conta 14 ingredientes da A).
+// Confere `toContain` do nome da constraint, nunca a mensagem inteira (o texto exato do PostgREST não é
+// garantido; o nome da constraint é).
+// ---------------------------------------------------------------------------------------------------
+describe('B3: nome fora da lista de permitidos é recusado pela API real', () => {
+  const criados: string[] = [];
+
+  afterAll(async () => {
+    if (criados.length > 0) await admin.from('ingrediente').delete().in('id', criados);
+  });
+
+  async function inserir(nome: string) {
+    const r = await ana.from('ingrediente').insert({ confeitaria_id: A, nome, unidade: 'un' }).select('id');
+    for (const linha of r.data ?? []) criados.push(linha.id);
+    return r;
+  }
+
+  it('recusa "Ovo" + U+2003 (o payload da auditoria): 23514 nome_curto_permitidos', async () => {
+    const r = await inserir('Ovo ');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('nome_curto_permitidos');
+  });
+
+  it('recusa dois espaços seguidos: 23514 nome_curto_sem_espaco_duplo', async () => {
+    const r = await inserir('Ovo  azul');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('nome_curto_sem_espaco_duplo');
+  });
+
+  it('recusa emoji: 23514 nome_curto_permitidos', async () => {
+    const r = await inserir('Bolo \u{1F382}');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('nome_curto_permitidos');
+  });
+
+  it('controle: nome legítimo com apóstrofo é aceito (e apagado no fim)', async () => {
+    const r = await inserir(`Pão d'água ${randomUUID().slice(0, 8)}`);
+    expect(r.error).toBeNull();
+    expect(r.data).toHaveLength(1);
+  });
+});

@@ -17,7 +17,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(31);
 
 -- ---- preparação como postgres (BYPASSRLS): usuárias, vínculos e alvos criados pelo teste ----
 -- Alvos criados aqui (nunca linhas do seed) e sem dependentes: um UPDATE de nome em linha do seed
@@ -61,6 +61,34 @@ select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade
                    values ('00000000-0000-0000-0000-00000000000a', 'Ovo caipira', 'un') $$,
   'controle do caso 13: Ana cria "Ovo caipira" (nome novo e visível) normalmente');
 
+-- ---------------- caso 13 / B3 (auditoria 010): a lista de permitidos fecha o que a de proibidos esquecia ----------------
+-- Payload EXATO da auditoria: "Ovo" + U+2003 (espaço largo, desenhado como espaço). A lista antiga de
+-- proibidos não o conhecia, então entrava como um SEGUNDO "Ovo" na A. Agora a lista de permitidos o recusa.
+-- A mensagem (3º argumento) prova QUEM barrou: o domínio (23514, nome_curto_permitidos) e não o índice único
+-- (23505) nem um sucesso. "Ovo" já existe na A (seed), então um aceite criaria o duplicado.
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                    values ('00000000-0000-0000-0000-00000000000a', 'Ovo' || chr(x'2003'::int), 'un') $$,
+  '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"',
+  'B3: Ana não cria "Ovo" + U+2003 (payload da auditoria 010): barrado na entrada, não é 23505 nem sucesso');
+-- Homóglifo: o "о" cirílico (U+043E) no lugar do "o" latino de "Ovo". Desenhado igual, bytes diferentes.
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'Ov\043E', 'un') $$,
+  '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"',
+  'B3: Ana não cria "Ovo" com "о" cirílico no lugar do "o" (homóglifo barrado pela lista de permitidos)');
+-- Dois espaços: o navegador junta espaços seguidos e mostraria "Ovo caipira" igual ao nome que a Ana já criou
+-- acima. O alvo é "Ovo caipira" (criado pelo controle do caso 13), então só a regra do espaço duplo o impede.
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                    values ('00000000-0000-0000-0000-00000000000a', 'Ovo  caipira', 'un') $$,
+  '23514', 'value for domain nome_curto violates check constraint "nome_curto_sem_espaco_duplo"',
+  'B3: Ana não cria "Ovo  caipira" com dois espaços (a tela mostraria igual ao "Ovo caipira" que já existe)');
+-- Integração tabela -> view: pontuação permitida atravessa a tabela e chega intacta na view que a tela lê.
+select lives_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                   values ('00000000-0000-0000-0000-00000000000a', 'Pão d''água 50% (1/2)', 'un') $$,
+  'B3 controle: Ana cria "Pão d''água 50% (1/2)" (acento, apóstrofo, %, parênteses e barra são permitidos)');
+select is((select nome::text from public.v_ingrediente_custo_atual where nome = 'Pão d''água 50% (1/2)'),
+  'Pão d''água 50% (1/2)',
+  'B3 integração: a view v_ingrediente_custo_atual devolve exatamente o texto gravado (lida como Ana)');
+
 -- ---------------- colunas protegidas (A6, A10, D7): a Ana, dona legítima, também não pode ----------------
 -- Estes ataques usam payload válido em todas as outras camadas (nome inédito, unidade permitida),
 -- então o único motivo de falhar é o GRANT por coluna: 42501 = insufficient_privilege.
@@ -99,6 +127,13 @@ select is((select count(*)::int from public.ingrediente where confeitaria_id = '
 select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
                     values ('00000000-0000-0000-0000-00000000000a', 'Invasor da Bia', 'g') $$,
   '42501', null, 'caso 2: Bia não insere ingrediente na A (WITH CHECK da policy)');
+-- Ordem dos guardas: o domínio é conferido ANTES do trigger e do RLS (como a Armadilha do trigger BEFORE do
+-- CLAUDE.md). A Bia mandando o homóglifo para a A recebe 23514 do domínio; a mensagem só cita a constraint,
+-- nada da A vaza. Com nome válido ela recebe 42501 (o caso 2 logo acima).
+select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
+                    values ('00000000-0000-0000-0000-00000000000a', U&'Ov\043E', 'g') $$,
+  '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"',
+  'B3 ordem dos guardas: Bia com homóglifo na A recebe 23514 do domínio (antes do RLS; a mensagem só cita a constraint)');
 select lives_ok($$ update public.ingrediente set nome = 'Invadido pela Bia'
                    where id = '7a000000-0000-0000-0000-000000000001' $$,
   'caso 2: o UPDATE da Bia no alvo da A não dá erro (RLS esconde a linha: 0 linhas afetadas)');
