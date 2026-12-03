@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 ## APIs & External Services
 
 - **PostgREST (API REST do Supabase)** — porta local 54321. Hoje `anon` e `authenticated` não leem nada (RLS ligado sem policies);
@@ -41,7 +45,7 @@ last_mapped_at: 2026-12-02
 ## CI/CD & Deployment
 
 **Hosting:** nenhum ainda (produção prevista: Supabase Cloud + Cloudflare Workers)
-**CI Pipeline:** nenhum (testes rodados à mão: `npx supabase db reset && npx supabase test db`)
+**CI Pipeline:** GitHub Actions (`.github/workflows/ci.yml`, desde a Fase 1.2; 2026-12-03) roda a suíte a cada push
 
 ## Environment Configuration
 

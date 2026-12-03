@@ -49,7 +49,9 @@ O processo é tão parte da vitrine quanto o código.
   ficou pendente, riscos e os comandos para conferir sozinho. É por esses relatórios que o planejamento continua.
 - Decisões importantes ficam em `Claude-Outputs/DECISOES.md`, com o motivo e a data.
 
-> `Claude-Outputs/` fica público de propósito: é o registro real de como o projeto foi planejado, executado e auditado.
+> `Claude-Outputs/` fica público e versionado de propósito, e de forma permanente: é o registro real de como o projeto
+> foi planejado, executado e auditado com IA, e é por ele que o contexto inteiro do projeto passa de uma estação de
+> trabalho para outra (basta clonar).
 > Dados de rede, localização e nomes reais aparecem como marcadores (`<IP_LAN_SERVIDOR>`, `<USUARIO>`…).
 
 ### GSD: o motor das fases
@@ -58,7 +60,8 @@ O [GSD Core](https://github.com/open-gsd/gsd-core) (`@opengsd/gsd-core`, "Git. S
 comandos, agentes e hooks para o Claude Code que conduz cada fase pelo mesmo ciclo:
 **discutir → planejar → executar → verificar**, com documentos de estado que uma ferramenta consegue conferir.
 
-- **Versão em uso:** 1.24.0, instalada só neste projeto (não no usuário):
+- **Versão em uso:** 1.24.0, adotada em 2026-12-02 (`Claude-Outputs/006-gsd-instalacao-e-uso.md`) e instalada só neste
+  projeto (não no usuário):
   ```bash
   npx -y @opengsd/gsd-core@1.24.0 --claude --local
   ```
@@ -111,8 +114,8 @@ nunca em issue pública.
 
 **Pull requests externos ainda não são mesclados.** O projeto usa licença dupla (AGPL-3.0 + licença comercial), e para
 isso o autor precisa de uma licença ampla sobre cada contribuição, dada por um CLA (acordo de licença de contribuidor)
-que ainda está sendo redigido. Enquanto ele não existir, PRs de fora ficam abertos, mas não entram. Detalhes e o
-porquê em [`CONTRIBUTING.md`](CONTRIBUTING.md).
+que ainda está sendo redigido. Enquanto ele não existir, só colaboradores conseguem abrir PR (opção *Collaborators only*
+do GitHub); quem quiser propor uma mudança abre uma issue. Detalhes e o porquê em [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licença
 

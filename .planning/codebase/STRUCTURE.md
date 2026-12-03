@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 ## Directory Layout
 
 ```text
@@ -16,7 +20,7 @@ MeCusta-Pro/
 │   ├── config.toml           # serviços locais
 │   ├── migrations/           # 7 migrations da Fase 1
 │   ├── seed.sql              # planilha v1 + Confeitaria Teste B
-│   └── tests/database/       # 10 arquivos pgTAP (193 testes)
+│   └── tests/database/       # pgTAP: 26 arquivos, 688 asserções (2026-12-03; eram 10/193)
 ├── infra/dev/servidor/       # firewall v2 das portas 54320–54329 (cópia oficial)
 ├── Claude-Outputs/           # planejamento, decisões e relatórios numerados (material de estudo)
 │   └── design-system/        # README + tokens.json (referência visual única)
@@ -52,7 +56,7 @@ MeCusta-Pro/
 
 ## Special Directories
 
-- **`Claude-Outputs/`:** versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir
+- **`Claude-Outputs/`:** versionado e público de forma permanente (DECISOES, 2026-12-03)
 - **`.claude/`:** instalação do GSD (reinstalável com o comando do `006`); não versionada
 - **`supabase/.temp/`, `supabase/.branches/`:** gerados pelo CLI, ignorados
 

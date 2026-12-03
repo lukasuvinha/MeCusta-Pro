@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 ## Test Framework
 
 **Runner:** pgTAP via `npx supabase test db` (pg_prove em container)
@@ -14,7 +18,8 @@ last_mapped_at: 2026-12-02
 **Run Commands:**
 ```bash
 npx supabase db reset     # migrations + seed do zero
-npx supabase test db      # esperado: Files=10, Tests=193, Result: PASS
+npx supabase test db      # esperado em 2026-12-03: 26 arquivos, 688 asserções, PASS (era Files=10, Tests=193)
+npm test                  # pgTAP + Vitest (Vitest em 2026-12-03: 4 arquivos, 197 testes)
 ```
 
 ## Test File Organization
@@ -58,7 +63,7 @@ rollback;   -- nada persiste
 ## Test Types
 
 - Caminho feliz, entradas ruins, ataque/regra de negócio (os três em toda feature, regra global)
-- Front (Fase 3+): Vitest e Playwright, ainda não instalados
+- Vitest instalado na Fase 1.2 (`tests/integracao/`, `tests/unidade/`; 2026-12-03); Playwright ainda não (Fase 6)
 
 ## Common Patterns
 

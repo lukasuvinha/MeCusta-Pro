@@ -16,7 +16,8 @@ lucro e markup; combos; registro de vendas e acompanhamento da meta do mês.
 - **Agora:** o <USUARIO> (uma confeitaria, uma usuária), no celular e no PC.
 - **Depois (talvez):** outras confeitarias, como produto vendável. Por isso o projeto nasce
   **multi-confeitaria** e com padrão profissional, mesmo que nunca seja vendido.
-- **Depois:** vitrine pública no GitHub do Lukas. Até lá o repositório fica **privado** (ver DECISOES, 2026-12-01).
+- **Vitrine:** repositório público no GitHub do Lukas desde 2026-12-02 (AGPL-3.0-only), com o desenvolvimento visível,
+  inclusive `Claude-Outputs/` (ver DECISOES, 2026-12-02 e 2026-12-03).
 
 ### Objetivos (em ordem de prioridade)
 1. **Aprender** SQL, Postgres, modelagem de dados e segurança de aplicações ("build to learn").
@@ -253,8 +254,8 @@ projeto é reproduzível. `supabase db push` aplica as mesmas migrations na nuve
 │   ├── unit/                # Vitest
 │   └── e2e/                 # Playwright
 ├── wrangler.jsonc
-└── Claude-Outputs/          # planejamento e relatórios: versionado enquanto o repo for privado;
-                             # volta ao .gitignore antes de abrir
+└── Claude-Outputs/          # planejamento, relatórios e auditorias: versionado e público de forma
+                             # permanente (DECISOES, 2026-12-03)
 ```
 
 ### Marca e renomeação

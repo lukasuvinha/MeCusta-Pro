@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 > Regras completas: `CLAUDE.md` da raiz e `~/.claude/CLAUDE.md`. Em conflito, vale o `CLAUDE.md`.
 
 ## Naming Patterns

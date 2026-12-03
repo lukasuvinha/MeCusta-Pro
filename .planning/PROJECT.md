@@ -24,11 +24,11 @@ Preço sugerido e lucro **iguais aos da planilha v1**, calculados no banco, sem 
 
 ### Validated
 
-- ✓ Banco da Fase 1: tabelas de cadastro, regras no banco, views de custo, gabarito da planilha — Phase 1 (falta validar a auditoria)
+- ✓ Banco da Fase 1: tabelas de cadastro, regras no banco, views de custo, gabarito da planilha — Phase 1 (auditoria 004 validada em 2026-12-02)
 
 ### Active
 
-- [ ] Isolamento por confeitaria com policies e grants mínimos (Phase 2)
+- [ ] Isolamento por confeitaria com policies e grants mínimos (Phase 2: executada localmente; aguarda a validação da auditoria 010)
 - [ ] App com login e navegação responsiva no visual do MeCusta (Phase 3)
 - [ ] Cadastros, precificação, vendas com snapshot, combos, robustez, polimento (Phases 4–9)
 
@@ -70,6 +70,7 @@ Detalhe e IDs: `.planning/REQUIREMENTS.md`.
 | Preço editável com registro de correções imutável | rastreabilidade sem atrito para a dona | — Pending (Fase 2) |
 | Venda com snapshot por trigger + idempotência por lote | lucro não muda retroativamente; sem duplicar | — Pending (Fase 6) |
 | GSD como motor das fases; CLAUDE.md como fonte das regras | método do Lukas + ferramenta de fases | — Pending (avaliar após a Fase 2) |
+| Repo público (AGPL-3.0-only) com `Claude-Outputs/` e `.planning/` versionados; `Claude-Outputs/` público para sempre | vitrine do método com IA; contexto entre estações de trabalho; exige só marcadores | ✓ Decidido (2026-12-02; permanente em 2026-12-03) |
 
 ---
-*Last updated: 2026-12-02 after instalação do GSD (onboard de projeto existente)*
+*Last updated: 2026-12-03 após a revisão de consistência da documentação (antes: 2026-12-02, instalação do GSD)*

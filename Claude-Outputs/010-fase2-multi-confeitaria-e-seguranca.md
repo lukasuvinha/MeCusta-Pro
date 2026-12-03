@@ -290,4 +290,58 @@ mostra `Seq Scan on membro` no lugar do `Index Only Scan`, pelo motivo acima. Co
 
 ## Revisão de consistência da documentação
 
-Preenchida na tarefa de documentação seguinte (commit separado).
+Por que esta revisão: a documentação "viva" (README, CLAUDE.md, ESCOPO, STATUS, DECISOES, os arquivos do GSD) é lida no
+começo de toda sessão, por você e pelo Claude. Quando dois arquivos dizem coisas diferentes sobre o mesmo fato (o repositório
+é público ou privado? o Secret scanning está ligado?), a próxima sessão pode agir com base na versão velha. A regra usada
+foi a das "fontes da verdade": corrigir só o que contradiz o estado atual, conferido em 2026-12-03, e **não** reescrever
+relatórios numerados antigos nem `.planning/phases/**`, que são histórico (o que está velho neles vai listado no fim).
+Conceito para estudar: *single source of truth* e "documentação como código" (doc também tem bug, e bug de doc se corrige
+com a mesma disciplina de um bug de código: achar, corrigir no lugar certo, registrar).
+
+**Decisão nova (2026-12-03, DECISOES → "Processo e ferramentas"):** `Claude-Outputs/` fica **público e versionado de forma
+permanente**; não volta ao `.gitignore` em momento nenhum. Motivos: (1) levar o contexto inteiro do projeto entre estações de
+trabalho pelo próprio git (clonar = ter planos, relatórios, auditorias e decisões); (2) servir de exemplo real de como o
+projeto foi desenvolvido com IA. A decisão antiga de 2026-12-01 ("versionado enquanto o repo for privado; volta ao
+`.gitignore` antes de abrir") foi riscada com ponteiro para a nova, sem apagar o histórico de decisões.
+
+| Arquivo | O que mudou | Por quê |
+|---|---|---|
+| `CLAUDE.md` (raiz), seção "Projeto", item "Repositório" | "público" → "público desde 2026-12-02 (AGPL-3.0-only)" + `Claude-Outputs/` público e versionado **de forma permanente** (DECISOES 2026-12-03), com os dois motivos | registrar a decisão nova onde as regras moram |
+| `CLAUDE.md`, seção "GSD (motor das fases)", 1º parágrafo | acrescentados a versão `1.24.0` e "desde 2026-12-02" | o texto não dizia a versão nem quando o GSD entrou |
+| `CLAUDE.md`, título "Estrutura de `Claude-Outputs/`" | "(versionado e público)" → "(versionado e público para sempre)" | mesma decisão |
+| `Claude-Outputs/CLAUDE.md` | cópia idêntica da raiz (`cmp` silencioso) | regra do espelho |
+| `Claude-Outputs/DECISOES.md` | decisão nova de 2026-12-03 (fim de "Processo e ferramentas"); entradas de 2026-12-01 "repo privado por enquanto" e "`Claude-Outputs/` volta ao `.gitignore` antes de abrir" riscadas com ponteiro; nota na pendência do hostname ("falta só o histórico" → histórico já reescrito no `007` e publicado no `008`); pendência nova: proteção da `main` e Dependabot security updates desligados | as entradas antigas ainda pareciam vigentes; a pendência do hostname já estava resolvida; as proteções que faltam viram decisão sua |
+| `README.md` | nota sobre `Claude-Outputs/` diz "permanente" e os motivos; GSD com data de adoção e o `006`; "Contribuindo": só colaboradores conseguem abrir PR (*Collaborators only*), quem é de fora abre issue | o README dizia que PR de fora "fica aberto", o que não é mais possível com a opção ligada |
+| `CONTRIBUTING.md`, seção "Pull requests externos" | "você pode abrir o PR" → hoje só colaboradores abrem PR; proposta vai por issue; a restrição é revista quando o CLA existir | mesmo motivo (configuração conferida em 2026-12-03) |
+| `Claude-Outputs/ESCOPO.md` §1 e §8 | "Depois: vitrine pública… até lá privado" → público desde 2026-12-02 (AGPL-3.0-only); comentário da árvore: "volta ao .gitignore antes de abrir" → "versionado e público de forma permanente" | contradiziam o estado e a decisão nova |
+| `.gitignore` (comentário do topo) | acrescentados os dois motivos e "É PERMANENTE: não volta a ser ignorado"; referência às decisões de 2026-12-02 e 2026-12-03 | o comentário é o primeiro lugar onde alguém pensaria em "reativar" a linha |
+| `Claude-Outputs/STATUS.md` | "Fim da Fase 2 (agendado)" → auditoria feita (B1–B2 MÉDIA, B3–B5 BAIXA, aguardando você), falta o map-codebase e marcar a fase; "Com você": saíram "decidir Collaborators only" e "conferir Secret scanning", entrou a decisão sobre proteção da `main`/Dependabot e o estado das branches antigas; "Repositório": público desde 2026-12-02, AGPL, proteções ligadas, CLA pendente, branch `fase-2` no GitHub | itens já resolvidos apareciam como pendentes; "só a `main` existe no GitHub" deixou de ser verdade |
+| `.planning/STATE.md` (só "Pending Todos" e "Blockers") | "Próximo: `/gsd-execute-phase 2`" → validar a auditoria 010 e pedir o push; bloqueio "falta ligar visibilidade pública, Secret scanning e Push protection" → resolvido, com o que ainda está em aberto | a fase já foi executada e as três opções já estão ligadas; frontmatter intacto |
+| `.planning/REQUIREMENTS.md`, rastreabilidade | `SEC-01 … SEC-10 | Pending` ganhou a explicação "implementados localmente; viram Complete quando a fase fechar" | as caixas estão marcadas, mas a fase não fechou; não marquei Complete para não antecipar a sua validação |
+| `.planning/PROJECT.md` | "Phase 1 (falta validar a auditoria)" → validada em 2026-12-02; Phase 2 "executada localmente; aguarda auditoria 010"; linha nova em Key Decisions (repo público, `Claude-Outputs/` para sempre); data do rodapé | dois estados velhos e a decisão nova |
+| `.planning/ROADMAP.md`, lista de fases | Phase 2 ganhou "(executada localmente, 9/9 planos; aguarda a validação da auditoria 010 e o push)" | a lista não dizia em que pé a fase está |
+| `Claude-Outputs/ROADMAP.md` (apontador) | "a Etapa C entrou como fase 1.1" + "absorvida pela Fase 2 em 2026-12-02; a 1.2 foi inserida e concluída pelo PR #1" | o apontador descrevia só o começo da história |
+| `.planning/codebase/*.md` (7 arquivos) | nota no topo: mapa de 2026-12-02 (`30a8ae7`), defasado, remapeamento completo pendente; correções pontuais: `STRUCTURE` (contagem pgTAP 26/688 e `Claude-Outputs/` permanente), `TESTING` (contagens e Vitest instalado), `CONCERNS` (contagens), `INTEGRATIONS` (CI existe), `STACK` (Vitest e supabase-js instalados) | contradições factuais; o resto fica para o `/gsd-map-codebase` |
+| `infra/git-hooks/README.md`, camada 3 | Secret scanning + Push protection "ligados no repositório; conferido em 2026-12-03" | a lista de camadas não dizia se a camada 3 existe de fato |
+| este relatório (`010`) | esta seção | registrar o que mudou, inclusive no `CLAUDE.md` (regra do projeto) |
+
+Números citados como estado atual (fonte: `02-09-SUMMARY.md`): pgTAP 26 arquivos / 688 asserções; Vitest 4 arquivos / 197
+testes; cobertura 82,14% statements, 89,23% branches, 71,42% functions, 85,71% lines; `npm audit` 0 vulnerabilidades.
+
+Fatos do GitHub conferidos em 2026-12-03 (pelo orquestrador, só leitura): repositório público, AGPL-3.0; "Collaborators only"
+ligado; Secret scanning e Push protection ligados; **sem** branch protection/ruleset na `main`; Dependabot security updates
+**desligado**. Os dois últimos foram registrados como fato e pendência, não como proteção existente.
+
+**Desatualizado em relatórios antigos (não editados, são histórico):**
+- `Claude-Outputs/002-t0-ambiente-e-firewall.md:247` — "versionar `Claude-Outputs/` é intencional enquanto o repo for privado" (agora permanente).
+- `002:251-252` — CLAUDE.md "privado por enquanto" e "volta ao `.gitignore` antes de abrir" (substituídos em 2026-12-02/03).
+- `002:257-259` — ESCOPO "até lá privado" e pendência "antes de abrir o repositório" (`.gitignore`, histórico): feitas/substituídas (`007`, `008`).
+- `002:261` — `.gitignore` com a linha `#Claude-Outputs/` comentada "para reativar": a linha foi removida e não volta.
+- `Claude-Outputs/006-gsd-instalacao-e-uso.md:132` — "aceitável para um repositório privado" (o repo é público desde 2026-12-02).
+- `006:368` — "o nome antigo continua só no histórico, com pendência de limpeza antes de abrir" (histórico reescrito no `007`).
+- `006:371` — pendências "validar a auditoria 004" e "limpar o histórico antes de abrir" (ambas feitas em 2026-12-02).
+- `Claude-Outputs/007-preparacao-repositorio-publico.md:232` e `:241` — "ligar Secret scanning e Push protection" (ligados).
+- `Claude-Outputs/008-publicacao-force-push.md:127-131` — proteções "só depois de mudar a visibilidade" e `:165-168` checklist para ligá-las (feito).
+- `Claude-Outputs/009-fase1.2-licenca-integracao-ci.md:50-53` e `:168` — "decidir/ligar Collaborators only" (ligado).
+- `.planning/phases/01.2-licenca-contribuicao-integracao-ci/01.2-VERIFICATION.md:16` — "dar push… decidir Collaborators only" (push feito, PR #1 mesclado, opção ligada).
+- Contagens "10 arquivos / 193 testes" em `003`, `004-fase1-etapa-b`, `005`, `006`, `007`, `008` e `.planning/phases/01-*` são o retrato da Fase 1 na data: corretas como histórico, não como estado atual.

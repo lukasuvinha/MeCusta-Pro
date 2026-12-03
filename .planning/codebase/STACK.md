@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 > Mapa gerado pelo fluxo `/gsd-map-codebase` (modo sequencial). Fonte das regras do projeto: `CLAUDE.md` da raiz.
 > Fonte das decisões: `Claude-Outputs/DECISOES.md`. Este arquivo descreve o que EXISTE hoje no repositório.
 
@@ -39,7 +43,8 @@ last_mapped_at: 2026-12-02
 **Build/Dev:**
 - Supabase CLI `3.2.0` (fixado com `--save-exact` em `package.json`; há 3.5.0, reavaliar na Fase 3)
 
-**Planejado (não instalado):** Astro SSR + ilhas Svelte, `supabase-js` + `@supabase/ssr`, adaptador Cloudflare, Vitest, Playwright.
+**Planejado (não instalado):** Astro SSR + ilhas Svelte, `@supabase/ssr`, adaptador Cloudflare, Playwright.
+(2026-12-03: `@supabase/supabase-js` e Vitest já estão instalados como devDependencies desde a Fase 1.2.)
 
 ## Key Dependencies
 

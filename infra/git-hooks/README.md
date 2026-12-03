@@ -45,5 +45,6 @@ git restore --staged teste-segredo.txt && rm teste-segredo.txt
 
 1. `.gitignore` ignora `.env*` (exceto `.env.example`): o segredo nem fica disponível para o `git add`.
 2. Este hook: se algo escapar do `.gitignore`, o commit é barrado na sua máquina.
-3. No GitHub, *Secret scanning* + *Push protection*: barra o push mesmo se o hook não estiver instalado.
+3. No GitHub, *Secret scanning* + *Push protection* (ligados no repositório; conferido em 2026-12-03): barra o push mesmo
+   se o hook não estiver instalado.
 4. Se mesmo assim um segredo vazar: **revogue** no serviço de origem. Apagar do git não "desvaza".

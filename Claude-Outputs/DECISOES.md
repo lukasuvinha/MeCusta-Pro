@@ -7,8 +7,8 @@
 - **O app substitui a planilha de precificação da <CONFEITARIA-PILOTO>**, mantendo a lógica dela — a planilha funciona e é o gabarito — 2026-12-01
 - **Feito para o <USUARIO>, projetado como produto** (padrão profissional, podendo ser vendido ou só ficar como vitrine) — é a referência real de uso e também um portfólio — 2026-12-01
 - ~~**Repositório público no GitHub** — vitrine do trabalho; por isso nenhum segredo no código e README de produto — 2026-12-01~~ → substituída em 2026-12-01 (abaixo)
-- **Repositório privado no GitHub por enquanto; público (vitrine) só quando o Lukas decidir abrir** — com o repo privado dá para versionar o planejamento (`Claude-Outputs/`) e o Claude Desktop/backup acessarem tudo pelo git; a regra de nenhum segredo no código e o README de produto continuam valendo, para que abrir seja só uma checagem — 2026-12-01
-- **`Claude-Outputs/` versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir** — planejamento e relatórios são internos e não fazem parte da vitrine — 2026-12-01
+- ~~**Repositório privado no GitHub por enquanto; público (vitrine) só quando o Lukas decidir abrir** — com o repo privado dá para versionar o planejamento (`Claude-Outputs/`) e o Claude Desktop/backup acessarem tudo pelo git; a regra de nenhum segredo no código e o README de produto continuam valendo, para que abrir seja só uma checagem — 2026-12-01~~ → substituída em 2026-12-02: repositório público (ver "Processo e ferramentas")
+- ~~**`Claude-Outputs/` versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir** — planejamento e relatórios são internos e não fazem parte da vitrine — 2026-12-01~~ → substituída em 2026-12-02 (desenvolvimento visível) e tornada permanente em 2026-12-03 (ver "Processo e ferramentas")
 - **Só confeitaria no MVP**; outros nichos depois — mesmo critério usado no cardápio — 2026-12-01
 - **Fora do MVP:** estoque, encomendas, clientes, pagamentos, multiusuário por confeitaria, offline completo — manter o escopo pequeno — 2026-12-01
 - **Objetivo nº 1 é aprender** (SQL/Postgres/segurança); as Fases 1–2 são o próprio roteiro de estudo de banco — "build to learn" antes de "build to earn" — 2026-12-01
@@ -166,6 +166,11 @@
   mesclado (`CONTRIBUTING.md`, template de PR) — 2026-12-02
 - **DCO sozinho não basta** — o `Signed-off-by` só atesta o direito de enviar o código sob a licença do projeto
   (AGPL); não dá ao autor direito de relicenciar o código de terceiros sob licença comercial — 2026-12-02
+- **`Claude-Outputs/` fica público e versionado PERMANENTEMENTE** (não volta ao `.gitignore`, nem antes nem depois de
+  qualquer marco). Motivos: (1) levar o contexto inteiro do projeto entre estações de trabalho pelo próprio git (clonar = ter
+  planos, relatórios, auditorias e decisões); (2) servir de exemplo real de como o projeto foi desenvolvido com IA (Claude
+  Desktop planeja, Claude Code executa, GSD conduz as fases). Consequência: continua valendo a regra de só marcadores
+  (CLAUDE.md, "Armadilhas conhecidas"). Confirma e torna definitiva a decisão de 2026-12-02 acima — 2026-12-03
 
 ## Plano da Fase 2 aprovado com ajustes (2026-12-02)
 
@@ -259,5 +264,8 @@ Técnicas, tomadas durante a execução (2026-12-03):
 - [x] ~~D5 — FK do registro de correções~~ → **aprovado** em 2026-12-02: `RESTRICT` (ver D5 em "Dados")
 - [x] ~~GSD — versionar `.claude/`?~~ → **aprovado** em 2026-12-02: fica fora do git
 - [x] ~~Node 24/npm 10~~ → resolvido em 2026-12-02: projeto declara Node 24 (`.nvmrc` + `engines`); **atualizar o Node do sistema fica com o Lukas**
-- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima)
+- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima) — *nota de 2026-12-03: o histórico também já foi reescrito (`007`) e publicado (`008`); nada pendente*
 - [x] ~~Serviço systemd do firewall após a troca de pasta~~ → nada a fazer agora: o serviço instalado roda as **cópias** em `/usr/local/sbin/` e `/etc/systemd/system/`, não os arquivos do repo. Só se o script mudar é preciso reinstalar, já a partir de `infra/dev/servidor/` (README de lá) — 2026-12-02
+- [ ] **Proteções do GitHub ainda desligadas** (conferido em 2026-12-03): a `main` não tem branch protection nem ruleset, e o
+  Dependabot security updates está desligado. Já ligados: Secret scanning, Push protection e criação de PR só por colaboradores
+  ("Collaborators only"). Decidir se liga proteção da `main` e Dependabot — Lukas, antes de aceitar contribuição externa

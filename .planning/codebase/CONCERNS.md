@@ -6,6 +6,10 @@ last_mapped_at: 2026-12-02
 
 **Analysis Date:** 2026-12-02
 
+> **Nota de 2026-12-03:** este mapa é de 2026-12-02 (commit `30a8ae7`), anterior às Fases 1.2 e 2, e está defasado.
+> O remapeamento completo (`/gsd-map-codebase`) fica para o fechamento da Fase 2. Até lá, só contradições factuais
+> foram corrigidas à mão (marcadas com "2026-12-03").
+
 > Fonte detalhada: `Claude-Outputs/004-auditoria-fase1.md` (A1–A13). Correções: Etapa C (auditoria) e Fase 2.
 
 ## Tech Debt
@@ -17,7 +21,7 @@ last_mapped_at: 2026-12-02
 
 ## Known Bugs
 
-Nenhum conhecido; 193/193 testes passando em 2026-12-02.
+Nenhum conhecido; 193/193 testes passando em 2026-12-02. Em 2026-12-03: pgTAP 688/688 (26 arquivos) e Vitest 197/197.
 
 ## Security Considerations
 

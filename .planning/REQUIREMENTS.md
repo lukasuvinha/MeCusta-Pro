@@ -97,7 +97,7 @@
 |-------------|-------|--------|
 | DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
 | SEC-AUD-01 | Phase 2 (era 1.1) | Complete |
-| SEC-01 … SEC-10 | Phase 2 | Pending |
+| SEC-01 … SEC-10 | Phase 2 | Pending (implementados localmente nos planos 02-01 a 02-09; viram Complete quando a fase fechar, após a validação da auditoria 010) |
 | APP-01 … APP-04 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |
 | PRC-01 … PRC-03 | Phase 5 | Pending |

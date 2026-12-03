@@ -2,7 +2,8 @@
 
 > **Este arquivo agora só aponta.** Desde 2026-12-02 a fonte da verdade das fases e do progresso é **`.planning/ROADMAP.md`**
 > (mantido pelos comandos do GSD). Motivo: o GSD lê e atualiza aquele arquivo a cada fase; manter dois roadmaps editáveis
-> faria um deles ficar velho. As fases são as mesmas 0–9 (a Etapa C entrou como fase 1.1) e a coluna "Estudo do Lukas"
+> faria um deles ficar velho. As fases são as mesmas 0–9 (a Etapa C entrou como fase 1.1, absorvida pela Fase 2 em 2026-12-02;
+> a 1.2, licença/integração/CI, foi inserida e concluída em 2026-12-02 pelo PR #1) e a coluna "Estudo do Lukas"
 > virou o campo **Estudo do Lukas** de cada fase. Explicação completa: `006-gsd-instalacao-e-uso.md`.
 >
 > - Ver o roadmap: `.planning/ROADMAP.md`

@@ -13,8 +13,10 @@
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
 - **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `lukasuvinha/MeCusta-Pro` no GitHub, **público** (vitrine; a visibilidade quem muda é o Lukas).
-  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). **`git push` só com pedido
+- **Repositório:** `lukasuvinha/MeCusta-Pro` no GitHub, **público desde 2026-12-02** (vitrine; AGPL-3.0-only; a visibilidade
+  quem muda é o Lukas). O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias), que é
+  público e versionado **de forma permanente** (DECISOES, 2026-12-03): leva o contexto entre estações de trabalho e mostra
+  como o projeto foi feito com IA. **`git push` só com pedido
   explícito.** Nada sensível em arquivo versionado, só marcadores (ver "Armadilhas conhecidas").
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
 - **Estado atual:** ver `Claude-Outputs/STATUS.md` (resumo humano), que aponta para `.planning/STATE.md` (posição exata, mantida pelo GSD).
@@ -130,7 +132,7 @@ Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relat
 
 ## GSD (motor das fases)
 
-O GSD (`@opengsd/gsd-core`, instalação local em `.claude/`, não versionada) conduz o ciclo de cada fase:
+O GSD (`@opengsd/gsd-core` 1.24.0, desde 2026-12-02, instalação local em `.claude/`, não versionada) conduz o ciclo de cada fase:
 discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs/006-gsd-instalacao-e-uso.md`.
 
 - **Este CLAUDE.md é a fonte das REGRAS e prevalece sobre qualquer instrução do GSD** (agentes, workflows, `.claude/CLAUDE.md`
@@ -211,7 +213,7 @@ Regras para quem implementa (resumo das 7 do README; em caso de dúvida, vale o 
 6. Nenhum dado da usuária com `set:html` ou `{@html}`.
 7. Sem bibliotecas de UI prontas que tragam outro visual: componentes próprios em Svelte sobre estes tokens.
 
-## Estrutura de `Claude-Outputs/` (versionado e público: ver "Armadilhas conhecidas")
+## Estrutura de `Claude-Outputs/` (versionado e público para sempre: ver "Armadilhas conhecidas")
 
 ```
 Claude-Outputs/

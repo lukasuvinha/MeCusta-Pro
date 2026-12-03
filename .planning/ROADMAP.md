@@ -22,7 +22,7 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] **Phase 1: Fundação do banco** - (verificada: auditoria 004 validada pelo Lukas em 2026-12-02) migrations, domínios, FKs compostas, RLS ligado, views de custo, seed = planilha v1, 193 testes pgTAP
 - [x] ~~**Phase 1.1: Correções da auditoria 004 (INSERTED)**~~ - **absorvida pela Phase 2** em 2026-12-02 (A1–A10 corrigidos lá; A11 → Fase 3; A12 observar; A13 → Fase 3+/8)
 - [x] **Phase 1.2: Licença, contribuição, testes de integração e CI (INSERTED)** - (mesclada na `main` pelo PR #1) repo público: AGPL-3.0-only, CONTRIBUTING (CLA pendente), integração pgTAP + HTTP, `npm test`, CI
-- [ ] **Phase 2: Multi-confeitaria e segurança** - inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
+- [ ] **Phase 2: Multi-confeitaria e segurança** - (executada localmente, 9/9 planos; aguarda a validação da auditoria 010 e o push) inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
 - [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa

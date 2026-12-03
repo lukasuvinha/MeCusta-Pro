@@ -97,14 +97,14 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 
 ### Pending Todos
 
-- Próximo: `/gsd-execute-phase 2` em sessão nova (aberta pelo Lukas)
+- Próximo: Lukas valida a auditoria `Claude-Outputs/010-auditoria-fase2.md` (B1–B5) e pede o push dos commits do 02-08/02-09
 - Fim da Phase 2: `/gsd-map-codebase` (mapa defasado desde a 1.2; agendado pelo Lukas em 2026-12-02)
 - Lukas: atualizar o Node do sistema para 24 (projeto já declara `.nvmrc` = 24 e `engines`)
 
 ### Blockers/Concerns
 
 - Firewall do servidor: restart do Docker e Studio pelo túnel SSH ainda não testados
-- Publicação: histórico limpo enviado por force push, só a `main` no GitHub (`Claude-Outputs/008`); falta o Lukas ligar visibilidade pública, Secret scanning e Push protection
+- Publicação: resolvido. Repo público desde 2026-12-02 (`Claude-Outputs/008`); Secret scanning, Push protection e "Collaborators only" ligados (conferido em 2026-12-03). Em aberto (decisão do Lukas): proteção da `main` e Dependabot security updates, hoje desligados
 - Projeto e GSD pedem Node ≥ 24; o servidor ainda tem Node 22 / npm 9.2 (funciona hoje, `npm install` vai avisar EBADENGINE)
 
 ## Deferred Items
