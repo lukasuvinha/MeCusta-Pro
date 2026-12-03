@@ -4,15 +4,15 @@ current_phase: 02
 current_phase_name: Multi-confeitaria e segurança
 status: executing
 stopped_at: "Ondas 3-7 concluídas (02-03 a 02-07); parado por contexto. Retomar: /gsd-execute-phase 2 em sessão nova (próximo: 02-08, onda 8)"
-last_updated: "2026-12-03T15:51:57.374Z"
+last_updated: "2026-12-03T18:01:14.724Z"
 last_activity: 2026-12-03
 last_activity_desc: "02-01 e 02-02 executados e verificados (npm test verde: pgTAP 291, Vitest 138); docs commitados"
-state_head: 9b06bb4ea8f2a138a01e6feb95bbe13da43759c6
+state_head: fff3016990bc4ed3019c84e10ae3caa3534ee035
 progress:
   total_phases: 10
   completed_phases: 2
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 20
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 02 (Multi-confeitaria e segurança) — EXECUTING
-Plan: 8 of 9
+Plan: 9 of 9
 Status: Ready to execute
 Phase 1.2 mesclada na `main` (PR #1)
 Last activity: 2026-12-03 — Phase 02 execution started
@@ -64,6 +64,7 @@ Progress: [██░░░░░░░░] 20% (Fases 0 e 1 concluídas; 1.2 de 
 | Phase 2 P05 | 30min | 2 tasks | 8 files |
 | Phase 02 P06 | 70min | 3 tasks | 9 files |
 | Phase 2 P07 | 45min | 2 tasks | 6 files |
+| Phase 02 P08 | 40min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,8 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 02]: 02-06: funcao SECURITY DEFINER do registro de correcao em schema interno (OQ1); imutabilidade por trigger; limite aceito: o dono postgres pode desligar o trigger (T-02-33)
 - [Phase 2]: 02-07: nome_curto recusa NFD e invisíveis (U+00AD, 200B-200F, 2028-202F, 2060-206F, 2800, 3164, FEFF) no domínio; NBSP aceito e caracterizado
 - [Phase 2]: 02-07: config.toml fecha cadastro (enable_signup=false), senha mínima 12 com teto de 72 bytes, reautenticação, GraphQL fora de [api] schemas, smtp/s3/vector desligados; cada serviço ligado com Ligado (D14)
+- [Phase 02]: 02-08: RESULTADO_GERAL do roteiro da nuvem cobre só a parte 2 (a parte 1 tem RESULTADO_PARTE1); a parte 2 termina sem rollback explícito para a última linha impressa ser o resultado
+- [Phase 02]: 02-08: mutação do plano em v_produto_preco não fica vermelha (as views de baixo são security_invoker e filtram pelo JOIN); substituída por mutações em v_custo_fixo_unitario e na cadeia de 3 views
 
 ### Pending Todos
 
@@ -108,8 +111,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-03T15:51:57.164Z
+Last session: 2026-12-03T18:01:14.549Z
 Stopped at: ondas 3 a 7 concluídas (02-03 a 02-07); parado por limite de contexto, não por erro (npm test verde: pgTAP 655, Vitest 197)
 Resume: `/gsd-execute-phase 2`; o GSD pula 02-01 a 02-07 (têm SUMMARY) e começa no 02-08
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde, sem commit RED separado (CLAUDE.md prevalece sobre tdd.md)
-Resume file: .planning/phases/02-multi-confeitaria-e-seguranca/02-07-SUMMARY.md
+Resume file: None

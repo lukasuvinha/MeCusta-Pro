@@ -30,7 +30,7 @@
 - [x] **SEC-07**: `vigente_desde` sem retroagir mais de 1 dia
 - [x] **SEC-08**: Nomes em NFC e sem caracteres invisíveis
 - [x] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
-- [ ] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
+- [x] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
 
 ### App (Fase 3)
 
