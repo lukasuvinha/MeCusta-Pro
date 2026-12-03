@@ -15,7 +15,7 @@
 -- "lista vazia". A seção authenticated (sem vínculo) segue como era: o RLS esconde as linhas.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(37);
 
 -- sanidade: como postgres (BYPASSRLS) os dados do seed existem
 select isnt_empty('select 1 from public.produto', 'como postgres (BYPASSRLS) o seed é visível');
@@ -69,7 +69,11 @@ select throws_ok($$ insert into public.confeitaria (nome, producao_mensal_estima
 select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade) values ('00000000-0000-0000-0000-00000000000a', 'Invasor', 'g') $$,
   '42501', null, 'authenticated não insere ingrediente na confeitaria A');
 update public.confeitaria set markup_padrao = 0;
-delete from public.produto;
+-- Mudança POR DESENHO (plano 02-05): antes este DELETE solto passava e o RLS escondia as linhas (0
+-- afetadas). Agora `produto` não tem grant de DELETE (D4: produto só arquiva), então o comando solto
+-- abortaria o arquivo; vira throws_ok. O cenário é o mesmo (sem vínculo não apaga nada) e a contagem
+-- de 7 produtos logo abaixo continua provando isso.
+select throws_ok($$ delete from public.produto $$, '42501', null, 'authenticated sem vínculo não apaga produto (sem grant de DELETE, D4)');
 reset role;
 select is((select count(*)::int from public.confeitaria where markup_padrao = 0), 0, 'UPDATE do authenticated não alterou nenhuma confeitaria');
 select is((select count(*)::int from public.produto), 7, 'DELETE do authenticated não apagou nenhum produto (6 da A + 1 da B)');

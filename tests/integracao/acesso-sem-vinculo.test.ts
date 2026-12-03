@@ -30,9 +30,9 @@ const TABELAS = [
 ] as const;
 // Tabelas em que `authenticated` NÃO tem privilégio de DELETE (a matriz de grants de cada uma já foi fechada nas
 // migrations policies_*). Aqui a autenticada sem vínculo recebe 42501 do GRANT e não "0 linhas" do RLS: a causa
-// mais forte vence. Tabelas que ainda mantêm DELETE (custo_fixo, produto e receita_ingrediente, cuja composição a dona apaga: D4) seguem no caso "0 linhas".
+// mais forte vence. Só custo_fixo e receita_ingrediente mantêm DELETE (D4: a conta e a composição a dona apaga); nelas a resposta é "0 linhas" sem erro.
 // Ao fechar mais uma tabela, acrescente-a aqui (é apertar o teste, nunca afrouxar).
-const SEM_DELETE = ['confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco', 'receita', 'membro'] as const;
+const SEM_DELETE = ['confeitaria', 'categoria', 'ingrediente', 'ingrediente_preco', 'receita', 'produto', 'membro'] as const;
 const VIEWS = ['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'] as const;
 type Tabela = (typeof TABELAS)[number];
 type Filtro = Record<string, string>;
