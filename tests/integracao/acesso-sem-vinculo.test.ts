@@ -77,8 +77,12 @@ function linhaValida(t: Tabela): Record<string, unknown> {
     case 'categoria': return { confeitaria_id: A, nome: rotulo() };
     case 'ingrediente': return { confeitaria_id: A, nome: rotulo(), unidade: 'g' };
     case 'ingrediente_preco':
+      // Data FUTURA e única por chamada (agora + 1 dia + até ~11 dias aleatórios), por desenho (D6, plano 02-06):
+      // com data passada, o INSERT da autenticada sem vínculo seria recusado pela regra de vigente_desde (23514,
+      // trigger BEFORE) ANTES de chegar ao RLS, e o teste deixaria de provar o RLS (esperaríamos 42501 e viria
+      // outro erro). A data aleatória evita colidir com o unique (ingrediente_id, vigente_desde) entre chamadas.
       return { confeitaria_id: A, ingrediente_id: apoio.ingrediente, qtd_embalagem: 1, preco_embalagem: 0.01,
-        vigente_desde: new Date(Date.now() - Math.floor(Math.random() * 1e9)).toISOString() };
+        vigente_desde: new Date(Date.now() + 864e5 + Math.floor(Math.random() * 1e9)).toISOString() };
     case 'receita': return { confeitaria_id: A, nome: rotulo(), rendimento_informado: 10 };
     case 'receita_ingrediente':
       return { confeitaria_id: A, receita_id: apoio.receita, ingrediente_id: ingredienteSeed, quantidade: 1 };
