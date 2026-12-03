@@ -29,10 +29,10 @@ select plan(24);
 
 -- ---------------- META: o universo olhado não está vazio (controle de que os meta-testes não são vácuo) ----------------
 -- Sem este controle, um filtro errado (schema trocado, relkind errado) faria todo meta-teste
--- "passar" por não achar nada. >= 13 = 9 tabelas + 4 views da Fase 2 até aqui; só cresce.
+-- "passar" por não achar nada. >= 15 = 10 tabelas + 5 views da Fase 2 até aqui (o 02-06 trouxe o registro de correção e a view de impacto); só cresce.
 select cmp_ok(
   (select count(*)::int from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','v','m','p','f')),
-  '>=', 13, 'controle: o meta-teste enxerga as 9 tabelas e as 4 views de public (universo não vazio)');
+  '>=', 15, 'controle: o meta-teste enxerga as 10 tabelas e as 5 views de public (universo não vazio)');
 
 -- ---------------- META: visitante (anon) sem NENHUM privilégio (A2, D7) ----------------
 -- Tabela inteira OU qualquer coluna, em qualquer relação de public. Resultado esperado: vazio.
