@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: "Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto"
 status: executing
-stopped_at: Phase 02.1 planejada e aprovada (P1 com ajuste); N5 aprovada; executando
-last_updated: "2026-12-03T23:22:10.674Z"
+stopped_at: Completed 02.1-01-PLAN.md (B3, B5 e N5 commitados; próximo 02.1-02)
+last_updated: "2026-12-03T23:42:46.589Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 02.1 execution started
-state_head: 5d9a2326d0e97b052e5edd3cd762307b5a924e79
+state_head: 75fe389ada913d1960560622e459b14201da0804
 progress:
   total_phases: 11
   completed_phases: 3
   total_plans: 14
-  completed_plans: 11
+  completed_plans: 12
   percent: 27
 ---
 
@@ -32,8 +32,8 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 ## Current Position
 
 Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 02.1
+Plan: 2 of 3
+Status: Ready to execute
 Phase 1.2 mesclada na `main` (PR #1)
 Last activity: 2026-12-03 — Phase 02.1 execution started
 
@@ -67,6 +67,7 @@ Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de 
 | Phase 2 P07 | 45min | 2 tasks | 6 files |
 | Phase 02 P08 | 40min | 2 tasks | 3 files |
 | Phase 2 P09 | 30min | 3 tasks | 6 files |
+| Phase 02.1 P01 | 30min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,9 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 02]: 02-08: RESULTADO_GERAL do roteiro da nuvem cobre só a parte 2 (a parte 1 tem RESULTADO_PARTE1); a parte 2 termina sem rollback explícito para a última linha impressa ser o resultado
 - [Phase 02]: 02-08: mutação do plano em v_produto_preco não fica vermelha (as views de baixo são security_invoker e filtram pelo JOIN); substituída por mutações em v_custo_fixo_unitario e na cadeia de 3 views
 - [Phase 2]: 02-09: auditoria de atacante sem achado CRITICO/ALTO (2 MEDIOS: pg-meta sem chave na API local e limite de login nao observado; 3 BAIXOS); nada corrigido, decisao do Lukas
+- [Phase 02.1]: P1 aprovada com ajuste: º ª ’ – ! ? : entram na lista de permitidos do nome_curto; ° x e ÷ ficam fora; NBSP recusado (P4)
+- [Phase 02.1]: N5: índice único de nome nas 5 tabelas sobre lower(translate(nome, U+2019 e U+2013 para apóstrofo e hífen)); o texto digitado é guardado sem troca
+- [Phase 02.1]: B5: infinito barrado por CHECK para todos os papeis; teto de 1 ano so para authenticated no trigger INVOKER (now() nao cabe em CHECK)
 
 ### Pending Todos
 
@@ -116,8 +120,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-03T18:22:50.647Z
-Stopped at: Phase 02.1 planejada e verificada (plan-checker passed, 0 blockers/warnings)
-Resume: Lukas decide N5 (DECISOES, Pendências); depois `/gsd-execute-phase 02.1` com `GSD_SKIP_SCHEMA_CHECK=true`
+Last session: 2026-12-03T23:42:46.340Z
+Stopped at: Completed 02.1-01-PLAN.md (3 commits: 4f3dabf, c800c18, 75fe389; pgTAP Files=26 Tests=782; Vitest 206)
+Resume: executar o plano 02.1-02 (portão local e registros em DECISOES/ROADMAP/CLAUDE.md) com `GSD_SKIP_SCHEMA_CHECK=true`
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

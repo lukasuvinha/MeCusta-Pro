@@ -34,8 +34,8 @@
 
 ### Correções da auditoria 010 (Fase 2.1, inserida em 2026-12-03)
 
-- [ ] **SEC-11**: `nome_curto` aceita só uma lista de PERMITIDOS (sem emoji, sem invisíveis, sem homóglifos de outro alfabeto) e recusa espaços duplos (B3)
-- [ ] **SEC-12**: `vigente_desde` recusa `infinity`/`-infinity` e, para `authenticated`, datas mais de 1 ano à frente (B5)
+- [x] **SEC-11**: `nome_curto` aceita só uma lista de PERMITIDOS (sem emoji, sem invisíveis, sem homóglifos de outro alfabeto) e recusa espaços duplos (B3)
+- [x] **SEC-12**: `vigente_desde` recusa `infinity`/`-infinity` e, para `authenticated`, datas mais de 1 ano à frente (B5)
 
 ### App (Fase 3)
 
@@ -115,7 +115,7 @@
 | DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
 | SEC-AUD-01 | Phase 2 (era 1.1) | Complete |
 | SEC-01 … SEC-10 | Phase 2 | Complete (2026-12-03: `02-VERIFICATION.md` passed; auditoria 010 validada) |
-| SEC-11, SEC-12 | Phase 2.1 | Pending |
+| SEC-11, SEC-12 | Phase 2.1 | Complete (plano 02.1-01) |
 | APP-01 … APP-06 | Phase 3 | Pending |
 | AUTH-01 … AUTH-07 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |
