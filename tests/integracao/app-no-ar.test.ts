@@ -5,7 +5,7 @@
 // conforme o que sobrou de uma compilação antiga. Compilar custa alguns segundos e dá certeza.
 //
 // O nome da marca vem de src/config/marca.ts (CLAUDE.md: nunca escrever o nome solto em teste).
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { marca } from '../../src/config/marca';
 
@@ -31,7 +31,10 @@ async function esperarNoAr(): Promise<void> {
 beforeAll(async () => {
   execFileSync('npm', ['run', 'build'], { stdio: 'pipe', timeout: 120_000 });
   // Node direto (e não `npx`): o npx é um processo intermediário, e matá-lo deixaria o astro e o workerd órfãos.
-  servidor = spawn(process.execPath, ['node_modules/astro/bin/astro.mjs', 'preview', '--host', '127.0.0.1', '--port', String(PORTA)], {
+  // `--ignore-lock`: o Astro 7 detecta que roda sob um agente de IA e, por conta própria, joga o preview para segundo
+  // plano (deixando o processo órfão e guardando um "lock" por projeto). Com a flag ele roda em primeiro plano, sem
+  // lock: o comportamento é o mesmo na máquina do Lukas, no CI e aqui, e dois previews podem coexistir.
+  servidor = spawn(process.execPath, ['node_modules/astro/bin/astro.mjs', 'preview', '--ignore-lock', '--host', '127.0.0.1', '--port', String(PORTA)], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   servidor.stdout?.on('data', (d) => (saida += d));
@@ -40,10 +43,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(() => {
-  servidor?.kill('SIGTERM');
-  // O bin do Astro se relança como processo-filho com outro PID, que o kill acima não alcança. Encerramos pelo padrão
-  // da linha de comando (inclui a porta, então só atinge o NOSSO preview); o workerd, filho dele, termina junto.
-  spawnSync('pkill', ['-f', `astro.mjs preview.*--port ${PORTA}`]);
+  servidor?.kill('SIGTERM'); // em primeiro plano, o workerd (filho) termina junto com o astro
 });
 
 describe('app no ar (workerd)', () => {
