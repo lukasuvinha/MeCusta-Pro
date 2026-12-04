@@ -3,13 +3,13 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-03 (Fase 2.1 concluída localmente; relatório 012 escrito; auditoria 013 a seguir)
+**Atualizado:** 2026-12-03 (Fase 2.1 concluída localmente; relatório 012 e auditoria 013 escritos; aguardam a sua validação)
 
 - **Fase atual:** 2.1 — Correções da auditoria 010 (B3, B5 e N5), **concluída localmente** em 2026-12-03 (nada enviado ao GitHub, nada na nuvem).
   3 migrations novas (22 no total): `nome_curto_permitidos` (lista de permitidos + sem espaço duplo), `vigente_desde_finito_e_teto`
   (sem infinito; teto de 1 ano para a dona) e `nome_unico_equivalencia` (`’`/`'` e `–`/`-` contam como o mesmo nome). Suíte: pgTAP
   `Files=26, Tests=782, PASS`; Vitest 206 passed; registro de correção = 0; 9 mutações (M1 a M9) todas vistas vermelhas.
-  Relatório: `012-fase2.1-correcoes-auditoria-010.md`. **Auditoria `013-auditoria-fase2.1.md`: a seguir** (somente relato).
+  Relatório: `012-fase2.1-correcoes-auditoria-010.md`. **Auditoria `013-auditoria-fase2.1.md`: feita, nada corrigido, aguarda a sua validação:** nenhum achado CRÍTICO, ALTO ou MÉDIO; 2 BAIXOS (C1: `arquivado_em` aceita infinito; C2: `lower()` do banco da nuvem não verificado) e 7 INFO.
   A verificação do GSD da fase (`/gsd-verify-work` ou o verificador) ainda não rodou.
 - **Fase 2:** **concluída no GSD** em 2026-12-03 (`02-VERIFICATION.md`: passed 8/8; o verificador rodou `db reset` + `npm test`:
   pgTAP 688/688, Vitest 197/197, registro de correção = 0; 17 furos reabertos ficaram vermelhos). Os 2 avisos do GSD
