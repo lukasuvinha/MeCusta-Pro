@@ -93,9 +93,11 @@ select tests.sair();
 
 -- ---------------- ordem dos guardas: a Bia (dona da B) tentando na A ----------------
 -- O UPDATE da Bia nem enxerga a linha da A (o USING da policy filtra antes), então nada é alterado e
--- nenhum erro revela que a linha existe. O CHECK nem chega a rodar.
+-- nenhum erro revela que a linha existe. O payload é VÁLIDO (now()) de propósito: se fosse 'infinity' e o RLS
+-- abrisse, o CHECK barraria e o teste passaria pelo motivo errado (Armadilha do CLAUDE.md). Assim só o RLS
+-- protege a linha, e a asserção seguinte fica vermelha se ele falhar.
 select tests.autenticar_como('bbbbbbbb-0000-0000-0000-000000000001');
-select lives_ok($$ update public.ingrediente set arquivado_em = 'infinity' where id = '19000000-0000-0000-0000-000000000001' $$,
+select lives_ok($$ update public.ingrediente set arquivado_em = now() where id = '19000000-0000-0000-0000-000000000001' $$,
   'Bia: o UPDATE na linha da A não falha, mas também não acha linha (RLS filtra antes)');
 select tests.sair();
 select is((select arquivado_em from public.ingrediente where id = '19000000-0000-0000-0000-000000000001'), null::timestamptz,
