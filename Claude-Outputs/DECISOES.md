@@ -395,3 +395,20 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   ("Collaborators only"). Decidir se liga proteção da `main` e Dependabot — Lukas, antes de aceitar contribuição externa
   - **2026-12-03 (I3):** o Lukas vai proteger a `main` (exigir PR + CI verde) pelo GitHub; o Claude não mexe. Dependabot de
     segurança: sem decisão registrada ainda.
+
+## Fase 3: plano (2026-12-04)
+
+- **Q1 — CAPTCHA nativo do Supabase Auth (Turnstile) sempre ligado**, em modo gerenciado (`interaction-only`); o SSR mantém
+  contadores e espera e força o desafio visível a partir de 4 falhas. Ajusta o B2 (antes: CAPTCHA só a partir de 4 falhas, no SSR).
+  Motivo: a API do Auth é pública e o SSR sozinho não pega quem chama `/auth/v1/token` direto; o hook de verificação de senha
+  só existe no plano Team. Plano: `017-fase3-plano.md` — 2026-12-04
+- **Q5 (provedor de e-mail) e Q6 (domínio do app) adiadas para o plano 03-09** (deploy): o Lukas analisa os provedores e cria as
+  contas com calma; inclinação por `app.<DOMINIO>` (o domínio do MeCusta, para unificar site, cardápio e SaaS no futuro). A Fase 3
+  segue normalmente e **para antes de qualquer passo do 03-09 que dependa de e-mail ou domínio**. Sem e-mail configurado, a dona
+  piloto não usa o app em produção — 2026-12-04
+- **Q7 — OFL-1.1 entra na allowlist de licenças** (fontes `@fontsource`): não conflita com a AGPL nem com a dupla licença
+  proprietária futura (projeto 100% do Lukas; contribuições só com CLA) — 2026-12-04
+- **MFA TOTP opcional desde o 1º deploy** (pedido do Lukas): plano 03-06, `aal2` exigido no banco por policy restritiva para
+  quem ativar. Passkey opcional: **fase 3.1** (Q10, decidida), depois de fixar o domínio (o `rp_id` do passkey é o domínio) — 2026-12-04
+- **Q11 — GPL e AGPL saem da allowlist de licenças de dependências** (GPL-2.0-or-later, GPL-3.0-only/-or-later, AGPL-3.0-only/-or-later),
+  para proteger a dupla licença (AGPL + proprietária para cliente). Ficam permissivas, MPL-2.0, LGPL e OFL-1.1. Executado no 03-01 — 2026-12-04

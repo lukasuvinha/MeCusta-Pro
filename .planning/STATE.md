@@ -32,9 +32,9 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 3 — Esqueleto do app + 1º deploy
-Plan: Not started
-Status: Ready to plan
-Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 na PR #2 (aberta em 2026-12-04, aguardando o merge do Lukas)
+Plan: 9 planos escritos (03-01 a 03-09), nenhum executado
+Status: Planned, aguardando aprovação do Lukas (`Claude-Outputs/017-fase3-plano.md`, Q1–Q11). Q5 e Q6 adiadas para o 03-09: parar antes de passo que dependa de e-mail ou domínio
+Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-04 — Phase 02.1 complete, transitioned to Phase 3
 
 Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
@@ -127,6 +127,6 @@ None yet.
 
 Last session: 2026-12-04T00:05:26.576Z
 Stopped at: Phase 02.1 complete, ready to plan Phase 3
-Resume: o Lukas mescla a PR #2; depois, planejar a Fase 3 (`/gsd-discuss-phase 3`, com `GSD_SKIP_SCHEMA_CHECK=true`) numa branch nova a partir da `main`
+Resume: o Lukas aprova o plano da Fase 3 (Q1–Q11 do 017); depois, executar a partir do 03-01. Antes: planejar a Fase 3 (`/gsd-discuss-phase 3`, com `GSD_SKIP_SCHEMA_CHECK=true`) numa branch nova a partir da `main`
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

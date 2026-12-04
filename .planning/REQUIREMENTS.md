@@ -54,6 +54,7 @@
 - [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
 - [ ] **AUTH-05**: Ao atingir o limite, e-mail de aviso à dona
 - [ ] **AUTH-06**: Login certo zera os contadores
+- [ ] **AUTH-08**: MFA TOTP opcional desde o 1º deploy (pedido do Lukas, 2026-12-04); quem ativa só acessa dados com `aal2`, exigido no banco por policy restritiva. Passkey opcional: fase 3.1 (Q10, decidida em 2026-12-04)
 - [ ] **AUTH-07**: Camadas extras: regra de rate limit da Cloudflare na rota de login + limites nativos do Auth (MFA TOTP opcional, depois). Repetir o teste de logins errados na nuvem só com pedido do Lukas
 
 ### Cadastros (Fase 4)

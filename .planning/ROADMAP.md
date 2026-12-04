@@ -159,7 +159,7 @@ Plans:
 ### Phase 3: Esqueleto do app + 1º deploy
 **Goal**: App no ar com login/logout e a navegação de 4 destinos, no visual do MeCusta
 **Depends on**: Phase 2
-**Requirements**: APP-01, APP-02, APP-03, APP-04, APP-05, APP-06, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07
+**Requirements**: APP-01, APP-02, APP-03, APP-04, APP-05, APP-06, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, AUTH-07, AUTH-08
 **Estudo do Lukas**: sessão e cookies, SSR, variáveis de ambiente, deploy, limite de tentativas (janela deslizante), CAPTCHA, e-mail transacional
 **Success Criteria** (what must be TRUE):
   1. `src/styles/tokens.css` gerado de `Claude-Outputs/design-system/tokens.json` (claro/escuro) com fontes hospedadas no app
@@ -181,7 +181,20 @@ Plans:
      limites nativos do Auth. MFA TOTP opcional, depois. Teste de logins errados **na nuvem só com pedido do Lukas**
   9. **(B2)** Recuperação de senha e SMTP funcionando (e-mail real só na nuvem; local pelo Mailpit, religado com motivo D14)
   10. **(B4)** `jwt_expiry = 900` com renovação da sessão no servidor; token de antes do logout para de valer em até 15 min
-**Plans**: TBD
+  11. **(pedido de 2026-12-04)** MFA TOTP opcional; quem ativa só lê e grava dados com sessão `aal2` (policy restritiva no banco)
+**Plans**: 9 plans (ondas 1–9, sequenciais) — plano escrito em 2026-12-04, **aguardando aprovação do Lukas**
+(`Claude-Outputs/017-fase3-plano.md`, decisões Q1–Q11)
+
+Plans:
+- [ ] 03-01-PLAN.md — Astro 7 + Cloudflare + Svelte no workerd; marca.ts; tokens.css gerado com teste de contraste; fontes; Playwright no CI
+- [ ] 03-02-PLAN.md — sessão no servidor com cookie HttpOnly, middleware getClaims, /entrar e /sair, cabeçalhos, CSRF (B1, B4)
+- [ ] 03-03-PLAN.md — migration tentativa_login (interno) + funções de contagem, com ataques e mutação (B2)
+- [ ] 03-04-PLAN.md — login com contadores, Turnstile, espera e rate limit; CAPTCHA nativo do Auth (B2, Q1)
+- [ ] 03-05-PLAN.md — esqueci a senha, redefinição pelo servidor, Mailpit e aviso à dona (B2)
+- [ ] 03-06-PLAN.md — MFA TOTP opcional com aal2 exigido no banco por policy restritiva (AUTH-08)
+- [ ] 03-07-PLAN.md — navegação de 4 destinos, tema, capturas 390/768/1366 claro e escuro, axe, XSS na saída (A13)
+- [ ] 03-08-PLAN.md — [BLOCKING] verificação local, relatório 018 e auditoria de atacante 019
+- [ ] 03-09-PLAN.md — checklist de deploy (C2, A11, grants, B1 na nuvem), deploy guiado e documentação
 
 ### Phase 4: Cadastros
 **Goal**: Dona cadastra ingredientes (com histórico e correção de preço), receitas e composição pelo celular e pelo PC
