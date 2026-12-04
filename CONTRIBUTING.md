@@ -16,8 +16,9 @@ repositório (relato privado). Assim a falha é corrigida antes de ficar conheci
 ## Pull requests externos: ainda não são mesclados
 
 Pull requests de quem não é o autor **não serão mesclados enquanto não existir um CLA** (acordo de licença de
-contribuidor) assinado. Você pode abrir o PR para mostrar uma ideia, mas ele vai ficar parado até o CLA existir e
-ser assinado. Se a sua contribuição for pequena, uma issue descrevendo a mudança costuma ser mais útil.
+contribuidor) assinado. Por isso, hoje, o repositório só aceita **abrir** pull request de colaboradores (opção
+*Collaborators only* do GitHub): para propor uma mudança, abra uma issue descrevendo a ideia. Quando o CLA existir,
+essa restrição será revista.
 
 ### Por quê
 

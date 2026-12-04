@@ -7,12 +7,13 @@ select plan(8);
 
 select tables_are('public',
   array['confeitaria', 'ingrediente', 'ingrediente_preco', 'categoria', 'receita',
-        'receita_ingrediente', 'custo_fixo', 'produto'],
-  'schema public tem exatamente as 8 tabelas da Fase 1');
+        'receita_ingrediente', 'custo_fixo', 'produto', 'membro', 'ingrediente_preco_correcao'],
+  'schema public tem exatamente as 10 tabelas (8 da Fase 1 + membro + registro de correção de preço)');
 
 select views_are('public',
-  array['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco'],
-  'schema public tem exatamente as 4 views da Fase 1');
+  array['v_ingrediente_custo_atual', 'v_custo_fixo_unitario', 'v_receita_custo', 'v_produto_preco',
+        'v_ingrediente_impacto'],
+  'schema public tem exatamente as 5 views (4 da Fase 1 + impacto de correção de preço)');
 
 -- relkind 'r' = tabela comum; relrowsecurity = RLS ligado
 select is_empty(

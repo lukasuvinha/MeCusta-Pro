@@ -1,6 +1,7 @@
 # Claude-Outputs/ (planejamento, relatórios e auditorias) é VERSIONADO e PÚBLICO de propósito: mostra o método
-# de desenvolvimento. Por isso nada de IP real, IPv6, localização, dado pessoal ou segredo nele (ver CLAUDE.md,
-# "Armadilhas conhecidas"). Decisão de 2026-12-02 (DECISOES). A linha antiga de ignorar foi removida.
+# de desenvolvimento com IA e leva o contexto do projeto entre estações de trabalho. É PERMANENTE: não volta a ser
+# ignorado. Por isso nada de IP real, IPv6, localização, dado pessoal ou segredo nele (ver CLAUDE.md,
+# "Armadilhas conhecidas"). Decisões de 2026-12-02 e 2026-12-03 (DECISOES). A linha antiga de ignorar foi removida.
 
 # Segredos: qualquer .env fica fora do git, exceto o modelo com campos vazios
 .env*

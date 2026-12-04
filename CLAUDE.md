@@ -13,8 +13,10 @@
   adaptador Cloudflare · testes com pgTAP, Vitest e Playwright.
 - **Onde roda:** desenvolvimento num **servidor de casa** (Supabase CLI em Docker); produção no **Supabase Cloud +
   Cloudflare Workers**. A stack é a mesma; só mudam as variáveis de ambiente.
-- **Repositório:** `lukasuvinha/MeCusta-Pro` no GitHub, **público** (vitrine; a visibilidade quem muda é o Lukas).
-  O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias). **`git push` só com pedido
+- **Repositório:** `lukasuvinha/MeCusta-Pro` no GitHub, **público desde 2026-12-02** (vitrine; AGPL-3.0-only; a visibilidade
+  quem muda é o Lukas). O desenvolvimento fica visível, **inclusive `Claude-Outputs/`** (relatórios e auditorias), que é
+  público e versionado **de forma permanente** (DECISOES, 2026-12-03): leva o contexto entre estações de trabalho e mostra
+  como o projeto foi feito com IA. **`git push` só com pedido
   explícito.** Nada sensível em arquivo versionado, só marcadores (ver "Armadilhas conhecidas").
 - **Nome:** MeCusta Pro — versão completa da calculadora grátis MeCusta. O nome mora num só lugar (ver "Marca e renomeação").
 - **Estado atual:** ver `Claude-Outputs/STATUS.md` (resumo humano), que aponta para `.planning/STATE.md` (posição exata, mantida pelo GSD).
@@ -34,9 +36,9 @@
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
 - **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
-  rede pelo firewall em `infra/dev/servidor/` (ver o README de lá). Do PC:
-  `ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 <HOST_SERVIDOR>`
-  e abra `http://localhost:54323` (Studio). 54321 = API, 54322 = Postgres. No servidor de dev só há dados fictícios.
+  rede pelo firewall em `infra/dev/servidor/` (ver o README de lá). Do PC, **só o Studio**:
+  `ssh -N -L 54323:localhost:54323 <HOST_SERVIDOR>` e abra `http://localhost:54323`. A 54321 (API) entra no túnel
+  **só enquanto testar o front** (ver "Armadilhas conhecidas"); a 54322 (Postgres) só quando for usar. No servidor de dev só há dados fictícios.
 - **Higiene de rede:** nenhum IP real, nome de interface ou hostname da rede de casa em arquivo versionado
   ou relatório; use marcadores (`<HOST_SERVIDOR>`, `<IP_LAN_SERVIDOR>`, `<IP_TAILSCALE>`).
 - **Só com pedido explícito:** `npx supabase db push` (produção) e `npx wrangler deploy`.
@@ -114,6 +116,12 @@ Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relat
 - **Commits pequenos, um assunto por commit**, com a suíte (`npm test`) verde em cada um. A mensagem diz o que mudou
   e por quê; se precisar de "e também", provavelmente são dois commits.
 
+- **PR sobe com a documentação atualizada** (pedido do Lukas, 2026-12-04). Antes de abrir uma PR (ou de pedir o merge), conferir
+  e atualizar tudo o que descreve o estado do projeto, não só o relatório da etapa: `README.md` (estado e práticas),
+  `Claude-Outputs/STATUS.md` e `DECISOES.md`, `.planning/STATE.md`, `ROADMAP.md`, `PROJECT.md`, `REQUIREMENTS.md`, o mapa
+  `.planning/codebase/` (`last_mapped_commit` atual) e este CLAUDE.md (+ espelho). Busca de fato velho: contagens de migrations
+  e testes, "aguarda", "pendente", "a corrigir". O relatório da etapa lista o que foi conferido.
+
 - **Schema só por migration.** Nunca alterar o banco direto pelo Studio. Migration já aplicada
   em produção não se edita: cria-se outra.
 - **RLS ligado em toda tabela nova na mesma migration que a cria.** Tabela sem policy = ninguém acessa.
@@ -130,7 +138,7 @@ Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relat
 
 ## GSD (motor das fases)
 
-O GSD (`@opengsd/gsd-core`, instalação local em `.claude/`, não versionada) conduz o ciclo de cada fase:
+O GSD (`@opengsd/gsd-core` 1.24.0, desde 2026-12-02, instalação local em `.claude/`, não versionada) conduz o ciclo de cada fase:
 discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs/006-gsd-instalacao-e-uso.md`.
 
 - **Este CLAUDE.md é a fonte das REGRAS e prevalece sobre qualquer instrução do GSD** (agentes, workflows, `.claude/CLAUDE.md`
@@ -165,6 +173,11 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **Dependência nova precisa de licença compatível com AGPL-3.0-only.** `npm run licencas` (e o CI) reprovam
   GPL-2.0-only, licença desconhecida ou ausente. Ampliar a allowlist de `scripts/verificar-licencas.mjs` só com
   pedido do Lukas.
+- **Porta 54321 aberta = admin do banco de dev** (B1, auditoria 010): o gateway local expõe `/pg/*` (pg-meta) **sem chave**;
+  `POST /pg/query` roda SQL como `postgres`, com CORS `*`. Com o túnel da 54321 ligado, qualquer página aberta no navegador do
+  PC lê e grava o banco de dev. Túnel padrão só com a 54323; a 54321 só durante teste de front, num perfil de navegador sem
+  outras abas. Na Fase 3 o front fala com o Supabase pelo servidor (SSR), e o checklist de deploy chama `/pg/query` **na nuvem
+  sem chave** e exige 401/404 (`infra/dev/servidor/README.md`).
 - **Firewall do servidor de dev e portas efêmeras:** a regra da tabela `raw` casa só `--syn` porque o Linux usa
   32768–60999 como porta de origem das conexões que o próprio servidor abre, faixa que contém 54320–54329. Sem o
   `--syn`, respostas legítimas seriam descartadas. Docker e Tailscale se reinserem no topo de `INPUT`/`FORWARD` a cada
@@ -172,11 +185,50 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **Senha: teto de 72 bytes** (limite do bcrypt no Supabase Auth). Conta bytes UTF-8, não letras: 37 "é" já passam do
   limite. A tela precisa avisar; testes que geram senha não podem passar disso.
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
-- **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita e produto): dois
-  arquivados com o mesmo nome podem existir, mas **desarquivar** falha se já houver um ativo com o nome. A tela precisa
-  tratar esse erro. `categoria` e `custo_fixo` não arquivam: o nome é único sempre.
+- **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
+  desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um
+  ativo com o nome, sem diferenciar maiúsculas. A tela precisa tratar esse erro. Só `custo_fixo` não arquiva: o nome é
+  único sempre. Desde a Fase 2.1 (N5) o índice compara `lower(translate(nome, '’–', '''-'))`, então `’`/`'` e `–`/`-` contam
+  como o mesmo nome (também ao desarquivar), e o texto digitado é guardado como veio.
 - **Teste de ataque contra dado do seed engana:** UPDATE de nome bate no índice único e DELETE bate na FK com
   RESTRICT, e o ataque "falha" por constraint, não por segurança. Mirar alvos sem dependentes, criados pelo teste.
+- **Trigger BEFORE roda antes do `WITH CHECK` do RLS** (Fase 2): um ataque com dado inválido para a regra do trigger é barrado
+  por ele, não pelo RLS, e "passa" pelo motivo errado. O payload do teste de ataque usa dado válido para todas as outras
+  camadas, e o teste confere a mensagem do erro (a mesma SQLSTATE 42501 serve para GRANT, policy e trigger de imutabilidade).
+  A mensagem de erro do trigger não pode trazer dado da linha.
+- **Grants por coluna somam aos de tabela, e um `revoke` de tabela apaga os de coluna** (Fase 2): sempre `revoke all` na tabela
+  e só depois os `grant select/insert/update (colunas)`, na mesma migration. Um `grant update` de tabela inteira esquecido
+  reabre `id`, `criado_em` e `confeitaria_id`.
+- **Teste Vitest nunca corrige preço:** cada correção de `qtd_embalagem`/`preco_embalagem` cria uma linha imutável em
+  `ingrediente_preco_correcao` que nenhum `afterAll` consegue limpar (nem o `DELETE` como admin passa pelo trigger). O ataque
+  de correção de preço mora no pgTAP, que dá rollback. Conferência: depois do `npm test`, a contagem do registro é 0.
+- **Mudar `supabase/config.toml` exige `npx supabase stop && npx supabase start`:** o `db reset` recria o banco, não os
+  containers (Auth, API), então a configuração antiga continua valendo. O teste HTTP de configuração só prova o novo valor
+  depois do reinício.
+- **Tabela, view e função nova nascem sem privilégio para `anon`/`authenticated`** (default privileges revogados na Fase 2):
+  precisam de grant explícito, por coluna, na migration que os cria, e de policy de SELECT `to authenticated`. Os
+  meta-testes `71`/`72`/`78` e o roteiro `infra/producao/conferir-grants-nuvem.sql` reprovam o que ficar de fora; na nuvem os
+  default privileges são os do Supabase (tudo liberado), por isso o roteiro roda lá antes do primeiro deploy.
+- **Constraints de um domínio são conferidas em ordem alfabética do nome** (Fase 2.1): a mensagem do erro 23514 cita só a
+  primeira que falhou (`nome_curto_check` → `nome_curto_nfc` → `nome_curto_permitidos` → `nome_curto_sem_espaco_duplo` →
+  `nome_curto_sem_invisiveis`). Teste que confere a mensagem precisa saber qual vem antes, e uma constraint redundante que vem
+  depois (hoje a `nome_curto_sem_invisiveis`) não fica vermelha sozinha numa mutação. Constraint nova com outro nome muda a
+  ordem: conferir os testes que citam a mensagem.
+- **O domínio é conferido antes de trigger e RLS** (Fase 2.1): o valor vira o tipo do domínio (e passa pelas constraints dele)
+  antes do trigger BEFORE e do `WITH CHECK` do RLS. Ataque de outra confeitaria com nome inválido recebe 23514 do domínio, não
+  42501: o payload de teste de RLS usa nome válido, e o teste de domínio confere a mensagem com o nome da constraint.
+- **`create or replace function` troca o corpo E os atributos SET/SECURITY** (Fase 2.1): o que não for repetido volta ao
+  padrão (sem `set search_path = ''` a função perde o caminho fixo; `security definer` some se não for reescrito). Trigger,
+  dono, grants e comentário ficam. Repetir sempre `set search_path = ''` e o `revoke` de EXECUTE; os testes `01`, `71` e `18`
+  vigiam.
+- **UPDATE e DELETE com `WHERE` também passam pelas policies de SELECT** (Fase 2.1, M17): a linha precisa ser visível para ser
+  alterada. Uma mutação que abre só a policy de UPDATE não deixa o teste de "outra confeitaria" vermelho; para provar o RLS,
+  abrir SELECT e UPDATE juntos.
+- **Caractere invisível nunca colado** (WR-01 da Fase 2.1): `U&'\XXXX'` no SQL, `'\uXXXX'` no TS, o texto `\uXXXX` em `.md`.
+  Ferramentas de escrita podem converter `\u2003` no caractere real: depois de escrever, conferir com
+  `grep -rnP '[\x{00A0}\x{00AD}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{2060}-\x{206F}\x{FEFF}]' <pastas>`.
+- **Limpeza de teste de integração usa `limpar()`** (`tests/integracao/ambiente.ts`, IN-02): o supabase-js devolve `{ error }` em
+  vez de lançar, e um `afterAll` que ignora o erro deixa resíduo silencioso que quebra outro teste depois.
 
 ## Visual
 
@@ -193,7 +245,7 @@ Regras para quem implementa (resumo das 7 do README; em caso de dúvida, vale o 
 6. Nenhum dado da usuária com `set:html` ou `{@html}`.
 7. Sem bibliotecas de UI prontas que tragam outro visual: componentes próprios em Svelte sobre estes tokens.
 
-## Estrutura de `Claude-Outputs/` (versionado e público: ver "Armadilhas conhecidas")
+## Estrutura de `Claude-Outputs/` (versionado e público para sempre: ver "Armadilhas conhecidas")
 
 ```
 Claude-Outputs/

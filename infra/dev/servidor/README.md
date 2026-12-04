@@ -96,12 +96,46 @@ restaurá-las no boot conflita com o próprio Docker.
 
 ## Acessar o Studio de outro computador (túnel SSH)
 
+**Padrão: túnel só com a 54323 (Studio).** O Studio fala com o banco por dentro da rede do Docker, então não
+precisa de mais nada:
+
 ```bash
-ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 -L 54322:localhost:54322 <HOST_SERVIDOR>
+ssh -N -L 54323:localhost:54323 <HOST_SERVIDOR>
 ```
 
-Abra `http://localhost:54323` no navegador. 54321 = API, 54322 = Postgres (DBeaver/psql). `-N` = só túnel,
-sem shell. O tráfego vai cifrado pelo SSH e chega ao servidor pela loopback, que a regra libera.
+Abra `http://localhost:54323` no navegador. `-N` = só túnel, sem shell. O tráfego vai cifrado pelo SSH e chega
+ao servidor pela loopback, que a regra libera.
+
+### Porta 54321 aberta = admin do banco de dev
+
+A 54321 é o gateway da API local (Kong). Além do PostgREST, ele expõe a rota `/pg/*` do **pg-meta** (o serviço que
+o Studio usa) **sem exigir chave nenhuma**: `POST /pg/query` executa SQL como `postgres` (lê tudo, ignora o RLS,
+escreve nas tabelas), e a resposta vem com CORS `*`. As chaves locais (`anon`, `service_role`) também são as padrão,
+iguais em toda instalação. Consequência: **enquanto o túnel com a 54321 estiver ligado no seu PC, qualquer página
+aberta no navegador desse PC consegue ler e gravar o banco de dev** (achado B1 da auditoria `Claude-Outputs/010-auditoria-fase2.md`).
+
+Regras (decisão do Lukas, 2026-12-03, `Claude-Outputs/DECISOES.md`):
+
+- A 54321 só entra no túnel **enquanto estiver testando o front**, e sai assim que o teste acabar.
+- Nesse período, usar um perfil de navegador sem outras abas nem extensões.
+- A 54322 (Postgres direto, para DBeaver/psql) segue a mesma ideia: só quando for usar.
+- A partir da Fase 3 o front fala com o Supabase **pelo servidor** (Astro SSR); o navegador não precisa da 54321.
+
+```bash
+# só durante um teste de front, e por pouco tempo:
+ssh -N -L 54323:localhost:54323 -L 54321:localhost:54321 <HOST_SERVIDOR>
+```
+
+Para conferir o risco você mesmo (somente leitura, no servidor ou com o túnel da 54321 ligado):
+
+```bash
+curl -s -X POST http://127.0.0.1:54321/pg/query -H 'Content-Type: application/json' \
+  -d '{"query":"select current_user"}'          # hoje responde [{"current_user":"postgres"}]
+```
+
+**Única barreira para a rede:** o firewall desta pasta. O CLI do Supabase publica 54321–54323 em todas as interfaces
+e o `config.toml` não oferece opção de publicar só em loopback. Se o firewall cair, a API (e o pg-meta) fica aberta
+para a LAN e a tailnet. Por isso, depois de qualquer reinício do Docker ou do servidor, rode o `status` (seção "Testar").
 
 ## Desfazer
 
@@ -119,3 +153,5 @@ Para desligar só por agora, sem desinstalar: `sudo /usr/local/sbin/supabase-loc
   deixa de existir e o `aplicar` para com erro **antes** de mexer em qualquer regra. Nesse caso o script precisa ser revisto.
 - Se as portas do Supabase local mudarem em `supabase/config.toml`, atualize `PORTAS` no script.
 - Só TCP. O Supabase local não publica portas UDP.
+- O firewall protege contra a **rede**, não contra o **seu próprio navegador**: o túnel SSH entrega a porta na
+  loopback do seu PC, onde qualquer página aberta a alcança. Daí a regra "54321 só ao testar o front" acima.

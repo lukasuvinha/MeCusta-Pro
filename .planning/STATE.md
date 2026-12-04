@@ -1,13 +1,21 @@
 ---
-gsd_state_version: '1.0'
+gsd_state_version: "1.0"
+current_phase: 3
+current_phase_name: Esqueleto do app + 1º deploy
 status: planning
+stopped_at: Phase 02.1 complete, ready to plan Phase 3
+last_updated: "2026-12-04T14:49:45.350Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 02.1 complete, transitioned to Phase 3
+state_head: 3fd94e1b21aede62f2bb5127b5471f25037106be
 progress:
-  total_phases: 10
-  completed_phases: 0
-  total_plans: 1
-  completed_plans: 1
-  percent: 0
+  total_phases: 11
+  completed_phases: 4
+  total_plans: 15
+  completed_plans: 15
+  percent: 36
 ---
+
 <!-- STATE-MD-SCHEMA:END:frontmatter -->
 
 # Project State
@@ -16,24 +24,25 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-02)
+See: .planning/PROJECT.md (updated 2026-12-04)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 1 — Fundação do banco (executada; aguarda validação da auditoria)
+**Current focus:** Phase 02.1 — Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto
 
 ## Current Position
 
-Phase: 1 of 10 (Fundação do banco)
-Plan: 1 of 1 in current phase
-Status: Phase complete — aguardando verificação humana (validar `Claude-Outputs/004-auditoria-fase1.md`)
-Last activity: 2026-12-02 — Phase 1.2 executada na branch `test/integracao` (licença, CONTRIBUTING, integração pgTAP + HTTP, CI; `Claude-Outputs/009`); sem push
+Phase: 3 — Esqueleto do app + 1º deploy
+Plan: Not started
+Status: Ready to plan
+Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 na PR #2 (aberta em 2026-12-04, aguardando o merge do Lukas)
+Last activity: 2026-12-04 — Phase 02.1 complete, transitioned to Phase 3
 
-Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase 1 conta quando a verificação passar)
+Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1 (importado, executado antes do GSD)
+- Total plans completed: 14 (importado, executado antes do GSD)
 - Average duration: -
 - Total execution time: -
 
@@ -42,8 +51,27 @@ Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1 | 1 | - | - |
+| 2 | 9 | - | - |
+| 02.1 | 4 | - | - |
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 02 P01 | 9 min | 2 tasks | 6 files |
+| Phase 02 P02 | 9 min | 2 tasks | 4 files |
+| Phase 02 P03 | 20 min | 2 tasks | 6 files |
+| Phase 02 P04 | 25min | 2 tasks | 5 files |
+| Phase 2 P05 | 30min | 2 tasks | 8 files |
+| Phase 02 P06 | 70min | 3 tasks | 9 files |
+| Phase 2 P07 | 45min | 2 tasks | 6 files |
+| Phase 02 P08 | 40min | 2 tasks | 3 files |
+| Phase 2 P09 | 30min | 3 tasks | 6 files |
+| Phase 02.1 P01 | 30min | 3 tasks | 10 files |
+| Phase 02.1 P02 | 8min | 2 tasks | 4 files |
+| Phase 02.1 P03 | n/c | 2 tasks | 3 files |
+| Phase 02.1 P04 | n/c | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -52,17 +80,43 @@ Progress: [░░░░░░░░░░] 0% (0 de 10 fases concluídas; a Fase
 Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo trabalho:
 
 - [Phase 2]: D1–D16 aprovadas em 2026-12-02; D4, D5, D9, D14 ajustadas (ver `005-fase2-plano.md` §0)
+- [Phase 2]: planos 02-01 a 02-09 aprovados em 2026-12-02: OQ1 (função do registro no schema `interno`, fora de public), OQ2 (U+00AD e U+3164 recusados, NBSP aceito; em 2026-12-03 U+2800 também passou a ser recusado), OQ6 (smoke HTTP "Ana logada lê a A")
+- [Phase 1.1]: absorvida pela Phase 2 em 2026-12-02 (A1–A10 corrigidos lá; evita retrabalho nas mesmas tabelas)
+- [Auditoria 004]: A11 → checklist de deploy da Fase 3; A12 observar (CONCERNS); A13 → saída na Fase 3+ e CSV na Fase 8
 - [Processo]: GSD é o motor das fases; `CLAUDE.md` da raiz prevalece; `commit_docs: false`
+- [Phase 02]: 02-01: schema tests (helpers criar_usuaria/autenticar_como/sair) criado fora de transação em 000-setup.sql persiste entre arquivos no CLI 3.2.0 (Suposição A1 confirmada)
+- [Phase 02]: 02-01: FK com RESTRICT é reportada pelo Postgres como 23503 (não 23001); testes de RESTRICT esperam 23503
+- [Phase 02]: 02-02: grants_base: anon sem nenhum privilégio, authenticated sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, views só SELECT, default privileges fechados; service_role intocado — A1/A2/A7/A8 da auditoria 004; o RLS não cobre TRUNCATE nem LOCK, só o privilégio
+- [Phase 02]: 02-02: meta A8 escopado às SECURITY DEFINER donas de postgres (qualquer schema), pois supabase_functions tem uma legítima executável pela API — o escopo literal 'qualquer schema' falharia por função gerenciada pelo Supabase
+- [Phase 02]: 02-02: resíduo para a auditoria 02-09: custo_fixo e receita_ingrediente mantêm DELETE de tabela (D4) e seguem trancáveis por LOCK TABLE via conexão SQL direta como authenticated — PostgREST não expõe LOCK; LOCK ACCESS EXCLUSIVE no PG17 exige UPDATE/DELETE/TRUNCATE/MAINTAIN de tabela
+- [Phase 02]: 02-03: confeitaria sem INSERT/DELETE para authenticated (D3) e UPDATE só em 5 colunas (D7); policy compara o próprio id com membro; categoria arquiva com índice único parcial (D4)
+- [Phase 02]: 02-03: teste de 42501 de GRANT confere a mensagem 'permission denied for table ...', pois a policy também dá 42501; UPDATE permissivo sozinho não vaza (precisa do SELECT)
+- [Phase 02]: 02-04: preço de ingrediente editável só em qtd_embalagem e preco_embalagem; vigente_desde e ingrediente_id estruturais; sem DELETE (D5, decisão 9)
+- [Phase 02]: 02-04: categoria e receita só arquivam (sem DELETE); composição (receita_ingrediente) é a única com DELETE e só edita quantidade (D4)
+- [Phase 2]: 02-05: custo_fixo apaga (nada aponta para ele) e produto so arquiva; produto.receita_id so no INSERT (decisao 9); meta-testes 72 e 78 vigiam policies, grants e isolamento de toda tabela futura
+- [Phase 02]: 02-06: funcao SECURITY DEFINER do registro de correcao em schema interno (OQ1); imutabilidade por trigger; limite aceito: o dono postgres pode desligar o trigger (T-02-33)
+- [Phase 2]: 02-07: nome_curto recusa NFD e invisíveis (U+00AD, 200B-200F, 2028-202F, 2060-206F, 2800, 3164, FEFF) no domínio; NBSP aceito e caracterizado
+- [Phase 2]: 02-07: config.toml fecha cadastro (enable_signup=false), senha mínima 12 com teto de 72 bytes, reautenticação, GraphQL fora de [api] schemas, smtp/s3/vector desligados; cada serviço ligado com Ligado (D14)
+- [Phase 02]: 02-08: RESULTADO_GERAL do roteiro da nuvem cobre só a parte 2 (a parte 1 tem RESULTADO_PARTE1); a parte 2 termina sem rollback explícito para a última linha impressa ser o resultado
+- [Phase 02]: 02-08: mutação do plano em v_produto_preco não fica vermelha (as views de baixo são security_invoker e filtram pelo JOIN); substituída por mutações em v_custo_fixo_unitario e na cadeia de 3 views
+- [Phase 2]: 02-09: auditoria de atacante sem achado CRITICO/ALTO (2 MEDIOS: pg-meta sem chave na API local e limite de login nao observado; 3 BAIXOS); nada corrigido, decisao do Lukas
+- [Phase 02.1]: P1 aprovada com ajuste: º ª ’ – ! ? : entram na lista de permitidos do nome_curto; ° x e ÷ ficam fora; NBSP recusado (P4)
+- [Phase 02.1]: N5: índice único de nome nas 5 tabelas sobre lower(translate(nome, U+2019 e U+2013 para apóstrofo e hífen)); o texto digitado é guardado sem troca
+- [Phase 02.1]: B5: infinito barrado por CHECK para todos os papeis; teto de 1 ano so para authenticated no trigger INVOKER (now() nao cabe em CHECK)
+- [Phase 02.1]: C1 (auditoria 013): arquivado_em com CHECK isfinite nas 4 tabelas que arquivam, para todos os papéis; sem teto de data (decisão de 2026-12-04)
 
 ### Pending Todos
 
-- Lukas: validar a auditoria A1–A13 e decidir o que entra na Phase 1.1 × Phase 2
+- 2026-12-04: auditoria 013 e revisão de código validadas pelo Lukas; plano 02.1-04 executado (C1: CHECK isfinite em arquivado_em nas 4 tabelas; WR-01, IN-01 a IN-03 corrigidos; C2 no checklist de deploy da Fase 3); verificação passed 12/12; Fase 2.1 fechada com `phase.complete`. validate/secure pulados por decisão (a 013 cobre)
+- Feito em 2026-12-03: auditoria 010 validada (DECISOES); `/gsd-map-codebase` (carimbo 46a13da); Phase 2 fechada no GSD
+- Phase 2 fechou com 2 avisos do GSD (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`): pulados por decisão do Lukas em 2026-12-03 (a auditoria 010 cobriu)
+- Push dos commits do 02-08/02-09 e desta etapa: só com pedido do Lukas
 - Lukas: atualizar o Node do sistema para 24 (projeto já declara `.nvmrc` = 24 e `engines`)
 
 ### Blockers/Concerns
 
 - Firewall do servidor: restart do Docker e Studio pelo túnel SSH ainda não testados
-- Publicação: histórico limpo enviado por force push, só a `main` no GitHub (`Claude-Outputs/008`); falta o Lukas ligar visibilidade pública, Secret scanning e Push protection
+- Publicação: resolvido. Repo público desde 2026-12-02 (`Claude-Outputs/008`); Secret scanning, Push protection e "Collaborators only" ligados (conferido em 2026-12-03). Em aberto (decisão do Lukas): proteção da `main` e Dependabot security updates, hoje desligados
 - Projeto e GSD pedem Node ≥ 24; o servidor ainda tem Node 22 / npm 9.2 (funciona hoje, `npm install` vai avisar EBADENGINE)
 
 ## Deferred Items
@@ -71,6 +125,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-02
-Stopped at: Phase 1.2 executada (human_needed: push + 1ª execução do CI); depois validar auditoria 004 → Phase 1.1
-Resume file: Claude-Outputs/006-gsd-instalacao-e-uso.md
+Last session: 2026-12-04T00:05:26.576Z
+Stopped at: Phase 02.1 complete, ready to plan Phase 3
+Resume: o Lukas mescla a PR #2; depois, planejar a Fase 3 (`/gsd-discuss-phase 3`, com `GSD_SKIP_SCHEMA_CHECK=true`) numa branch nova a partir da `main`
+Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
+Resume file: None

@@ -7,8 +7,8 @@
 - **O app substitui a planilha de precificação da <CONFEITARIA-PILOTO>**, mantendo a lógica dela — a planilha funciona e é o gabarito — 2026-12-01
 - **Feito para o <USUARIO>, projetado como produto** (padrão profissional, podendo ser vendido ou só ficar como vitrine) — é a referência real de uso e também um portfólio — 2026-12-01
 - ~~**Repositório público no GitHub** — vitrine do trabalho; por isso nenhum segredo no código e README de produto — 2026-12-01~~ → substituída em 2026-12-01 (abaixo)
-- **Repositório privado no GitHub por enquanto; público (vitrine) só quando o Lukas decidir abrir** — com o repo privado dá para versionar o planejamento (`Claude-Outputs/`) e o Claude Desktop/backup acessarem tudo pelo git; a regra de nenhum segredo no código e o README de produto continuam valendo, para que abrir seja só uma checagem — 2026-12-01
-- **`Claude-Outputs/` versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir** — planejamento e relatórios são internos e não fazem parte da vitrine — 2026-12-01
+- ~~**Repositório privado no GitHub por enquanto; público (vitrine) só quando o Lukas decidir abrir** — com o repo privado dá para versionar o planejamento (`Claude-Outputs/`) e o Claude Desktop/backup acessarem tudo pelo git; a regra de nenhum segredo no código e o README de produto continuam valendo, para que abrir seja só uma checagem — 2026-12-01~~ → substituída em 2026-12-02: repositório público (ver "Processo e ferramentas")
+- ~~**`Claude-Outputs/` versionado enquanto o repo for privado; volta ao `.gitignore` antes de abrir** — planejamento e relatórios são internos e não fazem parte da vitrine — 2026-12-01~~ → substituída em 2026-12-02 (desenvolvimento visível) e tornada permanente em 2026-12-03 (ver "Processo e ferramentas")
 - **Só confeitaria no MVP**; outros nichos depois — mesmo critério usado no cardápio — 2026-12-01
 - **Fora do MVP:** estoque, encomendas, clientes, pagamentos, multiusuário por confeitaria, offline completo — manter o escopo pequeno — 2026-12-01
 - **Objetivo nº 1 é aprender** (SQL/Postgres/segurança); as Fases 1–2 são o próprio roteiro de estudo de banco — "build to learn" antes de "build to earn" — 2026-12-01
@@ -98,6 +98,21 @@
 - **Credenciais diferentes por ambiente** — o Supabase local usa senha e chaves padrão públicas (iguais em toda instalação); a produção usa as do Supabase Cloud, guardadas só em `.env`/secrets — 2026-12-01
 - **Portas do Supabase local (54320–54329) fechadas para a LAN e o Tailscale**, por regra de firewall no servidor (`raw/PREROUTING` IPv4 e IPv6 + `DOCKER-USER`; v2, em `infra/dev/servidor/`); acesso de outro PC só por túnel SSH — o Docker publica em todas as interfaces e passa por cima do UFW, e com credenciais públicas isso seria um banco aberto na rede — 2026-12-01
 - **No servidor só dados fictícios** (seed); nunca dados reais do <USUARIO> no ambiente de desenvolvimento — 2026-12-01
+- **Auditoria 004 validada pelo Lukas; Fase 1.1 absorvida pela Fase 2** — A1–A10 são corrigidos dentro da Fase 2 (já cobertos
+  por D1–D7 e D13; A8 por D1, sem `SECURITY DEFINER`), cada um com o teste do ataque antes. Motivo: evitar retrabalho nas
+  mesmas tabelas, grants e policies que a Fase 2 cria. A Fase 1 passa a verificada — 2026-12-02
+- **A11** (seed com UUIDs fixos) → checklist de deploy da Fase 3: nunca `db push --include-seed` — 2026-12-02
+- **A12** (views recalculam tudo) → só observar, registrado em `.planning/codebase/CONCERNS.md` — 2026-12-02
+- **A13** (`<script>` e fórmula aceitos nos nomes) → o banco guarda como veio; proteção na saída (Fase 3+: sem `set:html`/`{@html}`;
+  Fase 8: CSV neutraliza `= + - @`). Os testes de front usam exatamente `<script>alert(1)</script>` e `=HYPERLINK("http://x")` — 2026-12-02
+  - **Ajuste da Fase 2.1 (a decisão acima continua, mas a forma de testar muda):** desde a Fase 2.1 o `nome_curto` recusa os
+    dois payloads (`<`, `>`, `=`, `"`, `;` e `@` ficam fora da lista de permitidos; nem o admin consegue gravar). Os testes de
+    front (Fase 3+) os injetam no componente (props) ou os gravam num campo `texto_longo` (observações), que não tem lista de
+    permitidos. A proteção na saída continua obrigatória. `+` e `-` seguem permitidos no nome, então um nome válido como `-2+3`
+    ainda chega ao CSV e a Fase 8 precisa neutralizá-lo. Redação nova no `.planning/ROADMAP.md` (Fase 3, critério 6; Fase 8,
+    critério 1) — 2026-12-03
+- **Grants no Supabase Cloud** (item "não consegui testar" do 004): o plano da Fase 2 inclui um roteiro de conferência de
+  A1/A2/A7 na nuvem; execução antes do 1º `db push` (Fase 3) — 2026-12-02
 
 ## Visual
 - **Celular e PC são igualmente importantes** — o <USUARIO> usa os dois — 2026-12-01
@@ -157,8 +172,201 @@
   mesclado (`CONTRIBUTING.md`, template de PR) — 2026-12-02
 - **DCO sozinho não basta** — o `Signed-off-by` só atesta o direito de enviar o código sob a licença do projeto
   (AGPL); não dá ao autor direito de relicenciar o código de terceiros sob licença comercial — 2026-12-02
+- **`Claude-Outputs/` fica público e versionado PERMANENTEMENTE** (não volta ao `.gitignore`, nem antes nem depois de
+  qualquer marco). Motivos: (1) levar o contexto inteiro do projeto entre estações de trabalho pelo próprio git (clonar = ter
+  planos, relatórios, auditorias e decisões); (2) servir de exemplo real de como o projeto foi desenvolvido com IA (Claude
+  Desktop planeja, Claude Code executa, GSD conduz as fases). Consequência: continua valendo a regra de só marcadores
+  (CLAUDE.md, "Armadilhas conhecidas"). Confirma e torna definitiva a decisão de 2026-12-02 acima — 2026-12-03
+
+## Plano da Fase 2 aprovado com ajustes (2026-12-02)
+
+Planos `02-01` a `02-09` em `.planning/phases/02-multi-confeitaria-e-seguranca/`. Perguntas em aberto (OQ) resolvidas:
+
+- **OQ1 — função SECURITY DEFINER do registro de correções fora de `public`.** A função do trigger fica no schema `interno`,
+  que a API não expõe (`[api] schemas = ["public"]`), sem USAGE para `anon`/`authenticated` e sem EXECUTE da API. Motivo: uma
+  função em `public` pode virar RPC por descuido; fora dela, não. Exceção à D1 (policies sem SECURITY DEFINER) aceita. Vigiado
+  por meta-teste: o `71` proíbe SECURITY DEFINER em `public`; o `79` prova o schema fechado e a função não chamável. Sobrepõe
+  o esboço do RESEARCH, que punha a função em `public` — 2026-12-02
+- **OQ2 — caracteres invisíveis do `nome_curto`.** A faixa da D13 ganha U+00AD (hífen suave) e U+3164 (filler Hangul), porque
+  os dois são invisíveis e burlariam o nome único. ~~NBSP (U+00A0) e U+2800 continuam aceitos, caracterizados nos testes~~ →
+  substituída em 2026-12-03: U+2800 pelo Ajuste logo abaixo e NBSP pela P4 da Fase 2.1 (NBSP recusado pela lista de
+  permitidos; ver "Fase 2.1: plano aprovado"). U+00AD e U+3164 seguem recusados — 2026-12-02
+  - **Ajuste (pedido do Lukas ao iniciar a execução):** U+2800 (padrão Braille vazio) também entra na faixa recusada, pelo
+    mesmo motivo do U+3164: é desenhado em branco, não conta como espaço para o `btrim`, e "Ovo" seguido dele passaria pelo
+    índice único como um segundo "Ovo". ~~Só o NBSP (U+00A0) segue aceito e caracterizado.~~ → substituída em 2026-12-03 pela P4
+    da Fase 2.1 (NBSP recusado pela lista de permitidos; o teste de caracterização virou recusa). Faixa final: U+00AD, U+200B–U+200F,
+    U+2028–U+202F, U+2060–U+206F, U+2800, U+3164, U+FEFF. Plano `02-07` (Tarefa 1) atualizado — 2026-12-03
+- **Portão "schema drift" do GSD pulado em todas as ondas da Fase 2.** O portão (execute:wave:post) bloqueia até rodar
+  `supabase db push`, que manda as migrations para a produção. Ainda não existe produção, e `db push` é proibido sem
+  pedido. Aqui o portão real é o local: `db reset` + pgTAP + Vitest. Pulado com `GSD_SKIP_SCHEMA_CHECK=true` em cada
+  execução, **sem mudar o `config.json`**: a chave `workflow.schema_drift_gate=false` desligaria também o aviso de
+  "codebase drift" nas ondas e no planejamento das próximas fases (efeito colateral). Rever no deploy (Fase 3) — 2026-12-03
+- **OQ6 — teste HTTP da Ana.** Entra um smoke "Ana logada lê a A" por HTTP (`tests/integracao/acesso-logado.test.ts`, na
+  tarefa 2 do `02-07`). É controle positivo (a Ana precisa ver as linhas da A), não ataque; ataques A × B por HTTP seguem para a
+  Fase 3 — 2026-12-02
+- **OQ3, OQ4, OQ5, OQ8, OQ9, OQ10, OQ11 (D14)** aprovadas como estão no plano (`02-01`, tabela de decisões) — 2026-12-02
+
+## Fase 2: decisões confirmadas na aprovação e decisões técnicas da execução
+
+Confirmadas pelo Lukas na aprovação dos planos (tabela "Decisões a confirmar" do `02-01-PLAN.md`), além das OQ1, OQ2 e OQ6 acima:
+
+- **OQ3 — FK composta no registro de correções:** `(confeitaria_id, ingrediente_preco_id)` -> `ingrediente_preco (confeitaria_id, id)`,
+  `ON DELETE RESTRICT`, com `unique (confeitaria_id, id)` novo em `ingrediente_preco`. Motivo: defesa em profundidade; o registro
+  não pode apontar para preço de outra confeitaria nem sumir com o preço — 2026-12-02
+- **OQ4 — `authenticated` sem NENHUM privilégio por padrão** (default privileges revogados) e grant explícito por coluna na
+  migration de cada tabela. Motivo: privilégio de coluna é aditivo ao de tabela; só assim `id`, `criado_em`, `confeitaria_id` e
+  `unidade` ficam fora do UPDATE (A6, A10). Consequência: DELETE sem grant dá 42501 (resultado mais forte que "0 linhas") — 2026-12-02
+- **OQ5 — usuárias de teste (Ana, Bia, Caio) criadas dentro de cada arquivo pgTAP** com `tests.criar_usuaria`, sem senha, e nada
+  no `seed.sql`. Motivo: repositório público (nenhuma credencial) e o rollback do arquivo apaga tudo — 2026-12-02
+- **OQ8 — FKs de `membro` com `ON DELETE RESTRICT`:** o admin desfaz o vínculo antes de apagar a usuária ou a confeitaria.
+  Motivo: mantém intacta a regra do `01_estrutura` (só as FKs "parte de" usam CASCADE; o resto é RESTRICT/NO ACTION), sem linha nova no `set_eq` — 2026-12-02
+- **OQ9 e decisão 9 — "coluna estrutural não se edita; arquiva e recria":** a dona não muda `ingrediente.unidade`,
+  `produto.receita_id`, `ingrediente_preco.ingrediente_id`/`vigente_desde` nem `receita_ingrediente.receita_id`/`ingrediente_id`.
+  Motivo: trocar g por un reprecificaria todas as receitas com quantidade errada — 2026-12-02
+- **OQ10 — `service_role` não é tocado** nesta fase (nunca no navegador, regra do CLAUDE.md) — 2026-12-02
+- **OQ11 (decisão a confirmar 10) — "imutável" tem limite aceito:** o dono do banco (`postgres`) consegue desligar os triggers do
+  registro de correções; eles barram `authenticated`, `service_role` e acidentes do `postgres`, não um ato deliberado do admin.
+  Alternativa descartada: log de DDL/auditoria externa (fora do escopo) — 2026-12-02
+- **D14 — serviços do `config.toml`:** `local_smtp` (Mailpit), `storage.s3_protocol` e `storage.vector` desligados (nada envia
+  e-mail nem usa storage na Fase 2); GraphQL fora de `[api] schemas`; cada serviço ligado leva comentário `Ligado (D14): motivo`.
+  Religar o `local_smtp` quando houver e-mail de convite — 2026-12-02
+
+Técnicas, tomadas durante a execução (2026-12-03):
+
+- **Ordem dos grants:** `revoke all` na tabela e só depois os grants por coluna, na mesma migration. Motivo: grants por coluna
+  somam aos de tabela, e um `grant update` de tabela inteira esquecido reabre as colunas protegidas. Vigiado pelos meta-testes
+  `71` e `72` — 2026-12-03
+- **Forma única de policy (D1):** toda policy de negócio é `to authenticated` com subconsulta direta em `membro` e
+  `(select auth.uid())`, sem SECURITY DEFINER. Motivo: uma forma só é auditável por meta-teste (`72` reprova qualquer policy
+  fora dela) e o `select` em volta faz o Postgres calcular `auth.uid()` uma vez por consulta — 2026-12-03
+- **Registro de correção imutável por trigger** (linha e comando TRUNCATE), e não só por falta de GRANT. Motivo: o GRANT não
+  barra `service_role` nem um acidente do `postgres`; o trigger sim. A escrita no registro é só pelo trigger `SECURITY DEFINER`
+  de `interno.registrar_correcao_de_preco()` (OQ1) — 2026-12-03
+- **A regra da data do preço (D6) é função INVOKER** que lê `current_user`: em DEFINER o papel viraria `postgres` e a regra nunca
+  se aplicaria à dona — 2026-12-03
+- **Roteiro de conferência da nuvem em SQL puro de catálogo** (`infra/producao/conferir-grants-nuvem.sql`), em transação
+  `read only`, uma linha `nome|OK/FALHA` por pergunta. Motivo: a nuvem não roda a suíte pgTAP; o roteiro faz ao catálogo as
+  mesmas perguntas dos meta-testes, e o Postgres recusa qualquer escrita. Roda na Fase 3, só com pedido: PARTE 1 antes do 1º
+  `db push`, PARTE 2 antes do 1º deploy — 2026-12-03
+- **Ataques A × B por HTTP ficam para a Fase 3 (D15):** na Fase 2 os ataques entre confeitarias são em pgTAP (banco), e pela API
+  só visitante, autenticada sem vínculo, o smoke da Ana e a configuração — 2026-12-02
+
+## Auditoria 010 (Fase 2) validada pelo Lukas (2026-12-03)
+
+Achados em `010-auditoria-fase2.md` (nenhum CRÍTICO/ALTO). Decisões:
+
+- **B1 (MÉDIA, só dev) — porta 54321 aberta = admin do banco de dev.** Túnel SSH padrão **só com a 54323** (Studio); a 54321
+  entra no túnel **só enquanto testar o front**. Documentado em `infra/dev/servidor/README.md` e no CLAUDE.md ("Armadilhas
+  conhecidas"). Na **Fase 3 o front fala com o Supabase pelo servidor (Astro SSR)**, e o navegador não precisa da 54321.
+  **Checklist de deploy da Fase 3:** chamar `/pg/query` (e `/pg/tables`) **na nuvem, sem chave**, e exigir 401 ou 404.
+  Motivo: o pg-meta local roda SQL como `postgres` sem chave e com CORS `*`; com o túnel ligado, qualquer página aberta no
+  navegador alcança essa porta pela loopback, e o firewall do servidor não protege contra isso — 2026-12-03
+- **B2 (MÉDIA) — proteção de login na Fase 3, no servidor (SSR), testável no local e na nuvem.** Requisito da Fase 3
+  (`AUTH-01`…`AUTH-07` em `.planning/REQUIREMENTS.md`):
+  - contadores de falha **por e-mail E por IP**, em **janela deslizante**, guardados no **Postgres**;
+  - **a partir de 4 falhas: CAPTCHA Turnstile obrigatório** (chaves de teste da Cloudflare no local e no CI);
+  - **atraso progressivo por conta, com teto de 10 min; NUNCA bloqueio permanente**;
+  - durante a pausa, **"Esqueci minha senha" sempre funciona** (`resetPasswordForEmail` do Supabase Auth);
+  - ao atingir o limite: **e-mail de aviso à dona**;
+  - **login certo zera os contadores**;
+  - camadas extras: regra de **rate limit da Cloudflare** na rota de login + **limites nativos do Auth**; **MFA TOTP opcional depois**.
+  - **Recuperação de senha e SMTP entram na Fase 3.**
+  - **Repetir o teste de logins errados na nuvem só com pedido do Lukas.**
+  Motivo: o local não aplicou o `sign_in_sign_ups = 30` (300 senhas erradas, zero 429); controlar no servidor da app é
+  testável nos dois ambientes e não depende de um limite por IP que pode não funcionar. Teto de 10 min e "esqueci a senha"
+  sempre disponível evitam que um atacante tranque a dona fora da própria conta (negação de serviço) — 2026-12-03
+- **B3 + B5 (BAIXAS) — corrigidos AGORA, na Fase 2.1 (inserção decimal do GSD)** → corrigidos na Fase 2.1 (ver seção "Fase 2.1:
+  correções da auditoria 010, executadas"). B3: `nome_curto` passa de lista de
+  proibidos para **lista de PERMITIDOS** (sem emoji) e **sem espaços duplos**. B5: `vigente_desde` **sem `infinity`** e **no
+  máximo 1 ano à frente** para `authenticated`. Método: teste do ataque antes (os códigos da auditoria), skill
+  `migration-tdd`, validação por mutação. O plano é aprovado pelo Lukas antes de executar. Motivo: são regras de dado que
+  moram no banco e ficam mais caras de mudar quando as telas da Fase 4 existirem — 2026-12-03
+- **B4 (BAIXA) — `jwt_expiry = 900` (15 min) na Fase 3, com renovação da sessão no servidor.** Motivo: o access token é um
+  JWT assinado e continua valendo no PostgREST até expirar mesmo depois do logout; 15 min reduz a janela de um token roubado
+  de 1 h para 15 min, e a renovação no SSR não pede login de novo à dona — 2026-12-03
+- **I3 — o Lukas protege a `main` (PR + CI verde) pelo GitHub.** O Claude não mexe em configuração do GitHub — 2026-12-03
+- **I1 (volume sem limite na escrita), I2 (LOCK residual só por SQL direto) e I4 (RLS pressupõe que a usuária não tem SQL
+  direto): aceitos como estão** (observar; I4 volta a ser avaliado se surgir conexão SQL direta para usuárias) — 2026-12-03
+- **Fase 2 marcada como concluída no GSD** após a validação da auditoria; **antes de planejar a 2.1, `/gsd-map-codebase`**
+  (critério 8 da Fase 2) — 2026-12-03
+
+## Fase 2.1: plano aprovado (2026-12-03)
+
+Planos em `.planning/phases/02.1-correcoes-da-auditoria-010/` (tabela "Decisões a confirmar" no topo do `02.1-01-PLAN.md`).
+
+- **P1 (aprovada com ajuste) — lista de permitidos do `nome_curto`:** letras `A-Z a-z`, dígitos `0-9`, Latin-1 acentuado
+  `À-Ö Ø-ö ø-ÿ` (sem `×` e `÷`), **`º` `ª` `’` `–`**, espaço ASCII e `. , ' ( ) / % + & ! ? : -`. Regex por code point
+  (independe da colação): `U&'^[A-Za-z0-9\00AA\00BA\00C0-\00D6\00D8-\00F6\00F8-\00FF\2013\2019 .,''()/%+&!?:-]+$'`.
+  Motivo do ajuste: todos são visíveis, e `’` e `–` vêm da correção automática do teclado do celular; recusá-los atrapalharia a
+  dona sem ganho de segurança. `°` (grau) fica fora por ser quase igual a `º`. Sem dois espaços seguidos (`nome_curto_sem_espaco_duplo`) — 2026-12-03
+- **P2 — `vigente_desde` infinito recusado para todos os papéis** (CHECK `isfinite`, que é IMMUTABLE); **teto de 1 ano só para
+  `authenticated`** (no trigger INVOKER, porque depende de `now()` e de quem chama) — 2026-12-03
+- **P3 — fronteira:** exatamente +1 ano passa; +1 ano e 1 segundo é recusado — 2026-12-03
+- **P4 — NBSP (U+00A0) passa a ser recusado.** ~~OQ2 (NBSP aceito e caracterizado)~~ → substituída por esta decisão. O teste de
+  caracterização vai de aceite para recusa: endurecimento por decisão do Lukas, não afrouxamento — 2026-12-03
+- **P5 — as constraints da D13 ficam** (`nome_curto_nfc`, `nome_curto_sem_invisiveis`), mesmo redundantes com a lista — 2026-12-03
+- **N1–N4 aprovados:** nomes `nome_curto_permitidos`, `nome_curto_sem_espaco_duplo`, `ingrediente_preco_vigente_finito`; duas
+  migrations (uma por achado); mensagem do teto `vigente_desde não pode ser posterior a 1 ano à frente`; consequência para a A13
+  (os payloads `<script>alert(1)</script>` e `=HYPERLINK("http://x")` deixam de poder ser gravados como nome; testes de front
+  injetam no componente; proteção na saída continua obrigatória; `-2+3` ainda chega ao CSV) — 2026-12-03
+- **Fase 4 (anotação): a tela troca NBSP por espaço comum antes de enviar** (além de NFC, trim e colapsar espaços seguidos). Motivo:
+  NBSP vem de texto colado de planilha; o banco recusa (P4), e a tela converte para a dona não ver um erro sem explicação — 2026-12-03
+- **`/gsd-validate-phase` e `/gsd-secure-phase` da Fase 2: pulados.** Motivo: a auditoria de atacante `010` (validada) e o
+  `02-VERIFICATION.md` (17 furos reabertos, testes vermelhos) cobriram o que esses comandos verificariam. Os avisos do GSD ao
+  fechar a Fase 2 ficam aceitos — 2026-12-03
+- **N5 (aprovada) — nome único compara `’` como `'` e `–` como `-`:** os índices únicos de nome de `ingrediente`, `receita`,
+  `produto` e `categoria` (parciais, `where arquivado_em is null`) e o de `custo_fixo` (total) passam de `lower(nome)` para
+  `lower(translate(nome, '’–', '''-'))`. O banco **guarda o texto original** que a dona digitou (nada é trocado em silêncio);
+  só a comparação de "já existe" trata os pares como o mesmo nome. Motivo: o ajuste da P1 aceitou `’` e `–` (teclado do
+  celular), o que deixaria "Pão d'água" e "Pão d’água" coexistirem, quase iguais na tela (reabria o B3 para esses 2 pares).
+  Entra como **Tarefa 3 do plano 02.1-01**, em migration própria (`nome_unico_equivalencia`), com o teste do ataque escrito
+  antes (RED) e mutação (M8, M9). Os índices mantêm o nome; o teste `17` passa a conferir a expressão nova — 2026-12-03
+
+## Fase 2.1: correções da auditoria 010, executadas (B3 e B5)
+
+Os valores aprovados (P1–P5, N1–N5) estão na seção anterior, "Fase 2.1: plano aprovado"; aqui só o que a execução confirmou e
+o que muda para as próximas fases. Detalhe em `.planning/phases/02.1-correcoes-da-auditoria-010/02.1-01-SUMMARY.md` e `02.1-02-SUMMARY.md`.
+
+- **Executado com os valores aprovados, sem desvio de regra:** P1 (lista por code point, base estrita), P2 (CHECK `isfinite` para
+  todos; teto só para `authenticated` no trigger INVOKER), P3 (exatamente +1 ano passa) e P5 (constraints da D13 mantidas,
+  redundantes). **A P4 substitui a OQ2:** o NBSP (U+00A0) passa a ser recusado, e os testes #43–#46 do `00_dominios` viram
+  recusa (endurecimento por decisão do Lukas, não afrouxamento). As frases da OQ2 que diziam "NBSP aceito" ficam tachadas, com
+  "→ substituída em"; U+00AD, U+3164 e U+2800 continuam recusados — 2026-12-03
+- **Migrations: 3, não 2.** `nome_curto_permitidos` (B3), `vigente_desde_finito_e_teto` (B5) e `nome_unico_equivalencia`
+  (N5, aprovada depois do plano original). Nenhuma migration antiga foi editada, apagada ou renomeada (D16); total 22 — 2026-12-03
+- **Nota de mutação (P5):** derrubar SÓ a `nome_curto_sem_invisiveis` não deixa mais nenhum teste de comportamento vermelho,
+  porque a `nome_curto_permitidos` recusa os mesmos code points e vem antes na ordem alfabética das constraints. Só o `set_eq`
+  de existência das constraints da D13 fica vermelho. Não é teste enfraquecido: é a redundância aceita na P5 — 2026-12-03
+- **Consequência para a A13 (N4):** ver o "Ajuste da Fase 2.1" na própria A13 (em "Segurança") e a redação nova no
+  `.planning/ROADMAP.md` (Fase 3 critério 6, Fase 8 critério 1) — 2026-12-03
+- **CLAUDE.md ganhou 3 armadilhas** (ordem alfabética das constraints de domínio; domínio conferido antes de trigger e RLS;
+  `create or replace function` troca os atributos SET/SECURITY) e a armadilha do índice único parcial ganhou a regra da N5
+  (`’`/`'` e `–`/`-` contam como o mesmo nome). Espelho em `Claude-Outputs/CLAUDE.md` idêntico — 2026-12-03
+
+## Auditoria 013 e revisão de código da Fase 2.1 validadas pelo Lukas (2026-12-04)
+
+Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/02.1-04-SUMMARY.md`).
+
+- **C1 corrigido só no infinito:** CHECK `<tabela>_arquivado_em_finito` (`isfinite(arquivado_em)`) em `ingrediente`, `categoria`,
+  `receita` e `produto`, para **qualquer papel**, igual à parte do B5 que barra infinito. NULL continua "ativo". **Não** entram
+  teto de data nem trigger que fixa `now()` (não pedidos): data finita estranha (1970, ano 294276) segue aceita e fica
+  caracterizada no `19_arquivado_em` como resíduo conhecido. Migration nova `20261204143559_arquivado_em_finito` (23ª) — 2026-12-04
+- **C2 vai para o checklist de deploy da Fase 3** (critério 5 no `.planning/ROADMAP.md`): antes do 1º `db push`, conferir na nuvem
+  (só leitura) `datctype`/`datcollate`, `server_encoding = UTF8` e `lower('PÃO D’ÁGUA') = 'pão d’água'`. Em locale `C`, parar e
+  decidir antes do deploy. Nada foi rodado na nuvem — 2026-12-04
+- **Revisão de código: WR-01, IN-01, IN-02 e IN-03 corrigidos.** O IN-02 virou o helper `limpar()` (`tests/integracao/ambiente.ts`)
+  em **todos** os arquivos de integração, não só nos 3 `afterAll` citados — 2026-12-04
+- **`/gsd-validate-phase` e `/gsd-secure-phase` pulados** na Fase 2.1 por decisão do Lukas: a auditoria 013 cobre — 2026-12-04
+- **Regra de escrita:** caractere invisível nunca colado, nem em teste nem em documento: `U&'\XXXX'` no SQL, `'\uXXXX'` no TS e o
+  texto `\uXXXX` nos `.md` (os docs da Fase 2.1 foram limpos; o `004` antigo ainda tem, não alterado) — 2026-12-04
+- **PR #2 aberta** (`fase-2/multi-confeitaria` → `main`, Fases 2 e 2.1, 53 commits): o merge fica com o Lukas — 2026-12-04
+- **Regra nova: PR sobe com a documentação atualizada** (pedido do Lukas). Antes de abrir ou de pedir o merge de uma PR, conferir
+  e atualizar README, STATUS, DECISOES, STATE, ROADMAP, PROJECT, REQUIREMENTS, o mapa `.planning/codebase/` e o CLAUDE.md (+ espelho).
+  Registrada em "Regras específicas deste projeto" do CLAUDE.md. Motivo: a PR é o que fica para quem chega ao repositório
+  público, e documento velho contradiz o código — 2026-12-04
 
 ## Pendências (decidir na fase indicada)
+- [x] ~~**N5 (Fase 2.1) — pares quase iguais `'`/`’` e `-`/`–`**~~ → **decidida em 2026-12-03** (ver "Fase 2.1: plano aprovado")
 - [ ] **Redigir o CLA + revisão jurídica** (base Apache ICLA adaptado à Lei 9.610/98, ver decisão acima) e configurar o
   CLA Assistant — antes de aceitar a 1ª contribuição externa
 - [x] ~~Nome do projeto e do repositório~~ → resolvido em 2026-12-01 (MeCusta Pro, `mecusta-pro`)
@@ -168,16 +376,22 @@
 - [ ] **Desconto por quantidade:** faixas globais da confeitaria ou por combo? — Fase 7
 - [ ] **Embalagem:** valor fixo por produto (planilha) ou item com custo próprio? — Fase 5 (MVP: valor fixo)
 - [ ] **Fuso das datas de venda:** gravar com `America/Sao_Paulo` para "o mês" não virar à meia-noite UTC — Fase 6
-- [ ] **Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3
-- [ ] **Grants padrão do Supabase:** `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
+- [x] ~~**Testar o front no celular sem reabrir o banco:** o celular só precisa alcançar o `astro dev`, mas o navegador dele também chama a API do Supabase (54321), que está fechada. Opções a avaliar: o Astro SSR fazer as chamadas ao Supabase no servidor (o navegador nunca fala com a 54321), proxy do Astro, ou túnel/Tailscale — Fase 3~~ → **decidido em 2026-12-03 (B1):** o Astro SSR faz as chamadas ao Supabase no servidor; o navegador nunca fala com a 54321
+- [ ] **Grants padrão do Supabase** (Fase 2 local; nuvem conferida antes do 1º deploy): `anon`/`authenticated` recebem todos os privilégios (inclusive `TRUNCATE`, `REFERENCES`, `TRIGGER`) em toda tabela nova; revisar e reduzir junto com as policies — Fase 2
+  - **Local resolvido na Fase 2** (2026-12-03: grants mínimos + default privileges revogados, provados em pgTAP). **Falta só a conferência na nuvem** com `infra/producao/conferir-grants-nuvem.sql` — Fase 3
 - [x] ~~Limpar o histórico antes de abrir~~ → feito em 2026-12-02 (`007`): histórico local reescrito e varrido (gitleaks + busca própria, limpos)
 - [x] ~~Publicar: escolher A ou B~~ → **A** (mesmo repositório), decidido em 2026-12-02; envio registrado no `008`
-- [ ] **Achados A1–A13 da auditoria 004 ainda abertos:** decidir se algum é corrigido antes de abrir (recomendação no `007` §6)
+- [x] ~~Achados A1–A13 da auditoria 004~~ → validados em 2026-12-02 (ver "Segurança": A1–A10 na Fase 2, A11 Fase 3, A12 observar, A13 saída)
 - [ ] **Lote de vendas:** coluna `lote_id` em `venda` (agrupa as vendas lançadas juntas; a chave de idempotência passa a ser do lote) e o **Desfazer** do snackbar após lançar (desfaz o lote inteiro? até quando? apaga ou marca como cancelada?) — Fase 6
 - [ ] **ESCOPO desatualizado no visual:** seções 4 (tabela da stack) e 7 ainda citam "tokens do cardápio digital"; a referência agora é `Claude-Outputs/design-system/`. Não alterado na madrugada de 02/12 por estar fora do pedido — revisar com o Lukas
 - [x] ~~D4 — `categoria` sem DELETE~~ → **aprovado** em 2026-12-02: categoria só se arquiva (ver D4 em "Dados")
 - [x] ~~D5 — FK do registro de correções~~ → **aprovado** em 2026-12-02: `RESTRICT` (ver D5 em "Dados")
 - [x] ~~GSD — versionar `.claude/`?~~ → **aprovado** em 2026-12-02: fica fora do git
 - [x] ~~Node 24/npm 10~~ → resolvido em 2026-12-02: projeto declara Node 24 (`.nvmrc` + `engines`); **atualizar o Node do sistema fica com o Lukas**
-- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima)
+- [x] ~~Hostname do servidor nos arquivos~~ → resolvido em 2026-12-02: trocado por "servidor" (texto e caminhos); falta só o histórico (pendência de abertura acima) — *nota de 2026-12-03: o histórico também já foi reescrito (`007`) e publicado (`008`); nada pendente*
 - [x] ~~Serviço systemd do firewall após a troca de pasta~~ → nada a fazer agora: o serviço instalado roda as **cópias** em `/usr/local/sbin/` e `/etc/systemd/system/`, não os arquivos do repo. Só se o script mudar é preciso reinstalar, já a partir de `infra/dev/servidor/` (README de lá) — 2026-12-02
+- [ ] **Proteções do GitHub ainda desligadas** (conferido em 2026-12-03): a `main` não tem branch protection nem ruleset, e o
+  Dependabot security updates está desligado. Já ligados: Secret scanning, Push protection e criação de PR só por colaboradores
+  ("Collaborators only"). Decidir se liga proteção da `main` e Dependabot — Lukas, antes de aceitar contribuição externa
+  - **2026-12-03 (I3):** o Lukas vai proteger a `main` (exigir PR + CI verde) pelo GitHub; o Claude não mexe. Dependabot de
+    segurança: sem decisão registrada ainda.

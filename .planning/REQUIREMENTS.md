@@ -15,22 +15,27 @@
 - [x] **DB-06**: RLS ligado em toda tabela; `anon`/`authenticated` sem acesso enquanto não houver policies
 - [x] **DB-07**: Portas do Supabase local fechadas para a rede; acesso só por túnel SSH
 
-### Correções da auditoria (Fase 1.1)
+### Correções da auditoria (absorvidas pela Fase 2 em 2026-12-02)
 
-- [ ] **SEC-AUD-01**: Achados aprovados da auditoria 004 corrigidos, com teste do ataque escrito antes
+- [x] **SEC-AUD-01**: Achados aprovados da auditoria 004 corrigidos, com teste do ataque escrito antes
 
 ### Segurança e multi-confeitaria (Fase 2)
 
-- [ ] **SEC-01**: Dona lê e altera só dados da própria confeitaria (IDOR, mover dado e ligação cruzada recusados)
-- [ ] **SEC-02**: Ninguém cria vínculo em `membro` nem `confeitaria` pelo app (só o admin)
-- [ ] **SEC-03**: Usuária sem vínculo e visitante não veem nada
-- [ ] **SEC-04**: Grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; colunas protegidas)
-- [ ] **SEC-05**: Correção de preço permitida e registrada em registro imutável, com view de impacto
-- [ ] **SEC-06**: Arquivar em vez de apagar, com nome único só entre ativos, inclusive em `categoria`
-- [ ] **SEC-07**: `vigente_desde` sem retroagir mais de 1 dia
-- [ ] **SEC-08**: Nomes em NFC e sem caracteres invisíveis
-- [ ] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
-- [ ] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
+- [x] **SEC-01**: Dona lê e altera só dados da própria confeitaria (IDOR, mover dado e ligação cruzada recusados)
+- [x] **SEC-02**: Ninguém cria vínculo em `membro` nem `confeitaria` pelo app (só o admin)
+- [x] **SEC-03**: Usuária sem vínculo e visitante não veem nada
+- [x] **SEC-04**: Grants mínimos (anon sem nada; sem TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; colunas protegidas)
+- [x] **SEC-05**: Correção de preço permitida e registrada em registro imutável, com view de impacto
+- [x] **SEC-06**: Arquivar em vez de apagar, com nome único só entre ativos, inclusive em `categoria`
+- [x] **SEC-07**: `vigente_desde` sem retroagir mais de 1 dia
+- [x] **SEC-08**: Nomes em NFC e sem caracteres invisíveis
+- [x] **SEC-09**: Cadastro fechado, senha 12 (teto 72 bytes), GraphQL desligado, serviços sem uso desligados
+- [x] **SEC-10**: Views e gabarito corretos lidos como a dona (RLS não quebra os JOINs)
+
+### Correções da auditoria 010 (Fase 2.1, inserida em 2026-12-03)
+
+- [x] **SEC-11**: `nome_curto` aceita só uma lista de PERMITIDOS (sem emoji, sem invisíveis, sem homóglifos de outro alfabeto) e recusa espaços duplos (B3)
+- [x] **SEC-12**: `vigente_desde` recusa `infinity`/`-infinity` e, para `authenticated`, datas mais de 1 ano à frente (B5)
 
 ### App (Fase 3)
 
@@ -38,6 +43,18 @@
 - [ ] **APP-02**: Login/logout com Supabase Auth; sessão revogada no logout; cookie HttpOnly
 - [ ] **APP-03**: Navegação de 4 destinos responsiva (barra / trilho / menu lateral)
 - [ ] **APP-04**: Deploy na Cloudflare + Supabase Cloud (só com pedido explícito)
+- [ ] **APP-05**: Front fala com o Supabase só pelo servidor (Astro SSR); checklist de deploy chama `/pg/query` e `/pg/tables` na nuvem sem chave e exige 401/404 (B1)
+- [ ] **APP-06**: `jwt_expiry = 900` (15 min) com renovação da sessão no servidor (B4)
+
+### Proteção de login (Fase 3, auditoria 010 B2 — decidido em 2026-12-03)
+
+- [ ] **AUTH-01**: Contadores de falha de login por e-mail E por IP, em janela deslizante, guardados no Postgres e controlados no servidor (SSR)
+- [ ] **AUTH-02**: A partir de 4 falhas, CAPTCHA Turnstile obrigatório (chaves de teste da Cloudflare no local e no CI)
+- [ ] **AUTH-03**: Atraso progressivo por conta com teto de 10 min; nunca bloqueio permanente
+- [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
+- [ ] **AUTH-05**: Ao atingir o limite, e-mail de aviso à dona
+- [ ] **AUTH-06**: Login certo zera os contadores
+- [ ] **AUTH-07**: Camadas extras: regra de rate limit da Cloudflare na rota de login + limites nativos do Auth (MFA TOTP opcional, depois). Repetir o teste de logins errados na nuvem só com pedido do Lukas
 
 ### Cadastros (Fase 4)
 
@@ -95,10 +112,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DB-01 … DB-07 | Phase 1 | Complete (aguarda validação da auditoria) |
-| SEC-AUD-01 | Phase 1.1 | Pending |
-| SEC-01 … SEC-10 | Phase 2 | Pending |
-| APP-01 … APP-04 | Phase 3 | Pending |
+| DB-01 … DB-07 | Phase 1 | Complete (auditoria validada em 2026-12-02) |
+| SEC-AUD-01 | Phase 2 (era 1.1) | Complete |
+| SEC-01 … SEC-10 | Phase 2 | Complete (2026-12-03: `02-VERIFICATION.md` passed; auditoria 010 validada) |
+| SEC-11, SEC-12 | Phase 2.1 | Complete (planos 02.1-01 e 02.1-04; `02.1-VERIFICATION.md` passed 12/12 em 2026-12-04) |
+| APP-01 … APP-06 | Phase 3 | Pending |
+| AUTH-01 … AUTH-07 | Phase 3 | Pending |
 | CAD-01 … CAD-04 | Phase 4 | Pending |
 | PRC-01 … PRC-03 | Phase 5 | Pending |
 | VEN-01 … VEN-04 | Phase 6 | Pending |
@@ -107,10 +126,10 @@
 | VIS-01 … VIS-02 | Phase 9 | Pending |
 
 **Coverage:**
-- v1 requirements: 41 total
-- Mapped to phases: 41
+- v1 requirements: 52 total
+- Mapped to phases: 52
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-02*
-*Last updated: 2026-12-02 after instalação do GSD*
+*Last updated: 2026-12-03 após a validação da auditoria 010 (SEC-11/12, APP-05/06, AUTH-01…07)*
