@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 3
+current_phase: 03
 current_phase_name: Esqueleto do app + 1º deploy
-status: planning
+status: executing
 stopped_at: Phase 02.1 complete, ready to plan Phase 3
-last_updated: "2026-12-04T14:49:45.350Z"
+last_updated: "2026-12-04T20:23:08.061Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 02.1 complete, transitioned to Phase 3
-state_head: 3fd94e1b21aede62f2bb5127b5471f25037106be
+last_activity_desc: Phase 03 execution started
+state_head: 244ffd36f9a39b815c4428caba4b158b88d1022b
 progress:
   total_phases: 11
   completed_phases: 4
-  total_plans: 15
+  total_plans: 24
   completed_plans: 15
   percent: 36
 ---
@@ -27,15 +27,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-04)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 02.1 — Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto
+**Current focus:** Phase 03 — Esqueleto do app + 1º deploy
 
 ## Current Position
 
-Phase: 3 — Esqueleto do app + 1º deploy
-Plan: 9 planos escritos (03-01 a 03-09), nenhum executado
-Status: Planned, aguardando aprovação do Lukas (`Claude-Outputs/017-fase3-plano.md`, Q1–Q11). Q5 e Q6 adiadas para o 03-09: parar antes de passo que dependa de e-mail ou domínio
+Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
+Plan: 1 of 9
+Status: Executing Phase 03
+Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
-Last activity: 2026-12-04 — Phase 02.1 complete, transitioned to Phase 3
+Last activity: 2026-12-04 — Phase 03 execution started
 
 Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 

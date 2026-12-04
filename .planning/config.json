@@ -20,7 +20,8 @@
     "security_block_on": "high",
     "code_review": true,
     "nyquist_validation": true,
-    "ai_integration_phase": false
+    "ai_integration_phase": false,
+    "use_worktrees": false
   },
   "hooks": {
     "context_warnings": true,
