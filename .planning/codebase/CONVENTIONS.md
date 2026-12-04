@@ -1,20 +1,20 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
 # Coding Conventions
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
-> Mapa refeito em 2026-12-03, depois da Fase 2 (HEAD `46a13da`). O código de aplicação (Astro/Svelte, `src/`) ainda não existe:
+> Mapa refeito em 2026-12-03, depois da Fase 2 (HEAD `46a13da`), e atualizado em 2026-12-04, depois da Fase 2.1 (HEAD `b99b66a`). O código de aplicação (Astro/Svelte, `src/`) ainda não existe:
 > as convenções abaixo são de SQL (migrations, policies, views, triggers), de testes pgTAP e de testes Vitest em `tests/`.
 > Regras completas: `CLAUDE.md` da raiz (vale sobre o GSD) e `~/.claude/CLAUDE.md`.
 
 ## Escopo atual do código
 
-- `supabase/migrations/` (19 arquivos, SQL): fonte da verdade do schema. Toda mudança de banco entra aqui.
+- `supabase/migrations/` (23 arquivos, SQL): fonte da verdade do schema. Toda mudança de banco entra aqui.
 - `supabase/seed.sql`: dados fictícios e gabarito da planilha v1 (Confeitaria A `…00a`, B `…00b`).
-- `supabase/tests/database/` (26 arquivos pgTAP): ver `TESTING.md`.
+- `supabase/tests/database/` (27 arquivos pgTAP: `000-setup` + 26 testes): ver `TESTING.md`.
 - `tests/integracao/` e `tests/unidade/` (TypeScript, Vitest, ESM): ver `TESTING.md`.
 - `scripts/verificar-licencas.mjs` (Node ESM, função pura exportada para os testes).
 - `vitest.config.ts`, `package.json` (`"type": "module"`, Node `>=24`, `.nvmrc` = 24).
@@ -26,7 +26,8 @@ last_mapped_at: 2026-12-03
 **Migrations (`supabase/migrations/`):**
 - Arquivo: `AAAAMMDDHHMMSS_assunto.sql`, gerado por `npx supabase migration new <nome>`. Ex.: `20261203150241_policies_ingrediente_preco.sql`.
 - Um assunto por arquivo. Prefixos usados: `policies_<tabela>`, `grants_base`, `<tabela>` (tabela nova com RLS),
-  `<assunto>_regra`, `<assunto>_correcao`.
+  `<assunto>_regra`, `<assunto>_correcao`, `<coluna>_finito` (CHECK `isfinite`), `nome_curto_<regra>` (constraint de domínio),
+  `nome_unico_<regra>` (índices de nome).
 - Migration aplicada em produção não se edita: cria-se outra.
 
 **Banco (tabelas, colunas, funções, views, triggers, policies):**
@@ -36,10 +37,13 @@ last_mapped_at: 2026-12-03
 - Domínios reutilizáveis com nome de conceito: `dinheiro`, `quantidade`, `fracao`, `markup`, `nome_curto`, `texto_longo`
   (`supabase/migrations/20261202013805_dominios_e_funcoes.sql`).
 - Funções de trigger: verbo no infinitivo que descreve a regra: `impedir_troca_de_confeitaria`,
-  `ingrediente_preco_confeitaria_imutavel`.
+  `limitar_vigente_desde`, `interno.registrar_correcao_de_preco`.
 - Policies: `<tabela>_<comando>`: `ingrediente_preco_select`, `ingrediente_preco_insert`, `ingrediente_preco_update`.
 - Constraints e índices sempre **nomeados** (o nome aparece na mensagem de erro e nos testes):
-  `check`, `unique`, `foreign key` com nome explícito.
+  `check`, `unique`, `foreign key` com nome explícito. Ex.: `nome_curto_permitidos`, `nome_curto_sem_espaco_duplo`,
+  `ingrediente_preco_vigente_finito`, `<tabela>_arquivado_em_finito`, `<tabela>_nome_unico_ativo`.
+- Índice recriado mantém o **mesmo nome** (`drop index` + `create unique index` na mesma migration): testes e tela citam o
+  nome na mensagem do 23505 (`supabase/migrations/20261203233647_nome_unico_equivalencia.sql`).
 - Schema interno sem API: `interno` (funções SECURITY DEFINER que não podem virar RPC).
 
 **Testes:**
@@ -63,6 +67,15 @@ last_mapped_at: 2026-12-03
   `supabase/migrations/20261203150241_policies_ingrediente_preco.sql`.
 - Funções PL/pgSQL: sempre `language plpgsql set search_path = ''` (ex.: `impedir_troca_de_confeitaria`). Nomes dentro
   da função sempre qualificados.
+- `create or replace function` troca o corpo **e** os atributos: repetir `set search_path = ''`, `security definer` (se houver)
+  e o `revoke` de EXECUTE (modelo: `limitar_vigente_desde()` em `supabase/migrations/20261203233154_vigente_desde_finito_e_teto.sql`).
+- CHECK só com expressão IMMUTABLE (`isfinite()` cabe; `now()` não): regra que depende do relógio, como o teto de 1 ano do
+  `vigente_desde`, mora no trigger. `CHECK (isfinite(col))` sozinho já aceita NULL (CHECK só reprova FALSE).
+- Caractere especial em SQL é escrito por code point, nunca colado: `U&'\2019'`, faixas `U&'\00C0-\00D6'` na expressão
+  regular. Classe `[[:alpha:]]` não é usada porque depende da colação do banco. O mesmo vale para TS (`'Ovo\u2003'`, WR-01)
+  e para documentos (escrever `U+2003` como texto).
+- O banco recusa, não corrige: nada de `trim`, troca de caractere ou normalização em silêncio. Normalizar para comparar
+  fica no índice (`lower(translate(nome, ...))`); o texto é guardado como veio.
 - Views: `with (security_invoker = true)` obrigatório (meta-teste em `supabase/tests/database/01_estrutura.test.sql`).
   Cálculo sem `round()`: arredondar só na exibição (decisão do projeto, `Claude-Outputs/DECISOES.md`).
 - Dinheiro em `numeric` (domínio `dinheiro`); unidades base `g`, `ml`, `un`.
@@ -90,7 +103,7 @@ last_mapped_at: 2026-12-03
 **Path aliases:** nenhum configurado (não há `tsconfig.json`). Use caminhos relativos.
 
 **Módulo de ambiente compartilhado:** toda integração HTTP usa `tests/integracao/ambiente.ts`
-(`ambienteLocal()`, `clienteAnon()`, `clienteAdmin()`). Não crie cliente Supabase ad hoc num teste.
+(`ambienteLocal()`, `clienteAnon()`, `clienteAdmin()`, `limpar()`). Não crie cliente Supabase ad hoc num teste.
 
 ## Error Handling
 
@@ -106,6 +119,9 @@ last_mapped_at: 2026-12-03
   `expect(todos.error).toBeNull()`.
 - Erro esperado: `expect(r.error).not.toBeNull()` + conferir `code` ou `message`, nunca só "houve erro".
 - Preparo com `service_role` que falha lança: `if (criada.error || !criada.data.user) throw criada.error ?? new Error('...')`.
+- Limpeza também falha alto (IN-02): todo `afterAll` com delete usa `limpar([[oQue, () => admin.from(...).delete()...], ...])`.
+  Os passos rodam na ordem dada (filhos antes dos pais), todos são tentados, e no fim o helper lança listando as falhas.
+  Entrada `null` é ignorada (passo que não se aplica).
 - Nunca imprima segredo em erro (chave, senha, token). Mensagens de erro do teste não incluem a senha gerada.
 
 **No script (`scripts/verificar-licencas.mjs`):** função pura devolve `{ ok, ... }` e não lança para entrada ruim;
@@ -192,4 +208,4 @@ Ordem: `revoke all` na tabela, depois `grant` por coluna, depois `create policy`
 
 ---
 
-*Convention analysis: 2026-12-03*
+*Convention analysis: 2026-12-03; atualização incremental: 2026-12-04*

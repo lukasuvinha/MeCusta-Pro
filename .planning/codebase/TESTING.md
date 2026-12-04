@@ -1,19 +1,20 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
 # Testing Patterns
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
-> Mapa refeito em 2026-12-03 (HEAD `46a13da`, depois da Fase 2). Contagens de testes vêm dos SUMMARYs da fase, citados
-> onde aparecem; não foram reexecutadas para este mapa. Não há Playwright ainda (Fase 6).
+> Mapa refeito em 2026-12-03 (HEAD `46a13da`, depois da Fase 2) e atualizado em 2026-12-04 (HEAD `b99b66a`, depois da Fase 2.1).
+> As contagens desta atualização foram **reexecutadas** em 2026-12-04 (`npx supabase test db` e `npx vitest run`, sem `db reset`
+> nem mutação) e batem com o `02.1-04-SUMMARY.md`. Não há Playwright ainda (Fase 6).
 
 ## Pirâmide de testes do projeto
 
 Regra de `CLAUDE.md` (seção "Testes: a pirâmide do projeto"). Da base (muitos, rápidos) ao topo (poucos, lentos):
 
-1. **Unidade:** uma função ou regra isolada. pgTAP por tabela (`10`–`18`), view (`50`) e gabarito (`60`); Vitest em `tests/unidade/` para TS/JS.
+1. **Unidade:** uma função ou regra isolada. pgTAP por tabela (`10`–`19`), view (`50`) e gabarito (`60`); Vitest em `tests/unidade/` para TS/JS.
 2. **Integração no banco:** o dado atravessa camadas (tabela → view → view). pgTAP `65_integracao` em diante
    (`65_integracao`, `66_gabarito_como_ana`).
 3. **Integração pela API:** Vitest + `supabase-js` contra o Supabase **local de verdade** (HTTP, sem mock do banco), em `tests/integracao/`.
@@ -63,8 +64,10 @@ Ordem obrigatória após `db reset`: `supabase test db` (ou `npm test`) antes de
 apaga o schema `tests` que os helpers usam (ver Armadilhas).
 
 **Contagens (fontes):**
-- pgTAP: 26 arquivos, 688 asserções, PASS, em `.planning/phases/02-multi-confeitaria-e-seguranca/02-09-SUMMARY.md` (linha 12 e 56).
-- Vitest: 4 arquivos, 197 testes (3 + 146 + 12 + 36 por arquivo) em `02-09-SUMMARY.md` (linha 57).
+- pgTAP: 27 arquivos (`000-setup` + 26 testes), 800 asserções, `Result: PASS` (rodado em 2026-12-04; registro em
+  `.planning/phases/02.1-correcoes-da-auditoria-010/02.1-04-SUMMARY.md`). Na Fase 2 eram 26 arquivos e 688.
+- Vitest: 5 arquivos, 213 testes: `acesso-logado` 14, `acesso-sem-vinculo` 146, `configuracao` 12, `limpar` 5,
+  `verificar-licencas` 36 (rodado em 2026-12-04). Na Fase 2 eram 4 arquivos e 197.
 - Números mudam a cada tarefa; a fonte de verdade é a última execução registrada no SUMMARY da fase.
 
 ## Test File Organization
@@ -77,7 +80,7 @@ apaga o schema `tests` que os helpers usam (ver Armadilhas).
 |---|---|---|
 | `000-setup.sql` | helpers, não é teste de regra | `000-setup.sql` (roda antes de tudo: `'0' < '_'`) |
 | `00`–`01` | domínios e meta-teste de estrutura | `00_dominios`, `01_estrutura` |
-| `10`–`18` | unidade: uma tabela por arquivo | `10_confeitaria`, `11_ingrediente`, `12_receita`, `13_custo_fixo`, `14_produto`, `15_membro`, `16_ingrediente_preco_correcao`, `17_categoria_arquivamento`, `18_vigente_desde` |
+| `10`–`19` | unidade: uma tabela ou regra por arquivo | `10_confeitaria`, `11_ingrediente`, `12_receita`, `13_custo_fixo`, `14_produto`, `15_membro`, `16_ingrediente_preco_correcao`, `17_categoria_arquivamento`, `18_vigente_desde`, `19_arquivado_em` |
 | `50`, `60` | view e gabarito da planilha | `50_views`, `60_gabarito` |
 | `65`–`66` | integração no banco | `65_integracao`, `66_gabarito_como_ana` |
 | `70`–`72` | acesso e meta-testes de catálogo | `70_acesso`, `71_grants`, `72_policies` |
@@ -85,7 +88,8 @@ apaga o schema `tests` que os helpers usam (ver Armadilhas).
 
 **API e unidade:** `tests/`
 - `tests/integracao/*.test.ts`: `acesso-logado`, `acesso-sem-vinculo`, `configuracao`, mais o helper `ambiente.ts` (não é teste).
-- `tests/unidade/*.test.ts`: `verificar-licencas.test.ts` (função pura de licenças e varredura de projeto falso em pasta temporária).
+- `tests/unidade/*.test.ts`: `verificar-licencas.test.ts` (função pura de licenças e varredura de projeto falso em pasta temporária) e
+  `limpar.test.ts` (helper `limpar()` de `ambiente.ts` com passos falsos que devolvem `{ error }`; importar o módulo não chama o `supabase status`).
 - Co-location não é usada: testes ficam em `tests/`, separados do código (`scripts/`, e no futuro `src/`).
 
 ## Test Structure
@@ -122,7 +126,12 @@ const admin = clienteAdmin();          // service_role: só preparo e conferênc
 let ana: SupabaseClient;
 
 beforeAll(async () => { /* cria usuária descartável, vínculo, login real */ });
-afterAll(async () => { /* apaga o que criou: vínculo antes da usuária (FK RESTRICT) */ });
+afterAll(async () => {                // limpar() lança se algum passo falhar (IN-02); vínculo antes da usuária (FK RESTRICT)
+  await limpar([
+    idAna ? ['vínculo da Ana', () => admin.from('membro').delete().eq('user_id', idAna)] : null,
+    idAna ? ['usuária Ana', () => admin.auth.admin.deleteUser(idAna)] : null,
+  ]);
+});
 
 describe('Ana (dona da A) logada pela API real', () => {
   it('lê os 14 ingredientes da A e nenhum da B', async () => {
@@ -136,8 +145,9 @@ describe('Ana (dona da A) logada pela API real', () => {
 **Padrões observados:**
 - `describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => ...)`: a mesma bateria roda para visitante e para
   autenticada sem vínculo (`tests/integracao/acesso-sem-vinculo.test.ts`).
-- `beforeAll` cria o que o teste precisa; `afterAll` remove. Nenhum teste depende da ordem de arquivos (só da ordem
-  declarada dentro do arquivo).
+- `beforeAll` cria o que o teste precisa; `afterAll` remove com `limpar()` (filhos antes dos pais). Nenhum teste depende da
+  ordem de arquivos (só da ordem declarada dentro do arquivo). Resíduo silencioso não acontece mais: a limpeza que falha
+  derruba o próprio arquivo, e não a contagem de outro teste.
 - Pré-condição explícita: `describe('pré-condição: há dados em todas as relações ...')` confirma que o seed existe antes
   de afirmar "não vê nada" (senão a asserção passaria vazia).
 - Foto antes/depois: `describe('depois de todos os ataques')` relê as tabelas com `service_role` e confere que nada mudou.
@@ -182,8 +192,18 @@ prova `preco_embalagem = -1`, `qtd_embalagem = 0`, `qtd_embalagem = 'NaN'`.
 ```sql
 select throws_ok($$ insert into public.ingrediente (confeitaria_id, nome, unidade)
                     values ('...00a', U&'Ovo\200B', 'un') $$,
-  '23514', null, 'caso 13: Ana não cria "Ovo" + espaço de largura zero (recusado na entrada)');
+  '23514', null, 'caso 13: Ana não cria "Ovo" + espaço de largura zero (recusado na entrada, antes do índice único)');
 ```
+
+**Domínio `nome_curto` (Fase 2.1, `00_dominios`):** as asserções conferem a mensagem exata com o nome da constraint
+(`value for domain nome_curto violates check constraint "nome_curto_permitidos"`), não só a SQLSTATE: NFD cai em `nome_curto_nfc`,
+invisíveis e emoji em `nome_curto_permitidos`, espaço duplo em `nome_curto_sem_espaco_duplo` (IN-01). Os code points são escritos
+como escape (`U&'Ovo\2003'` no SQL, `'Ovo\u2003'` no TS), nunca colados (WR-01).
+
+**Datas finitas (`18_vigente_desde`, `19_arquivado_em`):** `±infinity` recusado para `postgres`, `service_role` e a dona, com a
+mensagem exata; teto de 1 ano só para a dona, com fronteira exata (`now()` é o mesmo dentro da transação); catálogo confere que a
+constraint existe e está validada (`convalidated = true`, IN-03). O `19` também caracteriza o que continua aceito (data finita
+antiga, 1970), para ninguém achar que está barrado.
 
 **Ataque (A x B):** a Bia (dona da B) tenta ler, mover ou editar dado da A. Cada ataque tem controle positivo do mesmo
 comando feito pela dona certa.
@@ -198,13 +218,17 @@ Ex.: `supabase/tests/database/71_grants.test.sql` conta relações de `public` a
 (`create temp table antes_receita as ...`) antes da mudança; some no rollback.
 
 **Integração pela API (`tests/integracao/`):**
-- `acesso-logado.test.ts`: controle positivo pela API real (login de verdade, Kong → PostgREST → Postgres com RLS).
+- `acesso-logado.test.ts`: controle positivo pela API real (login de verdade, Kong → PostgREST → Postgres com RLS), mais os
+  describes da Fase 2.1: B3 (nome fora da lista e espaço duplo, 23514 com o nome da constraint), B5 (`infinity`, ano 294276 e
+  13 meses recusados; 11 meses aceito), N5 (par `'`/`’`, 23505 `ingrediente_nome_unico_ativo`) e C1 (`arquivado_em = infinity`,
+  23514 `ingrediente_arquivado_em_finito`; arquivar e desarquivar como controle).
 - `acesso-sem-vinculo.test.ts`: visitante e autenticada sem vínculo. Tem `describe.each` de personas, inclusive o teste de
   registro de correção de preço (`42501` para INSERT/UPDATE/DELETE).
 - `configuracao.test.ts`: prova o `supabase/config.toml` por HTTP (`/auth/v1/settings` com `disable_signup = true`, política de
   senha de 72 bytes UTF-8, `/graphql/v1` não responde 200).
 
-**Unidade (Vitest):** `tests/unidade/verificar-licencas.test.ts`: `it.each` de licenças compatíveis e incompatíveis,
+**Unidade (Vitest):** `tests/unidade/limpar.test.ts`: ordem dos passos, `null` ignorado, lança citando passo e mensagem,
+tenta todos depois de uma falha, lança quando a promessa rejeita. `tests/unidade/verificar-licencas.test.ts`: `it.each` de licenças compatíveis e incompatíveis,
 expressões SPDX (`OR`, `AND`, parênteses, `WITH`), entradas ruins (licença desconhecida, formato errado), e varredura de
 projeto falso gerado em `mkdtempSync(join(tmpdir(), ...))` com limpeza em `afterEach`.
 
@@ -262,7 +286,10 @@ sobre `scripts/verificar-licencas.mjs`.
 npm run test:cobertura              # relatório texto no terminal; json-summary em coverage/
 ```
 
-**Cobertura de caso de abuso (o que vale):** tabela de mutações dos casos 1 a 15 e dos achados A1 a A10 em `02-09-SUMMARY.md` (seção "Mutações consolidadas").
+**Cobertura de caso de abuso (o que vale):** tabela de mutações dos casos 1 a 15 e dos achados A1 a A10 em `02-09-SUMMARY.md` (seção "Mutações consolidadas"); da Fase 2.1, M1 a M9 em `02.1-01-SUMMARY.md` e M10 a M17 em `02.1-04-SUMMARY.md`.
+
+**Fora da cobertura automática:** `tests/integracao/ambiente.ts` (inclusive o `limpar()`) não entra no `include` da cobertura
+(`scripts/**/*.mjs` e `src/**/*.ts`); o `limpar()` é provado pelos 5 testes de unidade e pela mutação M14.
 
 ## Mutação: prova que o teste de ataque é verdadeiro
 
@@ -302,7 +329,18 @@ Fonte: `CLAUDE.md`, seção "Armadilhas conhecidas". Os pontos que valem para te
    explícito e policy de SELECT `to authenticated`. Os meta-testes `71`/`72`/`78` reprovam o que ficar de fora.
    Roteiro de conferência na nuvem: `infra/producao/conferir-grants-nuvem.sql` (roda antes do primeiro deploy, onde os default privileges são os do Supabase).
 10. **Índice único parcial com arquivados:** desarquivar pode falhar (23505) se já houver um ativo com o mesmo nome. Teste esse caminho com alvo criado pelo teste.
+    Desde a Fase 2.1 (N5), `’`/`'` e `–`/`-` contam como o mesmo nome também ao desarquivar.
 11. **Só `custo_fixo` não arquiva** (o nome é único sempre). Não espere `arquivado_em` nele.
+12. **Constraints do domínio são conferidas em ordem alfabética** (`nome_curto_check` → `nfc` → `permitidos` → `sem_espaco_duplo` →
+    `sem_invisiveis`), e a mensagem cita só a primeira que falhou. A `nome_curto_sem_invisiveis` é redundante e não fica vermelha
+    sozinha numa mutação. Constraint nova muda a ordem: conferir os testes que citam a mensagem.
+13. **O domínio é conferido antes de trigger e RLS.** Ataque de outra confeitaria com nome inválido recebe 23514 do domínio, não
+    42501: o payload do teste de RLS usa nome válido. Mesma ideia para datas: a tentativa da Bia em `19_arquivado_em` usa `now()`,
+    para só o RLS barrar.
+14. **Mutação de RLS em UPDATE precisa abrir também o SELECT:** um UPDATE com `WHERE` passa pelas policies de SELECT, então abrir
+    só a de UPDATE não deixa o teste vermelho (M17 do `02.1-04-SUMMARY.md`).
+15. **Limpeza nunca ignora `{ error }`:** o supabase-js não lança quando um delete é recusado. Use `limpar()` (IN-02).
+16. **Caractere invisível nunca colado** em teste ou documento: escreva o escape (`U&'\2003'`, `'\u2003'`) ou o texto `U+2003` (WR-01).
 
 ## Common Patterns
 
@@ -354,4 +392,4 @@ if (criada.error || !criada.data.user) throw criada.error ?? new Error('usuária
 
 ---
 
-*Testing analysis: 2026-12-03*
+*Testing analysis: 2026-12-03; atualização incremental: 2026-12-04*

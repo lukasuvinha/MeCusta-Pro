@@ -1,12 +1,12 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
 # External Integrations
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
-> Mapa refeito em 2026-12-03, depois da Fase 2. Descreve o que existe hoje. Itens da Fase 3 estão marcados como **PLANEJADO (não implementado)**. Nenhum valor de chave, host real ou IP aparece aqui: use os marcadores do projeto.
+> Mapa refeito em 2026-12-03, depois da Fase 2, e atualizado em 2026-12-04, depois da Fase 2.1 (nenhuma integração nova; mudaram só regras do banco que a API devolve como erro). Descreve o que existe hoje. Itens da Fase 3 estão marcados como **PLANEJADO (não implementado)**. Nenhum valor de chave, host real ou IP aparece aqui: use os marcadores do projeto.
 
 ## APIs & External Services
 
@@ -19,6 +19,8 @@ last_mapped_at: 2026-12-03
 - Estado atual: o RLS está ligado em todas as tabelas. Sem sessão, `anon` não lê nada; testes HTTP (`tests/integracao/acesso-sem-vinculo.test.ts`, `acesso-logado.test.ts`) confirmam o bloqueio e o acesso só da própria confeitaria.
 - Cliente: `@supabase/supabase-js` 2.120.0 (usado nos testes de integração). Na Fase 3 o front usa o mesmo cliente **no servidor (Astro SSR)**, não no navegador.
 - Auth: chave `anon` (pública, protegida pelo RLS) ou token JWT da usuária. `service_role` nunca no navegador nem em rota que atende a usuária.
+- Erros que a API devolve desde a Fase 2.1 (provados por HTTP em `tests/integracao/acesso-logado.test.ts`): `23514` com o nome da constraint do domínio (`nome_curto_permitidos`, `nome_curto_sem_espaco_duplo`), `23514` com a mensagem fixa do teto de `vigente_desde`, `23514` `ingrediente_arquivado_em_finito` e `23505` `ingrediente_nome_unico_ativo` (par `'`/`’`). O front (Fase 3+) traduz pelo código e pelo nome da constraint, nunca mostra a mensagem crua.
+- Limite conhecido (I5 da auditoria 013): upsert por nome (`on_conflict=confeitaria_id,nome`) falha com `400 42P10`, porque o índice único é de expressão e o PostgREST só infere índice por coluna. A Fase 4 usa `select` + `insert` e trata o 23505. Filtros com nome também nunca por concatenação (I3): `,`, `(`, `)`, `.` e `:` são permitidos no nome.
 
 **GraphQL (`/graphql/v1`):**
 - **Desligado** (decisão D14). `graphql_public` fora de `[api] schemas`, então o PostgREST recusa o schema. O app não usa GraphQL.
@@ -43,6 +45,7 @@ last_mapped_at: 2026-12-03
 - Cliente da aplicação: `supabase-js` com o token da usuária (não Hyperdrive). Motivo: o RLS precisa enxergar quem é a usuária (`Claude-Outputs/DECISOES.md`).
 - Extensões: nenhuma extensão criada por migration (`create extension` aparece só nos testes, para `pgtap` no schema `extensions`). `extra_search_path = ["public", "extensions"]` em `config.toml`.
 - Schema interno: `interno` (decisão D5) fica fora de `[api] schemas`; nunca é exposto como RPC.
+- Locale e encoding: o índice único de nome usa `lower(...)`, que depende do `LC_CTYPE` do banco. No local está certo (`lower('PÃO')` = `pão`); na nuvem **não verificado**. Em locale `C` o `lower()` só baixa ASCII e `Pão`/`PÃO` coexistiriam (C2 da auditoria 013). Conferência só de leitura (`datctype`, `datcollate`, `server_encoding = UTF8`) no critério 5 da Fase 3, antes do 1º `db push`.
 - Pooler (Supavisor): desligado localmente (`[db.pooler] enabled = false`). Na nuvem, a conexão do Supabase cuida do pool.
 
 **Dados de teste e seed:**
@@ -95,6 +98,7 @@ last_mapped_at: 2026-12-03
 **Hosting:**
 - Desenvolvimento: servidor de casa com Supabase CLI em Docker (não exposto à internet).
 - Produção planejada: Supabase Cloud (banco e Auth) + Cloudflare Workers (front). **Ainda não há deploy.** `supabase db push` e `wrangler deploy` só com pedido explícito.
+- No 1º `db push`, as constraints da Fase 2.1 (`nome_curto_permitidos`, `*_vigente_finito`, `*_arquivado_em_finito`) e os índices recriados conferem as linhas que já existirem na nuvem; um dado fora da regra faz o push falhar. Os dados da nuvem não foram verificados.
 
 **CI Pipeline:**
 - GitHub Actions, `.github/workflows/ci.yml`. Roda a cada push e pull request.
@@ -139,4 +143,4 @@ last_mapped_at: 2026-12-03
 
 ---
 
-*Integration audit: 2026-12-03*
+*Integration audit: 2026-12-03; atualização incremental: 2026-12-04*

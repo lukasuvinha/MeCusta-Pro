@@ -1,15 +1,15 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
-<!-- refreshed: 2026-12-03 -->
+<!-- refreshed: 2026-12-04 (incremental, Fase 2.1) -->
 ---
-last_mapped_commit: 46a13da
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66a
+last_mapped_at: 2026-12-04
 ---
 # Arquitetura
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
 ## System Overview
 
@@ -26,17 +26,19 @@ last_mapped_at: 2026-12-03
                  └── constraints, domínios, FKs compostas (regras de negócio)
 ```
 
-Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front-end entra na Fase 3.
+Hoje existe só a camada do banco (Fases 1, 2 e 2.1 fechadas, sem front-end; 23 migrations). O front-end entra na Fase 3.
 
 ## Component Responsibilities
 
 | Componente | Responsabilidade | Onde |
 |---|---|---|
-| Domínios | validam valor: `dinheiro`, `quantidade`, `fracao`, `markup`, `nome_curto` (NFC, sem invisíveis), `texto_longo` | `supabase/migrations/20261202013805_dominios_e_funcoes.sql` e `20261203154407_nome_curto_unicode.sql` |
+| Domínios | validam valor: `dinheiro`, `quantidade`, `fracao`, `markup`, `nome_curto` (5 constraints: `nome_curto_check`, `nome_curto_nfc`, `nome_curto_permitidos` (lista de permitidos), `nome_curto_sem_espaco_duplo`, `nome_curto_sem_invisiveis`), `texto_longo` | `supabase/migrations/20261202013805_dominios_e_funcoes.sql`, `20261203154407_nome_curto_unicode.sql` e `20261203232719_nome_curto_permitidos.sql` |
 | Vínculo de acesso | `membro` liga usuária (`auth.users`) a confeitaria; é a base de todas as policies | `supabase/migrations/20261203134702_membro.sql` |
 | Tabelas de negócio (9) | `confeitaria`, `ingrediente`, `ingrediente_preco`, `categoria`, `receita`, `receita_ingrediente`, `custo_fixo`, `produto`, `ingrediente_preco_correcao` (log) | migrations `…014003` a `…014223` e `…153536` |
 | Trigger de imutabilidade do dono | nenhuma linha muda de `confeitaria_id` | `impedir_troca_de_confeitaria()` em `…013805_dominios_e_funcoes.sql` |
-| Trigger de vigência | a dona não lança preço com `vigente_desde` anterior a 1 dia | `limitar_vigente_desde()` em `…153101_vigente_desde_regra.sql` |
+| Trigger de vigência | a dona (`authenticated`) não lança preço com `vigente_desde` anterior a 1 dia (D6) nem posterior a 1 ano (B5) | `limitar_vigente_desde()`, criada em `…153101_vigente_desde_regra.sql` e substituída em `…233154_vigente_desde_finito_e_teto.sql` |
+| Datas finitas | `CHECK (isfinite(...))` para todos os papéis: `ingrediente_preco_vigente_finito` (B5) e `<tabela>_arquivado_em_finito` em `ingrediente`, `categoria`, `receita` e `produto` (C1) | `…233154_vigente_desde_finito_e_teto.sql`, `…20261204143559_arquivado_em_finito.sql` |
+| Índices de nome único | `lower(translate(nome, '’–', '''-'))`: `’`/`'` e `–`/`-` contam como o mesmo nome (N5); parciais `where arquivado_em is null` em 4 tabelas, total em `custo_fixo` | `…233647_nome_unico_equivalencia.sql` |
 | Log de correções | grava cada correção de quantidade/preço do ingrediente | `interno.registrar_correcao_de_preco()` em `…153536_ingrediente_preco_correcao.sql` |
 | Imutabilidade do log | UPDATE, DELETE e TRUNCATE do log são recusados | `interno.recusar_alteracao_do_registro()` no mesmo arquivo |
 | Views de custo (4) | todo cálculo de custo e preço, sem arredondar | `supabase/migrations/20261202014227_views_custo.sql` |
@@ -45,8 +47,8 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 | Policies | quem vê e altera quais linhas | `supabase/migrations/20261203134706_policies_*.sql`, `…145122`, `…150241`, `…150827`, `…151720`, `…151724` |
 | Seed (gabarito) | planilha v1 e uma segunda confeitaria de teste | `supabase/seed.sql` |
 | Helpers de teste | criam "usuárias" fictícias no schema `tests` (só no banco de teste) | `supabase/tests/database/000-setup.sql` |
-| Testes de banco | pgTAP: estrutura, regras, gabarito, acesso e ataques | `supabase/tests/database/` (26 arquivos) |
-| Testes de API | Vitest + supabase-js contra o Supabase local real | `tests/integracao/` |
+| Testes de banco | pgTAP: estrutura, regras, gabarito, acesso e ataques | `supabase/tests/database/` (27 arquivos: `000-setup` + 26 testes, 800 asserções) |
+| Testes de API | Vitest + supabase-js contra o Supabase local real; limpeza pelo helper `limpar()`, que lança se um delete falhar | `tests/integracao/` |
 | Guarda de licença | reprova dependência com licença incompatível com AGPL-3.0-only | `scripts/verificar-licencas.mjs` |
 | Firewall do servidor de dev | fecha as portas 54320–54329 para a rede | `infra/dev/servidor/` |
 | Roteiro da nuvem | confere grants, policies, views e funções no Supabase Cloud (somente leitura) | `infra/producao/conferir-grants-nuvem.sql` |
@@ -59,15 +61,16 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 - Multi-tenant por `confeitaria_id` em todas as tabelas de negócio. Toda FK entre tabelas de negócio é composta `(confeitaria_id, id)`, o que impede ligar dados de confeitarias diferentes.
 - Acesso em duas etapas no Postgres: primeiro o **privilégio** (GRANT, por tabela ou por coluna), depois o **RLS** (policy, por linha). Ambas são necessárias.
 - Cálculo em views (fonte única), nunca em coluna gravada. Views com `security_invoker = true` para o RLS valer.
-- Arquivar em vez de apagar (`arquivado_em`). Nomes únicos só entre os ativos, por índice único parcial. FKs `RESTRICT`.
+- Arquivar em vez de apagar (`arquivado_em`, sempre finito). Nomes únicos só entre os ativos, por índice único parcial sobre `lower(translate(nome, ...))`. FKs `RESTRICT`.
+- O banco recusa, não corrige: nenhum trim ou troca de caractere automática. O texto é guardado como veio; só o índice compara normalizado. Quem normaliza antes de enviar é o front (Fase 4).
 - Papel da API: `anon` sem nada; `authenticated` com SELECT amplo na própria confeitaria e DML só em colunas listadas; `service_role` e `postgres` fora do app.
 - Schema `interno` fora de `public`: só o código que o banco executa (funções de trigger `SECURITY DEFINER`) fica ali. O PostgREST não expõe esse schema.
 
 ## Layers
 
 **Domínios e constraints (valor válido sempre):**
-- Purpose: recusar valor inválido em todo INSERT/UPDATE, inclusive NaN, negativo e texto com caracteres invisíveis.
-- Location: `supabase/migrations/20261202013805_dominios_e_funcoes.sql`, `…154407_nome_curto_unicode.sql`.
+- Purpose: recusar valor inválido em todo INSERT/UPDATE, inclusive NaN, negativo, texto com caractere fora da lista de permitidos ou com espaço duplo, e data infinita.
+- Location: `supabase/migrations/20261202013805_dominios_e_funcoes.sql`, `…154407_nome_curto_unicode.sql`, `…232719_nome_curto_permitidos.sql` (lista de permitidos por code point, B3), `…233154_vigente_desde_finito_e_teto.sql` e `…20261204143559_arquivado_em_finito.sql` (CHECKs `isfinite`).
 - Depends on: nada.
 - Used by: todas as tabelas de negócio.
 
@@ -84,8 +87,8 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 
 **Triggers (regras que dependem de estado ou de tempo):**
 - Purpose: imutabilidade do dono, vigência de preço, registro e bloqueio do log.
-- Location: `…013805_dominios_e_funcoes.sql`, `…153101_vigente_desde_regra.sql`, `…153536_ingrediente_preco_correcao.sql`.
-- Depends on: `auth.uid()` (log), `current_user` (vigência, de propósito `SECURITY INVOKER`).
+- Location: `…013805_dominios_e_funcoes.sql`, `…153101_vigente_desde_regra.sql` (substituída por `…233154_vigente_desde_finito_e_teto.sql`), `…153536_ingrediente_preco_correcao.sql`.
+- Depends on: `auth.uid()` (log), `current_user` (vigência, de propósito `SECURITY INVOKER`). O piso e o teto de data valem só para `authenticated`; admin e `service_role` gravam datas finitas distantes.
 
 **Views de cálculo (`security_invoker = true`):**
 - Purpose: calcular custo, rateio, preço sugerido, lucro e impacto sem arredondar.
@@ -112,7 +115,7 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 
 1. A dona faz `UPDATE` em `ingrediente_preco.qtd_embalagem` ou `preco_embalagem`. O grant é por coluna, então colunas fora da lista são recusadas (42501).
 2. A policy `ingrediente_preco_update` confere a confeitaria por `membro`.
-3. O trigger `ingrediente_preco_limita_vigente_desde` (BEFORE INSERT) confere a data de vigência.
+3. O trigger `ingrediente_preco_limita_vigente_desde` (BEFORE INSERT) confere a data de vigência: piso de 1 dia atrás e teto de 1 ano à frente para a dona. Depois, o CHECK `ingrediente_preco_vigente_finito` recusa `±infinity` para qualquer papel.
 4. Se o valor mudou de verdade, o trigger `ingrediente_preco_registra_correcao` (AFTER UPDATE, com `WHEN`) chama `interno.registrar_correcao_de_preco()`. A função roda como dona do schema (`SECURITY DEFINER`), grava uma linha em `ingrediente_preco_correcao` com `auth.uid()` e retorna.
 5. O log é imutável: `correcao_imutavel_linha` e `correcao_imutavel_truncate` recusam UPDATE, DELETE e TRUNCATE.
 
@@ -144,8 +147,8 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 
 **Arquivamento com índice único parcial:**
 - Purpose: arquivar em vez de apagar, sem bloquear o nome para sempre.
-- Examples: `ingrediente_nome_unico_ativo` (`…014212_ingrediente.sql`), `categoria_nome_unico_ativo` (`…144801_categoria_arquivamento.sql`)
-- Pattern: `create unique index ... where arquivado_em is null`. Só `custo_fixo` não arquiva, por isso o índice dele é total (`custo_fixo_nome_unico`).
+- Examples: `ingrediente_nome_unico_ativo`, `receita_nome_unico_ativo`, `produto_nome_unico_ativo`, `categoria_nome_unico_ativo` (criados em `…014212`, `…014216`, `…014223` e `…144801`; recriados com o mesmo nome em `…233647_nome_unico_equivalencia.sql`)
+- Pattern: `create unique index ... on t (confeitaria_id, lower(translate(nome, U&'\2019\2013', '''-'))) where arquivado_em is null`. Só `custo_fixo` não arquiva, por isso o índice dele é total (`custo_fixo_nome_unico`). Busca por "mesmo nome" só usa o índice se repetir a mesma expressão (Fase 4). `arquivado_em` nunca é infinito (CHECK C1).
 
 **Gabarito (planilha v1):**
 - Purpose: fonte de verdade dos números. Se um número não bater, a fórmula está errada, não o teste.
@@ -183,7 +186,9 @@ Hoje existe só a camada do banco (Fases 1 e 2 fechadas, sem front-end). O front
 - **Threading:** não se aplica. Não há código de aplicação rodando no servidor ainda. O Postgres atende cada conexão em processo próprio.
 - **Global state:** não há estado de aplicação em memória. Estado compartilhado está no banco (tabelas, sequências, e `set search_path` das funções).
 - **Ordem dos testes pgTAP:** `supabase test db` roda os arquivos em ordem alfabética. `000-setup.sql` precisa vir antes dos demais (o schema `tests` é criado fora de transação). Os arquivos de teste dão rollback.
-- **Trigger BEFORE antes do RLS:** um dado inválido para a regra de um trigger BEFORE é barrado pelo trigger, não pela policy (`WITH CHECK`). Teste de ataque precisa usar dado válido nas outras camadas para provar o motivo certo.
+- **Ordem dos guardas num INSERT/UPDATE:** GRANT por coluna e domínio (o valor vira o tipo; os dois antes de qualquer trigger) → `USING` da policy (no UPDATE) → triggers BEFORE → `WITH CHECK` da policy → CHECKs e índices da tabela. Um dado inválido para o domínio ou para um trigger BEFORE é barrado antes do RLS (23514, não 42501). Teste de ataque precisa usar dado válido nas outras camadas para provar o motivo certo.
+- **Constraints de domínio em ordem alfabética:** a mensagem do 23514 cita só a primeira que falhou (`nome_curto_check` → `nfc` → `permitidos` → `sem_espaco_duplo` → `sem_invisiveis`). Constraint nova muda a ordem e pode mudar a mensagem que os testes conferem.
+- **`create or replace function` troca o corpo e os atributos:** `set search_path = ''` e `security definer` precisam ser repetidos; trigger, dono, grants e comentário ficam. O `revoke` de EXECUTE é repetido por segurança (ver `…233154`).
 - **Grants por coluna somam aos de tabela:** `revoke all` na tabela e só depois `grant ... (colunas)`, na mesma migration. Um `grant update` de tabela inteira reabre `id`, `criado_em` e `confeitaria_id`.
 - **Default privileges:** local e nuvem diferem. A revogação é feita por migration (`…141925_grants_base.sql`); a nuvem precisa do roteiro `infra/producao/conferir-grants-nuvem.sql`.
 - **Tabela, view e função nova nascem sem acesso:** precisam de grant explícito, policy `to authenticated` e entrada nos meta-testes `71_grants`, `72_policies` e `78_ataque_isolamento` (ou o teste que cobrir o caso).
@@ -226,13 +231,13 @@ Padrões que o projeto recusa, com o motivo e o lugar onde a regra está garanti
 
 **Patterns:**
 - `42501` (insufficient_privilege): falta de GRANT, de policy ou trigger de imutabilidade. A mesma SQLSTATE é usada para as três causas.
-- `23514` (check_violation): domínio, CHECK, trigger de troca de confeitaria e `vigente_desde`.
+- `23514` (check_violation): domínio (mensagem com o nome da constraint, sem o valor), CHECK (`*_vigente_finito`, `*_arquivado_em_finito`), trigger de troca de confeitaria e `vigente_desde` (piso e teto, mensagens fixas). O DETAIL de um CHECK de tabela traz a linha (`Failing row contains ...`), mas só para quem já pode ler aquela linha (a dona na própria, admin e `service_role`).
 - `23503` (foreign_key_violation): FK `RESTRICT`, por exemplo apagar ou arquivar item em uso.
-- `23505` (unique_violation): nome ativo repetido, inclusive ao desarquivar. A tela precisa tratar este caso.
+- `23505` (unique_violation): nome ativo repetido (sem diferenciar maiúsculas, e com `’`/`'` e `–`/`-` iguais), inclusive ao desarquivar. A tela precisa tratar este caso.
 
 ## Cross-Cutting Concerns
 
-**Validação:** domínios + CHECK + FKs compostas + triggers. O front só repete para dar conforto.
+**Validação:** domínios (lista de permitidos no `nome_curto`) + CHECK + FKs compostas + triggers. O front só repete para dar conforto e normaliza antes de enviar (NFC, trim, NBSP vira espaço, espaços seguidos viram um).
 **Autenticação:** Supabase Auth (fora deste repositório até a Fase 3). O banco lê o JWT por `auth.uid()`. Cadastro fechado no MVP.
 **Autorização:** `membro` + policies `to authenticated` + grants por coluna. Testes em `70_acesso`, `71_grants`, `72_policies` e `73` a `79` (ataques).
 **Auditoria e histórico:** `ingrediente_preco_correcao` (imutável) registra quem corrigiu, quando e o valor antes e depois.
@@ -241,4 +246,4 @@ Padrões que o projeto recusa, com o motivo e o lugar onde a regra está garanti
 
 ---
 
-*Architecture analysis: 2026-12-03*
+*Architecture analysis: 2026-12-03; atualização incremental: 2026-12-04*

@@ -1,30 +1,41 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
 # Codebase Concerns
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
 > **Nota de 2026-12-03:** remapeamento completo do foco `concerns`, feito depois da validação da auditoria 010 (Fase 2).
 > Esta análise leu o código atual (migrations `20261202*` e `20261203*`, `supabase/config.toml`, testes, CI, firewall
 > e roteiro da nuvem). **Não rodou a suíte nem o banco nesta passada**: os números de testes citados abaixo vêm dos
 > relatórios `Claude-Outputs/` e são registro, não verificação.
 >
+> **Atualização incremental de 2026-12-04 (HEAD `b99b66a`), depois da Fase 2.1:** li as 4 migrations novas, o teste `19_arquivado_em`,
+> o helper `limpar()`, os SUMMARYs e a verificação da 2.1 e os relatórios `013` e `014`. **Rodei** `npx supabase test db`
+> (`Files=27, Tests=800, PASS`) e `npx vitest run` (5 arquivos, 213 testes, todos passaram), sem `db reset` e sem mutação.
+> Itens fechados na 2.1 foram para "Resolvidos na Fase 2.1", com a referência.
+>
 > Fontes: `Claude-Outputs/004-auditoria-fase1.md` (A1–A13), `Claude-Outputs/010-auditoria-fase2.md` (B1–B5, I1–I4),
-> `Claude-Outputs/DECISOES.md` (decisões do Lukas). Status marcado como **corrigido no código**, **aberto** ou
+> `Claude-Outputs/013-auditoria-fase2.1.md` (C1, C2, I1–I7 da 013), `Claude-Outputs/014-fase2.1-validacao-auditoria-013.md`,
+> `.planning/phases/02.1-correcoes-da-auditoria-010/02.1-REVIEW.md` (WR-01, IN-01–IN-03), `Claude-Outputs/DECISOES.md` (decisões do Lukas). Status marcado como **corrigido no código**, **aberto** ou
 > **decisão registrada**. Nada aparece como corrigido sem ter sido visto no código.
 
 ## Decisões registradas do Lukas (manter; não reabrir sem fato novo)
 
-| Item | Decisão | Status em 2026-12-03 |
+| Item | Decisão | Status em 2026-12-04 |
 |------|---------|----------------------|
 | **A12** (auditoria 004) — views recalculam custo a cada consulta, sem limite de volume | **só observar** (2026-12-02) | Continua aberto só como observação. Ver "Performance Bottlenecks" |
 | **B1** (010) — porta 54321 aberta = admin do banco de dev (pg-meta `/pg/*` sem chave, CORS `*`) | processo: túnel só com a 54323 (Studio); 54321 só enquanto testar o front. Fase 3: front fala com o Supabase pelo servidor (SSR) | **Aberto na infra**: a regra está documentada em `infra/dev/servidor/README.md` e no CLAUDE.md, mas o firewall não foi verificado e a checagem da nuvem é da Fase 3 |
 | **B2** (010) — sem limite de tentativas de login observado no local | Fase 3, requisito `AUTH-01`…`AUTH-07` (CAPTCHA Turnstile a partir de 4 falhas, atraso com teto de 10 min, nunca bloqueio permanente, "esqueci a senha" sempre disponível) | **Aberto**, planejado para a Fase 3. Repetir o teste na nuvem só com pedido do Lukas |
-| **B3** (010) — `nome_curto` aceita espaços duplos e caracteres fora da lista de invisíveis | **corrigir na Fase 2.1**: lista de **permitidos** e sem espaços duplos | **Aberto no código**. A migration `20261203154407_nome_curto_unicode.sql` só trata NFC e invisíveis. Fase 2.1 em planejamento (`.planning/phases/02.1-correcoes-da-auditoria-010/`, ainda sem planos) |
+| **B3** (010) — `nome_curto` aceita espaços duplos e caracteres fora da lista de invisíveis | **corrigir na Fase 2.1**: lista de **permitidos** e sem espaços duplos | **Corrigido no código** (Fase 2.1): `20261203232719_nome_curto_permitidos.sql`. Ver "Resolvidos na Fase 2.1" |
 | **B4** (010) — access token válido por 1 h depois do logout | Fase 3: `jwt_expiry = 900` com renovação no servidor | **Aberto**: `supabase/config.toml` ainda tem `jwt_expiry = 3600` |
-| **B5** (010) — `vigente_desde` aceita `infinity` e datas absurdas | **corrigir na Fase 2.1**: sem `infinity` e no máximo 1 ano à frente para `authenticated` | **Aberto no código**. A trigger `limitar_vigente_desde` (`20261203153101_vigente_desde_regra.sql`) só barra o passado (mais de 1 dia) |
+| **B5** (010) — `vigente_desde` aceita `infinity` e datas absurdas | **corrigir na Fase 2.1**: sem `infinity` e no máximo 1 ano à frente para `authenticated` | **Corrigido no código** (Fase 2.1): `20261203233154_vigente_desde_finito_e_teto.sql`. Ver "Resolvidos na Fase 2.1" |
+| **N5** (2.1) — `’`/`'` e `–`/`-` permitidos deixariam nomes quase iguais coexistirem | índice único compara os pares como iguais | **Corrigido no código**: `20261203233647_nome_unico_equivalencia.sql` |
+| **C1** (013) — `arquivado_em` aceita `infinity` | só o infinito: `CHECK (isfinite(arquivado_em))` para todos os papéis; sem teto de data (2026-12-04) | **Corrigido no código**: `20261204143559_arquivado_em_finito.sql`. Data finita estranha continua aceita, por decisão |
+| **C2** (013) — nome único depende do `lower()` do locale do banco da nuvem | item do checklist de deploy da Fase 3 (critério 5 do `.planning/ROADMAP.md`), só leitura | **Adiado para a Fase 3**. Local correto; nuvem **não verificada** |
+| **I1–I7** (013) — quase-duplicatas dentro do latino, `+`/`-` no início do nome, sintaxe de filtro no nome, nome sem letra, upsert por nome (42P10), admin sem teto de data, `texto_longo` sem lista | aceitos ou encaminhados (Fases 4 e 8, A13); I1 e I4 ficam como perguntas abertas ao Lukas no `013` | Aceitos / encaminhados. Ver "Resíduos aceitos da Fase 2.1" |
+| **Revisão de código da 2.1** (WR-01, IN-01–IN-03) | corrigir no plano 02.1-04 (2026-12-04) | **Corrigido**: commits `535c8b8` e `1f0b77a` (`02.1-REVIEW-DISPOSITION.md`, tudo `fixed`) |
 | **I1** (010) — sem limite de volume na escrita (3000 linhas em 0,2 s) | aceito (observar, mesmo caso do A12) | Aceito |
 | **I2** (010) — `LOCK TABLE` passa em `custo_fixo` e `receita_ingrediente` com SQL direto | aceito; não alcançável pela API | Aceito |
 | **I3** (010) — `main` sem regra de proteção e Dependabot de segurança desligado | decisão do Lukas no GitHub; o Claude não mexe em configuração do GitHub | **Decisão do Lukas** (não verificado neste mapa; não há `.github/dependabot.yml` no repositório) |
@@ -50,16 +61,25 @@ last_mapped_at: 2026-12-03
   de qualquer banco; não é alcançável por `authenticated`.
 
 **Categoria sem arquivamento (T4b):**
-- Status: a migration `supabase/migrations/20261203144801_categoria_arquivamento.sql` existe. Conferir nos testes
-  `supabase/tests/database/17_categoria_arquivamento.test.sql` antes de dar como fechado.
+- Status: **resolvido**. A migration `supabase/migrations/20261203144801_categoria_arquivamento.sql` existe e o
+  `supabase/tests/database/17_categoria_arquivamento.test.sql` (25 asserções) passou na suíte rodada em 2026-12-04. Desde a
+  Fase 2.1 o índice dela usa `lower(translate(...))` (N5) e `arquivado_em` tem CHECK `isfinite` (C1).
+
+**Restos que ficaram de propósito na Fase 2.1:**
+- `nome_curto_sem_invisiveis` (D13) ficou redundante com a `nome_curto_permitidos` (P5): custa nada, conta a história, mas não
+  fica vermelha sozinha numa mutação (vem depois na ordem alfabética).
+- O `comment on domain` de `20261203154407_nome_curto_unicode.sql` (que aceitava NBSP, OQ2) foi superado pelo comentário de
+  `20261203232719_nome_curto_permitidos.sql`. Migration aplicada não se edita; o texto antigo continua no arquivo.
+- `Claude-Outputs/004-auditoria-fase1.md` (relatório antigo) ainda tem caracteres invisíveis colados; não foi reescrito, decisão
+  pendente do Lukas (`014`, seção 4).
 
 **Mensagem de erro com dado da linha:**
 - A regra do projeto diz que a mensagem de erro do trigger não pode trazer dado da linha. A 010 não encontrou violação, mas
   o controle é manual: cada nova trigger precisa de teste que confira a mensagem. Não há lint automático para isso.
 
 **Supabase CLI fixo em 3.2.0:**
-- `package.json` (`devDependencies`) fixa `"supabase": "3.2.0"`. Mapeamento anterior citava 3.5.0 como mais novo; não
-  verificado nesta passada. Reavaliar na Fase 3 junto com o `config push` da nuvem.
+- `package.json` (`devDependencies`) fixa `"supabase": "3.2.0"`. A própria CLI avisou, ao rodar a suíte em 2026-12-04, que
+  existe a v3.5.0. Reavaliar na Fase 3 junto com o `config push` da nuvem.
 
 **Config do Auth com valores de desenvolvimento:**
 - Em `supabase/config.toml` já estão corretos: `enable_signup = false`, `minimum_password_length = 12`,
@@ -69,8 +89,15 @@ last_mapped_at: 2026-12-03
 
 ## Known Bugs
 
-**Nenhum bug conhecido no código atual.** Os relatórios registram pgTAP 688/688 (26 arquivos) e Vitest 197/197 em
-2026-12-03; esta análise não rodou a suíte. Achados de segurança abertos estão nas seções abaixo.
+**Nenhum bug conhecido no código atual.** Suíte rodada para este mapa em 2026-12-04: pgTAP 800/800 (27 arquivos, PASS) e
+Vitest 213/213 (5 arquivos). Achados de segurança abertos estão nas seções abaixo.
+
+**Data finita estranha em `arquivado_em` (C1, por decisão):**
+- Symptoms: `arquivado_em` aceita 1970 ou o ano 294276; só `±infinity` é recusado.
+- Files: `supabase/migrations/20261204143559_arquivado_em_finito.sql`, `supabase/tests/database/19_arquivado_em.test.sql`
+  (caracterização no fim do arquivo).
+- Workaround: decisão do Lukas (2026-12-04). É reversível (a dona desarquiva). Endurecer é uma migration nova, e o teste de
+  caracterização muda junto.
 
 **Limite conhecido de preço retroativo (D6):**
 - Symptoms: a dona pode lançar preço com `vigente_desde` até 1 dia no passado (regra da trigger `limitar_vigente_desde`).
@@ -101,25 +128,6 @@ last_mapped_at: 2026-12-03
   disponível; e-mail de aviso à dona; login certo zera o contador; regra de rate limit da Cloudflare; MFA TOTP opcional depois).
   O teste na nuvem só com pedido do Lukas.
 
-**B3 — nome único driblado por caracteres fora da lista (BAIXA) — aberto, Fase 2.1:**
-- Risk: a dona cria dois ingredientes que parecem iguais (ex.: nome com espaço duplo, NBSP, invisíveis fora da lista,
-  homóglifos cirílicos). Não cruza confeitarias.
-- Files: `supabase/migrations/20261202013805_dominios_e_funcoes.sql` (domínio `nome_curto`),
-  `supabase/migrations/20261203154407_nome_curto_unicode.sql` (NFC e invisíveis, D13).
-- Current mitigation: NFC e lista de invisíveis (D13). Não cobre: U+00A0 (aceito como limite já documentado), U+034F, U+061C,
-  U+1680, U+2003, U+3000, U+FE0F, tags U+E0001 etc., espaço duplo e homóglifos.
-- Recommendations (decidido, Fase 2.1): `alter domain public.nome_curto` trocando para lista de **permitidos**
-  (ex.: `^[A-Za-zÀ-ÖØ-öø-ÿ0-9 .,'()/%+&-]+$`) e sem dois espaços seguidos. Teste do ataque antes (os códigos da 010), depois
-  a migration, validação por mutação.
-
-**B5 — `vigente_desde` aceita `infinity` e datas absurdas (BAIXA) — aberto, Fase 2.1:**
-- Risk: a dona grava preço com `vigente_desde = 'infinity'` (ou ano 294276). A linha é imutável para ela (sem DELETE nem
-  UPDATE da data), então fica para sempre; pode quebrar tela, exportação ou cálculo na Fase 4+.
-- Files: `supabase/migrations/20261203153101_vigente_desde_regra.sql` (a trigger só checa o limite inferior),
-  `supabase/migrations/20261202014212_ingrediente.sql` (`ingrediente_preco.vigente_desde`).
-- Recommendations (decidido, Fase 2.1): para `authenticated`, recusar `infinity` e datas além de 1 ano à frente, na mesma
-  trigger ou num CHECK; teste do ataque antes, como o `supabase/tests/database/18_vigente_desde.test.sql`.
-
 **B4 — access token válido por 1 h depois do logout (BAIXA) — aberto, Fase 3:**
 - Risk: JWT é assinado e não consulta sessão; o PostgREST aceita o token até expirar (o refresh é revogado no logout).
 - Files: `supabase/config.toml` (`jwt_expiry = 3600`, `enable_refresh_token_rotation = true`).
@@ -128,7 +136,10 @@ last_mapped_at: 2026-12-03
 
 **A13 — saída e XSS (MÉDIA, a implementar) — aberto, Fases 3 e 6:**
 - Risk: nomes de ingrediente/receita/produto são dados da usuária; sem front ainda, o risco é o da Fase 3 (XSS e
-  `set:html`/`{@html}`) e o da Fase 6 (fórmula CSV: `=`, `+`, `-`, `@`).
+  `set:html`/`{@html}`) e o da Fase 6/8 (fórmula CSV: `=`, `+`, `-`, `@`).
+- Desde a Fase 2.1 o `nome_curto` recusa `<`, `>`, `=`, `@`, `;`, `_` e aspas (lista de permitidos), mas `+` e `-` no início
+  continuam aceitos (`-2+3`, I2 da 013) e `texto_longo` (`observacoes`) aceita `<script>`, `=HYPERLINK(...)` e U+202E (I7 da 013).
+  A proteção na saída continua obrigatória; o critério 6 da Fase 3 testa XSS por props e por `texto_longo`.
 - Files: não existe código de front nem exportação (`src/` ainda não existe no repositório).
 - Recommendations: nunca `set:html`/`{@html}` com dado da usuária; escapar saída; CSV com prefixo para células que começam
   com `= + - @`; CSP sem `unsafe-inline` quando possível; CORS restrito às origens reais.
@@ -139,6 +150,24 @@ last_mapped_at: 2026-12-03
 - Files: `supabase/seed.sql`, `supabase/config.toml` (`[db.seed]`), `infra/producao/conferir-grants-nuvem.sql`.
 - Recommendations: deploy da nuvem sem o seed (`supabase db push` não executa o seed; mesmo assim conferir antes do primeiro
   deploy); o roteiro `infra/producao/conferir-grants-nuvem.sql` cobre grants e default privileges, não o seed.
+
+**C2 — nome único depende do locale do banco da nuvem (BAIXA, a confirmar) — adiado, Fase 3:**
+- Risk: o índice único usa `lower(translate(nome, ...))`, e o `lower()` segue o `LC_CTYPE` do banco. Em locale `C` ele só baixa
+  ASCII: `Pão` e `PÃO` coexistiriam como dois nomes. No local está certo; na nuvem não foi verificado.
+- Files: `supabase/migrations/20261203233647_nome_unico_equivalencia.sql`, `.planning/ROADMAP.md` (Fase 3, critério 5).
+- Recommendations (decidido, 2026-12-04): antes do 1º `db push`, só leitura na nuvem: `datctype`/`datcollate`, `server_encoding`
+  = `UTF8` e `lower('PÃO D’ÁGUA')` = `pão d’água`. Se der locale `C`, parar e decidir antes do deploy.
+
+**Resíduos aceitos da Fase 2.1 (INFO da auditoria 013):**
+- I1: nomes quase iguais **dentro** da lista (`Ilha`/`llha`, `Clara`/`Cl4ra`, `Gema`/`Gema.`, `Pao`/`Pão`). Homóglifo dentro do
+  latino ficou fora do escopo; recusar nome que termina em pontuação é pergunta aberta ao Lukas.
+- I3: `,`, `(`, `)`, `.` e `:` são permitidos no nome; o front (Fase 4) nunca monta filtro do PostgREST por concatenação
+  (usar `.eq('nome', valor)`).
+- I4: nome só de pontuação ou só de dígitos é aceito; exigir uma letra é pergunta aberta ao Lukas.
+- I5: upsert por nome falha com 42P10 (índice de expressão); a Fase 4 usa `select` + `insert` e trata o 23505.
+- I6: `postgres` e `service_role` não têm teto de data em `vigente_desde` (P2, por desenho); `±infinity` é recusado para eles
+  pelo CHECK, cuja mensagem traz a linha, mas só para quem já lê tudo.
+- I2 e I7: ver A13 acima.
 
 **Histórico do git e segredos:**
 - Risk: dados reais do histórico antigo foram removidos por reescrita (`007`) e o repositório foi publicado (`008`). Um clone
@@ -153,6 +182,46 @@ last_mapped_at: 2026-12-03
   (`supabase-local-firewall.sh`), que o script reaplica pelo serviço systemd (`supabase-local-firewall.service`).
 - Current mitigation: script idempotente, regras com comentário identificador, `status` mostra os contadores.
 - Gap: restart do Docker/Studio pelo túnel **não testado**; a leitura das regras exige root (não feita pela 010).
+
+## Resolvidos na Fase 2.1 (conferidos no código e na suíte em 2026-12-04)
+
+**B3 — nome único driblado por caracteres fora da lista (BAIXA) — corrigido:**
+- Fix: `supabase/migrations/20261203232719_nome_curto_permitidos.sql` acrescenta ao domínio `nome_curto` a `nome_curto_permitidos`
+  (lista de permitidos por code point: A-Z, a-z, 0-9, Latin-1 acentuado sem × e ÷, º, ª, ’ U+2019, – U+2013, espaço ASCII e
+  `. , ' ( ) / % + & ! ? : -`) e a `nome_curto_sem_espaco_duplo`. O domínio passou a ter 5 constraints, conferidas em ordem
+  alfabética (`check`, `nfc`, `permitidos`, `sem_espaco_duplo`, `sem_invisiveis`). NBSP agora é recusado (P4, substitui a OQ2);
+  o front da Fase 4 o troca por espaço antes de enviar.
+- Tests: `00_dominios` (mensagem exata, IN-01), `73_ataque_ingrediente`, describe B3 do `tests/integracao/acesso-logado.test.ts`.
+  Mutações M1 a M3 (`02.1-01-SUMMARY.md`) e M15 (`02.1-04-SUMMARY.md`).
+- Resíduo: homóglifos dentro do latino (I1 da 013), ver "Resíduos aceitos da Fase 2.1".
+
+**B5 — `vigente_desde` aceita `infinity` e datas absurdas (BAIXA) — corrigido:**
+- Fix: `supabase/migrations/20261203233154_vigente_desde_finito_e_teto.sql`: `CHECK (isfinite(vigente_desde))`
+  (`ingrediente_preco_vigente_finito`) para todos os papéis, e teto de 1 ano à frente no trigger `limitar_vigente_desde()` só para
+  `authenticated` (exatamente +1 ano passa). A mensagem do piso (D6) ficou idêntica; a do teto é fixa, sem dado da linha.
+- Tests: `18_vigente_desde` (fronteiras, `convalidated`, IN-03), describe B5 do `acesso-logado.test.ts`. Mutações M4 a M7 e M16.
+- Resíduo: admin e `service_role` sem teto (I6 da 013, por desenho).
+
+**N5 — `’`/`'` e `–`/`-` driblando o nome único (BAIXA) — corrigido:**
+- Fix: `supabase/migrations/20261203233647_nome_unico_equivalencia.sql` recria os 5 índices de nome (mesmo nome) sobre
+  `lower(translate(nome, U&'\2019\2013', '''-'))`; parciais `where arquivado_em is null` em `ingrediente`, `receita`, `produto` e
+  `categoria`, total em `custo_fixo`. O texto é guardado como veio.
+- Tests: `17`, `73`, `76`, `77` e o describe N5 do `acesso-logado.test.ts`. Mutações M8 e M9. A 013 também testou corrida
+  (10 pares simultâneos: um 201 e um 409 em cada).
+
+**C1 (013) — `arquivado_em` aceita `infinity` (BAIXA) — corrigido:**
+- Fix: `supabase/migrations/20261204143559_arquivado_em_finito.sql`: `CHECK (isfinite(arquivado_em))` em `ingrediente`, `categoria`,
+  `receita` e `produto` (`<tabela>_arquivado_em_finito`), para todos os papéis. NULL continua sendo "ativo".
+- Tests: `supabase/tests/database/19_arquivado_em.test.sql` (18 asserções) e describe C1 do `acesso-logado.test.ts`. Mutações M10 a
+  M13 e M17. Pela API só `ingrediente` tem teste; o CHECK é de tabela e vale para qualquer caminho.
+- Resíduo: data finita estranha aceita (ver "Known Bugs").
+
+**Revisão de código da Fase 2.1 — corrigida:**
+- WR-01: U+2003 colado no fonte do teste virou o escape `'\u2003'` (`535c8b8`), também nos documentos da fase.
+- IN-02: `afterAll` ignorava o `{ error }` do delete (resíduo silencioso). Helper `limpar()` em `tests/integracao/ambiente.ts`, usado
+  nos 3 arquivos de integração, com 5 testes em `tests/unidade/limpar.test.ts` e mutação M14 (`535c8b8`).
+- IN-01: as 11 asserções da D13 no `00_dominios` conferem a mensagem exata (`1f0b77a`).
+- IN-03: o `18` confere `convalidated` em vez de contar linhas infinitas (`1f0b77a`).
 
 ## Performance Bottlenecks
 
@@ -173,11 +242,31 @@ last_mapped_at: 2026-12-03
 ## Fragile Areas
 
 **Trigger BEFORE roda antes do `WITH CHECK` do RLS:**
-- Files: `supabase/migrations/20261203153101_vigente_desde_regra.sql`, `supabase/migrations/20261203153536_ingrediente_preco_correcao.sql`,
-  triggers `impedir_troca_de_confeitaria` (D7) em toda tabela de negócio.
+- Files: `supabase/migrations/20261203153101_vigente_desde_regra.sql` (substituída por `20261203233154_vigente_desde_finito_e_teto.sql`),
+  `supabase/migrations/20261203153536_ingrediente_preco_correcao.sql`, triggers `impedir_troca_de_confeitaria` (D7) em toda tabela de negócio.
 - Why fragile: um teste de ataque com dado inválido para a trigger "passa" pelo motivo errado (a trigger barra, não o RLS).
 - Safe modification: o payload do teste de ataque usa dado válido para todas as outras camadas e confere a mensagem do erro
   (SQLSTATE 42501 serve para GRANT, policy e trigger de imutabilidade). A mensagem da trigger não traz dado da linha.
+
+**Domínio conferido antes de trigger e RLS; constraints do domínio em ordem alfabética (Fase 2.1):**
+- Files: `supabase/migrations/20261203232719_nome_curto_permitidos.sql`, `supabase/tests/database/00_dominios.test.sql`,
+  `73_ataque_ingrediente.test.sql`.
+- Why fragile: ataque de outra confeitaria com nome inválido recebe 23514 do domínio, não 42501 do RLS. E a mensagem do 23514 cita
+  só a primeira constraint que falhou, em ordem alfabética do nome; uma constraint nova muda a ordem e a mensagem que os testes
+  conferem. A `nome_curto_sem_invisiveis` é redundante e não fica vermelha sozinha numa mutação.
+- Safe modification: payload de teste de RLS com nome válido; ao criar constraint de domínio, conferir os testes que citam a mensagem.
+
+**`create or replace function` troca o corpo e os atributos (Fase 2.1):**
+- Files: `supabase/migrations/20261203233154_vigente_desde_finito_e_teto.sql` (modelo).
+- Why fragile: o que não for repetido volta ao padrão: sem `set search_path = ''` a função perde o caminho fixo; `security definer`
+  some se não for reescrito. Trigger, dono, grants e comentário ficam.
+- Safe modification: repetir `set search_path = ''`, o `security` e o `revoke` de EXECUTE; os testes `01`, `71` e `18` vigiam.
+
+**Índice de expressão no nome (Fase 2.1, para a Fase 4):**
+- Files: `supabase/migrations/20261203233647_nome_unico_equivalencia.sql`.
+- Why fragile: busca por "mesmo nome" só usa o índice se repetir `lower(translate(nome, ...))`; `on_conflict` por coluna não acha o
+  índice (42P10, I5 da 013); e o resultado do `lower()` depende do locale do banco (C2).
+- Safe modification: na Fase 4, `select` + `insert` tratando o 23505; nunca upsert por nome; conferir o locale da nuvem antes do deploy.
 
 **Grants por coluna e `revoke` de tabela:**
 - Files: `supabase/migrations/20261203141925_grants_base.sql`, `supabase/migrations/20261203150241_policies_ingrediente_preco.sql`
@@ -278,7 +367,8 @@ last_mapped_at: 2026-12-03
 - Priority: Alta, antes do primeiro deploy (Fase 3). Repetir só com pedido do Lukas.
 
 **Nuvem inteira:**
-- What's not tested: `/pg/*` na nuvem (B1), default privileges reais (o roteiro foi rodado só no local), o seed fora do local (A11).
+- What's not tested: `/pg/*` na nuvem (B1), default privileges reais (o roteiro foi rodado só no local), o seed fora do local (A11),
+  locale e encoding do banco (C2), e o 1º `db push` validando as constraints da 2.1 contra dados que já existam lá.
 - Files: `infra/producao/conferir-grants-nuvem.sql`.
 - Risk: superfície diferente da local.
 - Priority: Alta, antes do primeiro deploy.
@@ -295,10 +385,20 @@ last_mapped_at: 2026-12-03
 - Risk: troca de e-mail efetiva sem confirmação do novo endereço.
 - Priority: Média (Fase 3).
 
+**Bordas não testadas da Fase 2.1 (registradas na 013):**
+- What's not tested: a virada exata de horário de verão no teto de 1 ano (`interval '1 year'` em fuso de calendário; diferença de no
+  máximo 1 h); o arquivar/desarquivar de `produto` com o par `'`/`’`; o C1 pela API em `receita`, `categoria` e `produto` (só
+  `ingrediente` tem teste HTTP; pgTAP cobre as 4); limites de tamanho de corpo do PostgREST e do Kong.
+- Files: `supabase/migrations/20261203233154_vigente_desde_finito_e_teto.sql`, `supabase/tests/database/19_arquivado_em.test.sql`.
+- Risk: baixo; as regras são de tabela ou de domínio e valem para qualquer caminho de escrita.
+- Priority: Baixa.
+
 **Backup e restauração:**
-- What's not tested: `pg_dump` agendado e restauração (fora do escopo das fases até aqui).
+- What's not tested: `pg_dump` agendado e restauração (fora do escopo das fases até aqui). A 013 viu as constraints no
+  `pg_dump --schema-only`, mas não restaurou num banco novo; as condições dos CHECKs (`isfinite`) são imutáveis, então devem
+  restaurar (**não verificado**).
 - Priority: Baixa até a produção ter dado real.
 
 ---
 
-*Concerns audit: 2026-12-03*
+*Concerns audit: 2026-12-03; atualização incremental: 2026-12-04*

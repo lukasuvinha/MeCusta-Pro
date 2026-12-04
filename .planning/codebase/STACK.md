@@ -1,18 +1,18 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
 # Technology Stack
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
-> Mapa refeito em 2026-12-03, depois da Fase 2 (migrations até `20261203154407`, `config.toml` com cadastro fechado e senha mínima 12). Descreve só o que existe no repositório. Itens planejados para a Fase 3 estão marcados como **PLANEJADO (não implementado)**.
+> Mapa refeito em 2026-12-03, depois da Fase 2, e atualizado de forma incremental em 2026-12-04, depois da Fase 2.1 (migrations até `20261204143559`; `config.toml`, `package.json` e CI sem mudança na 2.1). Descreve só o que existe no repositório. Itens planejados para a Fase 3 estão marcados como **PLANEJADO (não implementado)**.
 
 ## Languages
 
 **Primary:**
-- SQL (PostgreSQL 17) - todo o domínio: `supabase/migrations/*.sql` (19 migrations), `supabase/seed.sql` (gabarito da planilha v1), `supabase/tests/database/*.test.sql` (pgTAP), `infra/producao/conferir-grants-nuvem.sql`.
-- TypeScript - testes Vitest e helpers de integração: `tests/integracao/*.test.ts`, `tests/integracao/ambiente.ts`, `tests/unidade/verificar-licencas.test.ts`, `vitest.config.ts`.
+- SQL (PostgreSQL 17) - todo o domínio: `supabase/migrations/*.sql` (23 migrations), `supabase/seed.sql` (gabarito da planilha v1), `supabase/tests/database/*.test.sql` (pgTAP), `infra/producao/conferir-grants-nuvem.sql`.
+- TypeScript - testes Vitest e helpers de integração: `tests/integracao/*.test.ts`, `tests/integracao/ambiente.ts` (inclui o helper `limpar()`), `tests/unidade/verificar-licencas.test.ts`, `tests/unidade/limpar.test.ts`, `vitest.config.ts`.
 
 **Secondary:**
 - JavaScript (ES modules, `.mjs`) - `scripts/verificar-licencas.mjs` (checagem de licenças, sem dependências).
@@ -38,6 +38,7 @@ last_mapped_at: 2026-12-03
 **Core (banco e autenticação):**
 - Supabase - Postgres + PostgREST (API REST) + GoTrue (Auth) + Kong (gateway). Mesma stack no servidor de desenvolvimento (Supabase CLI em Docker) e no Supabase Cloud. A configuração vive em `supabase/config.toml`.
 - Regras de negócio no próprio banco: constraints, triggers, funções SQL, views com `security_invoker = true`, RLS em todas as tabelas (`supabase/migrations/`).
+- Recursos do Postgres usados nas regras desde a Fase 2.1: expressão regular com faixas por code point (`U&'\00C0-\00D6'`) no domínio `nome_curto` (não depende de colação), índice único sobre expressão `lower(translate(nome, ...))` e `CHECK (isfinite(...))` em colunas `timestamptz`. O `lower()` do índice depende do locale do banco: conferir o da nuvem antes do 1º deploy (C2, Fase 3).
 
 **Testes:**
 - pgTAP - testes do banco, rodados por `npx supabase test db` (script `db:test`). Arquivos em `supabase/tests/database/` (numeração `00` a `79`; `000-setup.sql` é o setup comum).
@@ -46,7 +47,7 @@ last_mapped_at: 2026-12-03
 - Playwright - **PLANEJADO (não implementado)**, a partir da Fase 6 (e2e).
 
 **Build/Dev:**
-- Supabase CLI 3.2.0 (devDependency, fixada com versão exata). Sobe a stack local (`npx supabase start`), recria o banco (`db reset`), cria migrations (`migration new`) e roda os testes pgTAP.
+- Supabase CLI 3.2.0 (devDependency, fixada com versão exata; a própria CLI avisou em 2026-12-04 que existe a 3.5.0). Sobe a stack local (`npx supabase start`), recria o banco (`db reset`), cria migrations (`migration new`) e roda os testes pgTAP.
 - Astro SSR + ilhas Svelte + adaptador Cloudflare - **PLANEJADO (não implementado)**, Fase 3. Decisão já tomada em `Claude-Outputs/DECISOES.md` (2026-12-01).
 
 ## Key Dependencies
@@ -118,4 +119,4 @@ Dependências diretas (todas em `devDependencies`, `package.json`):
 
 ---
 
-*Stack analysis: 2026-12-03*
+*Stack analysis: 2026-12-03; atualização incremental: 2026-12-04*

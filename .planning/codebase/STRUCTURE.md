@@ -1,15 +1,15 @@
 ---
-last_mapped_commit: 46a13daf285b09838e70e6a724cf9e83def95879
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66afc75fcb934394e7ed8ff362ef90b47619
+last_mapped_at: 2026-12-04
 ---
-<!-- refreshed: 2026-12-03 -->
+<!-- refreshed: 2026-12-04 (incremental, Fase 2.1) -->
 ---
-last_mapped_commit: 46a13da
-last_mapped_at: 2026-12-03
+last_mapped_commit: b99b66a
+last_mapped_at: 2026-12-04
 ---
 # Estrutura do Código
 
-**Analysis Date:** 2026-12-03
+**Analysis Date:** 2026-12-04
 
 ## Directory Layout
 
@@ -23,12 +23,12 @@ MeCusta-Pro/
 ├── .nvmrc, .gitignore, .gitleaks.toml
 ├── supabase/
 │   ├── config.toml              # serviços locais; [api] schemas = ["public"]
-│   ├── migrations/              # 19 migrations, timestamp do CLI (AAAAMMDDhhmmss_assunto.sql)
+│   ├── migrations/              # 23 migrations, timestamp do CLI (AAAAMMDDhhmmss_assunto.sql)
 │   ├── seed.sql                 # planilha v1 (confeitaria do gabarito) + confeitaria de teste B
-│   └── tests/database/          # pgTAP: 26 arquivos (000-setup + 25 testes)
+│   └── tests/database/          # pgTAP: 27 arquivos (000-setup + 26 testes)
 ├── tests/
 │   ├── integracao/              # Vitest contra o Supabase local (HTTP real)
-│   └── unidade/                 # Vitest de scripts (ex.: verificar-licencas)
+│   └── unidade/                 # Vitest sem banco (verificar-licencas, limpar)
 ├── scripts/
 │   └── verificar-licencas.mjs   # guarda de licenças (npm run licencas)
 ├── infra/
@@ -73,13 +73,17 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
   - `20261203153101_vigente_desde_regra.sql`: regra de vigência de preço
   - `20261203153536_ingrediente_preco_correcao.sql`: log imutável, schema `interno`, view de impacto
   - `20261203154407_nome_curto_unicode.sql`: domínio `nome_curto` com NFC e sem invisíveis
+  - `20261203232719_nome_curto_permitidos.sql`: lista de permitidos e sem espaço duplo no `nome_curto` (B3, Fase 2.1)
+  - `20261203233154_vigente_desde_finito_e_teto.sql`: CHECK `isfinite(vigente_desde)` e teto de 1 ano no trigger (B5)
+  - `20261203233647_nome_unico_equivalencia.sql`: os 5 índices de nome único recriados sobre `lower(translate(nome, ...))` (N5)
+  - `20261204143559_arquivado_em_finito.sql`: CHECK `isfinite(arquivado_em)` nas 4 tabelas que arquivam (C1 da auditoria 013)
 
 **`supabase/tests/database/`:**
 - Purpose: pgTAP, rodado por `supabase test db` em ordem alfabética.
 - Contains:
   - `000-setup.sql`: helpers de usuárias fictícias no schema `tests` (só no banco de teste, nunca em migration)
   - `00_dominios`, `01_estrutura`: domínios e meta-testes de estrutura (RLS ligado, view com `security_invoker`, trigger de imutabilidade)
-  - `10_confeitaria` a `18_vigente_desde`: uma tabela ou regra por arquivo (`15_membro`, `16_ingrediente_preco_correcao`, `17_categoria_arquivamento`, `18_vigente_desde`)
+  - `10_confeitaria` a `19_arquivado_em`: uma tabela ou regra por arquivo (`15_membro`, `16_ingrediente_preco_correcao`, `17_categoria_arquivamento`, `18_vigente_desde`, `19_arquivado_em`)
   - `50_views`, `60_gabarito`, `65_integracao`, `66_gabarito_como_ana`: cálculos, planilha v1, integração e gabarito com a usuária
   - `70_acesso`, `71_grants`, `72_policies`: acesso, privilégio e policies (meta-testes)
   - `73` a `79`: ataques por área (`73_ataque_ingrediente`, `74_ataque_confeitaria`, `75_ataque_ingrediente_preco`, `76_ataque_receitas`, `77_ataque_custos_e_produtos`, `78_ataque_isolamento`, `79_ataque_historico`)
@@ -91,10 +95,10 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 
 **`tests/integracao/`:**
 - Purpose: testar a API (PostgREST) com `supabase-js` e o JWT real.
-- Contains: `ambiente.ts` (lê as chaves do `supabase status` em tempo de execução e recusa URL que não seja localhost), `acesso-logado.test.ts`, `acesso-sem-vinculo.test.ts`, `configuracao.test.ts`.
+- Contains: `ambiente.ts` (lê as chaves do `supabase status` em tempo de execução, recusa URL que não seja localhost e exporta o helper `limpar()`, que lança se um passo de limpeza falhar), `acesso-logado.test.ts`, `acesso-sem-vinculo.test.ts`, `configuracao.test.ts`.
 
 **`tests/unidade/`:**
-- Purpose: testes unitários de scripts TS/JS. Hoje só `verificar-licencas.test.ts`.
+- Purpose: testes unitários de TS/JS, sem banco. `verificar-licencas.test.ts` e `limpar.test.ts` (helper `limpar()` com passos falsos).
 
 **`scripts/`:**
 - Purpose: utilitários do repositório. `verificar-licencas.mjs` reprova licença fora da allowlist (ver `CLAUDE.md`, "Armadilhas conhecidas").
@@ -139,7 +143,8 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 - `supabase/tests/database/60_gabarito.test.sql`: números da planilha v1
 - `supabase/tests/database/70_acesso.test.sql`, `71_grants.test.sql`, `72_policies.test.sql`: acesso
 - `supabase/tests/database/78_ataque_isolamento.test.sql`: isolamento entre confeitarias
-- `tests/integracao/ambiente.ts`: trava de segurança dos testes de API
+- `tests/integracao/ambiente.ts`: trava de segurança dos testes de API e helper `limpar()`
+- `supabase/tests/database/00_dominios.test.sql`: domínios, inclusive as 5 constraints do `nome_curto` com a mensagem exata
 
 ## Naming Conventions
 
@@ -154,7 +159,7 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 - Tabelas, colunas e funções: `snake_case`, singular (`receita`, `ingrediente_preco`, `membro`)
 - Views: prefixo `v_` (`v_produto_preco`, `v_ingrediente_impacto`)
 - Índices: `<tabela>_<propósito>` (`membro_user_idx`), únicos com `_nome_unico` ou `_nome_unico_ativo`
-- Constraints nomeadas: `<tabela>_<regra>` (`membro_papel_valido`, `nome_curto_nfc`)
+- Constraints nomeadas: `<tabela>_<regra>` (`membro_papel_valido`, `nome_curto_nfc`, `ingrediente_preco_vigente_finito`, `produto_arquivado_em_finito`)
 - Triggers: `<tabela>_<acao>` (`ingrediente_preco_registra_correcao`, `membro_confeitaria_imutavel`)
 - Policies: `<tabela>_<operacao>` (`ingrediente_select`, `membro_select_proprio`)
 - Schema interno: `interno` (fora de `public`)
@@ -170,6 +175,7 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 **Nova tabela de negócio:**
 - Migration: `npx supabase migration new <assunto> </dev/null` (o `</dev/null` evita o travamento do comando esperando stdin)
 - Na mesma migration: `enable row level security`, `revoke all` na tabela, `grant` por coluna, policies `to authenticated` com `membro`, trigger `*_confeitaria_imutavel`
+- Se tiver nome: coluna `nome_curto` e índice único sobre `(confeitaria_id, lower(translate(nome, U&'\2019\2013', '''-')))` (parcial `where arquivado_em is null` se arquivar). Se arquivar: `check (isfinite(arquivado_em))` nomeado `<tabela>_arquivado_em_finito`. Coluna `timestamptz` que a usuária escreve: idem
 - Testes: `supabase/tests/database/NN_<tabela>.test.sql` (regra), `NN_ataque_<area>.test.sql` (ataque)
 - Entrada nos meta-testes `01_estrutura`, `71_grants` e `72_policies`
 
@@ -186,7 +192,7 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 - Ataque: alvo criado pelo próprio teste (nunca linha do seed, que tem dependentes e bate em constraint antes da regra de segurança)
 
 **Novo teste de API ou unidade:**
-- `tests/integracao/<assunto>.test.ts` ou `tests/unidade/<assunto>.test.ts`. Usar `ambiente.ts` para as chaves.
+- `tests/integracao/<assunto>.test.ts` ou `tests/unidade/<assunto>.test.ts`. Usar `ambiente.ts` para as chaves e `limpar()` em todo `afterAll` que apaga dados.
 
 **Front-end (Fase 3):**
 - Código: `src/` (Astro SSR com ilhas Svelte, ainda não existe)
@@ -221,4 +227,4 @@ Ainda não existem `src/` (Fase 3, Astro) e `src/config/marca.ts`, `src/styles/t
 
 ---
 
-*Structure analysis: 2026-12-03*
+*Structure analysis: 2026-12-03; atualização incremental: 2026-12-04*
