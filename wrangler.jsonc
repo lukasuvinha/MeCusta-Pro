@@ -1,0 +1,14 @@
+// Configuração do Worker na Cloudflare (lida pelo `astro dev`, `astro preview` e `wrangler deploy`).
+// Comentários são permitidos neste formato (.jsonc = JSON com comentários).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Nome do Worker = parte da URL *.workers.dev. É um dos lugares do checklist de renomeação (ESCOPO, seção 8).
+  "name": "mecusta-pro",
+  // Ponto de entrada fornecido pelo adaptador: ele recebe a requisição e entrega ao Astro.
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  // Fixa o comportamento do runtime numa data: a Cloudflare muda detalhes do workerd com o tempo, e a data
+  // garante que o app se comporte igual até alguém decidir atualizá-la de propósito.
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true }
+}

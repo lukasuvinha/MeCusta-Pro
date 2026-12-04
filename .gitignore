@@ -31,3 +31,8 @@ dist/
 
 # Relatório de cobertura do Vitest (gerado; traz caminhos absolutos da máquina)
 coverage/
+
+# Variáveis locais do Worker (equivalente do .env para o wrangler/astro dev): NUNCA no git. O padrão `.env*` acima NÃO
+# cobre este nome, por isso a linha própria (RESEARCH da Fase 3). O modelo sem valores reais é o .env.example.
+.dev.vars
+.dev.vars.*

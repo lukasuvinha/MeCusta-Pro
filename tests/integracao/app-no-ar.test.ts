@@ -1,0 +1,73 @@
+// Integração do ESQUELETO do app: compila de verdade (npm run build) e sobe o `astro preview`, que roda o Worker
+// no workerd (o mesmo runtime da Cloudflare, não no Node). Sem mock: a resposta HTTP é a que o navegador receberia.
+//
+// Por que compilar dentro do teste: o `preview` serve a pasta dist/. Sem o build aqui, o teste passaria ou falharia
+// conforme o que sobrou de uma compilação antiga. Compilar custa alguns segundos e dá certeza.
+//
+// O nome da marca vem de src/config/marca.ts (CLAUDE.md: nunca escrever o nome solto em teste).
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { marca } from '../../src/config/marca';
+
+const PORTA = 4399; // fora da faixa do Supabase local (54320-54329) e da porta padrão do Astro (4321)
+const BASE = `http://127.0.0.1:${PORTA}`;
+let servidor: ChildProcess | undefined;
+let saida = '';
+
+async function esperarNoAr(): Promise<void> {
+  const limite = Date.now() + 40_000;
+  while (Date.now() < limite) {
+    try {
+      const r = await fetch(`${BASE}/`);
+      if (r.status > 0) return;
+    } catch {
+      /* ainda subindo */
+    }
+    await new Promise((ok) => setTimeout(ok, 300));
+  }
+  throw new Error(`astro preview não respondeu a tempo. Saída:\n${saida}`);
+}
+
+beforeAll(async () => {
+  execFileSync('npm', ['run', 'build'], { stdio: 'pipe', timeout: 120_000 });
+  // Node direto (e não `npx`): o npx é um processo intermediário, e matá-lo deixaria o astro e o workerd órfãos.
+  servidor = spawn(process.execPath, ['node_modules/astro/bin/astro.mjs', 'preview', '--host', '127.0.0.1', '--port', String(PORTA)], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  servidor.stdout?.on('data', (d) => (saida += d));
+  servidor.stderr?.on('data', (d) => (saida += d));
+  await esperarNoAr();
+}, 180_000);
+
+afterAll(() => {
+  servidor?.kill('SIGTERM');
+  // O bin do Astro se relança como processo-filho com outro PID, que o kill acima não alcança. Encerramos pelo padrão
+  // da linha de comando (inclui a porta, então só atinge o NOSSO preview); o workerd, filho dele, termina junto.
+  spawnSync('pkill', ['-f', `astro.mjs preview.*--port ${PORTA}`]);
+});
+
+describe('app no ar (workerd)', () => {
+  it('GET / responde 200 em HTML', async () => {
+    const r = await fetch(`${BASE}/`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/html');
+  });
+
+  it('o <title> e a descrição vêm de marca.ts', async () => {
+    const html = await (await fetch(`${BASE}/`)).text();
+    expect(html).toContain(`<title>${marca.nome}</title>`);
+    expect(html).toContain(`<meta name="description" content="${marca.slogan}">`);
+    expect(html).toContain('<html lang="pt-BR"');
+  });
+
+  it('rota que não existe devolve 404, não 200 nem 500', async () => {
+    const r = await fetch(`${BASE}/nao-existe-${Date.now()}`);
+    expect(r.status).toBe(404);
+  });
+
+  it('o HTML não carrega nada de terceiros: sem Google Fonts e sem chave do Supabase', async () => {
+    const html = await (await fetch(`${BASE}/`)).text();
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(html).not.toMatch(/supabase/i);
+  });
+});

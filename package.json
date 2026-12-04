@@ -7,6 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
@@ -20,8 +23,15 @@
     "@supabase/supabase-js": "2.120.0",
     "@vitest/coverage-v8": "5.1.2",
     "supabase": "3.2.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
   },
   "license": "AGPL-3.0-only",
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.10",
+    "@astrojs/svelte": "9.1.6",
+    "astro": "7.4.14",
+    "svelte": "5.60.2"
+  }
 }

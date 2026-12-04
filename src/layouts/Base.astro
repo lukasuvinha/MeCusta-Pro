@@ -1,0 +1,24 @@
+---
+// Layout base: esqueleto HTML de toda página. Título e descrição vêm de marca.ts.
+import { marca } from '../config/marca';
+
+interface Props {
+  titulo?: string;
+}
+const { titulo } = Astro.props;
+// "Início · Marca" nas páginas internas; só a marca na página de entrada.
+const tituloCompleto = titulo ? `${titulo} · ${marca.nome}` : marca.nome;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{tituloCompleto}</title>
+    <meta name="description" content={marca.slogan} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
