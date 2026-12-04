@@ -223,3 +223,44 @@ describe('N5: apóstrofo curvo colide com o reto no nome único, pela API real',
     expect(curvo.error?.message).toContain('ingrediente_nome_unico_ativo');
   });
 });
+
+// ---------------------------------------------------------------------------------------------------
+// C1 (auditoria 013, Fase 2.1): arquivado_em sem infinito, pela API real.
+//
+// A dona arquiva preenchendo `arquivado_em`; 'infinity' era aceito (mesma forma de dado ruim do B5). A prova
+// completa (4 tabelas, postgres, Bia, catálogo) mora no pgTAP 19_arquivado_em. Aqui: a regra chega até a API.
+// O alvo é criado pelo admin e apagado no fim; o afterAll lança se a limpeza falhar (resíduo silencioso
+// quebraria a contagem de 14 ingredientes do primeiro describe).
+// ---------------------------------------------------------------------------------------------------
+describe('C1: arquivado_em = infinity é recusado pela API real', () => {
+  let alvo = '';
+
+  beforeAll(async () => {
+    const r = await admin.from('ingrediente')
+      .insert({ confeitaria_id: A, nome: `Alvo arquivo ${randomUUID().slice(0, 8)}`, unidade: 'g' })
+      .select('id').single();
+    if (r.error) throw r.error;
+    alvo = r.data.id;
+  });
+
+  afterAll(async () => {
+    if (!alvo) return;
+    const r = await admin.from('ingrediente').delete().eq('id', alvo);
+    if (r.error) throw r.error;
+  });
+
+  it('recusa arquivar com infinity: 23514 ingrediente_arquivado_em_finito', async () => {
+    const r = await ana.from('ingrediente').update({ arquivado_em: 'infinity' }).eq('id', alvo).select('id');
+    expect(r.error?.code).toBe('23514');
+    expect(r.error?.message).toContain('ingrediente_arquivado_em_finito');
+  });
+
+  it('controle: arquivar com a data de agora funciona e desarquivar também', async () => {
+    const arquivar = await ana.from('ingrediente').update({ arquivado_em: new Date().toISOString() }).eq('id', alvo).select('id');
+    expect(arquivar.error).toBeNull();
+    expect(arquivar.data).toHaveLength(1);
+    const desarquivar = await ana.from('ingrediente').update({ arquivado_em: null }).eq('id', alvo).select('id');
+    expect(desarquivar.error).toBeNull();
+    expect(desarquivar.data).toHaveLength(1);
+  });
+});
