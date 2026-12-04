@@ -164,6 +164,10 @@ Plans:
   3. Layout responsivo (barra < 600 px, trilho 600–1199, menu ≥ 1200) testado em 390 e 1366 px, claro e escuro
   4. Deploy na Cloudflare apontando para o Supabase Cloud (`db push` e `wrangler deploy` só com pedido explícito)
   5. Checklist de deploy: nunca `db push --include-seed` (A11); grants conferidos no Cloud com o roteiro da Fase 2 antes do 1º `db push`
+     **(C2 da auditoria 013)** e, antes do 1º `db push`, locale e encoding do banco da nuvem conferidos (só leitura):
+     `select datctype, datcollate from pg_database where datname = current_database()`, `show server_encoding` (tem de ser
+     `UTF8`) e `select lower('PÃO D’ÁGUA')`, que tem de dar `pão d’água`. Em locale `C` o `lower()` só baixa ASCII e o nome único
+     (`lower(translate(nome, ...))`) deixaria `Pão` e `PÃO` coexistirem: se der isso, parar e decidir antes do deploy
   6. Nenhum `set:html`/`{@html}` com dado da usuária; teste de front com `<script>alert(1)</script>` e `=HYPERLINK("http://x")` injetados no componente (props) ou gravados num campo `texto_longo` (observações), porque o `nome_curto` os recusa desde a Fase 2.1 (`nome_curto_permitidos`); a proteção na saída continua obrigatória (A13)
   7. **(B1)** O front fala com o Supabase só pelo servidor (SSR); o navegador nunca chama a API do Supabase. Checklist de deploy:
      `/pg/query` e `/pg/tables` chamados **na nuvem sem chave** respondem 401 ou 404
