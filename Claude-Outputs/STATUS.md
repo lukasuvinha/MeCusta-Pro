@@ -3,7 +3,7 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-04 (Fase 2.1 **concluída no GSD**; auditoria 013 e revisão de código validadas e corrigidas; relatório 014)
+**Atualizado:** 2026-12-04 (Fase 2.1 **concluída no GSD** e aprovada; **PR #2 aberta** com as Fases 2 e 2.1, CI verde, aguardando o seu merge; relatório 015)
 
 - **Fase atual:** 3 — Esqueleto do app + 1º deploy, **a planejar**.
 - **Fase 2.1:** **concluída no GSD** em 2026-12-04 (`02.1-VERIFICATION.md`: passed 12/12). 4 planos; 4 migrations novas (23 no total):
@@ -17,7 +17,8 @@
   (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`) ficam aceitos: você decidiu pular, a auditoria 010 cobriu. Auditoria `010` validada: B3/B5 → 2.1; B1, B2, B4 →
   Fase 3 (requisitos APP-05/06 e AUTH-01…07); I1, I2, I4 aceitos; I3 = você protege a `main`.
 - **Mapa do código** (`.planning/codebase/`) atualizado com `/gsd-map-codebase` (carimbo `46a13da`).
-- **Próximos passos (em ordem):** (1) push **só com seu pedido** (os commits das Fases 2.1 e do 02-08/02-09 continuam só locais);
+- **PR #2** (`fase-2/multi-confeitaria` → `main`): aberta em 2026-12-04, 53 commits, checks verdes, `MERGEABLE`; **não mesclada** (o merge é seu). Relatório `015`.
+- **Próximos passos (em ordem):** (1) você revisa e mescla a **PR #2**;
   (2) **Fase 3** (`/gsd-discuss-phase 3`), com o checklist de deploy do ROADMAP: grants da nuvem, `/pg/query` sem chave dando 401/404,
   nunca `--include-seed`, e o **C2**: `server_encoding` = UTF8 e `lower('PÃO D’ÁGUA')` = `pão d’água` na nuvem; nenhuma linha existente
   fora das regras novas (nomes, `vigente_desde`/`arquivado_em` infinitos), porque as migrations validam as linhas existentes no 1º `db push`.
@@ -39,7 +40,7 @@
 - **Pendentes do T0 (firewall):** restart do Docker **não testado**; Studio pelo túnel SSH **não testado**.
 - **Bloqueios:** nenhum. O Supabase local continua rodando.
 - **Repositório:** `lukasuvinha/MeCusta-Pro`, **público desde 2026-12-02**, AGPL-3.0-only; histórico limpo **enviado** por force push
-  (logo depois só a `main` existia, `008`; hoje também há `fase-2/multi-confeitaria`, até `e50cb77`). Ligados no GitHub (conferido
+  (logo depois só a `main` existia, `008`; hoje também há `fase-2/multi-confeitaria`, enviada até `6825ad3` e aberta na PR #2). Ligados no GitHub (conferido
   em 2026-12-03): Secret scanning, Push protection e PR só de colaboradores ("Collaborators only"). PR externo só com CLA
   assinado (o CLA ainda não existe). `Claude-Outputs/` e `.planning/` públicos por decisão; `Claude-Outputs/` **de forma
   permanente** (DECISOES, 2026-12-03); `.claude/` ignorada.
