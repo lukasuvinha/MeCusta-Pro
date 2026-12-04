@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "02.1"
-current_phase_name: "Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto"
-status: verifying
-stopped_at: Completed 02.1-03-PLAN.md (relatório 012, auditoria 013 sem achados críticos/altos/médios, STATUS; falta a verificação do GSD da Fase 2.1)
-last_updated: "2026-12-04T00:05:26.833Z"
-last_activity: 2026-12-03
-last_activity_desc: Phase 02.1 execution started
-state_head: c1969b2fd82adce63df6fc17630fc7543464f076
+current_phase: 3
+current_phase_name: Esqueleto do app + 1º deploy
+status: planning
+stopped_at: Phase 02.1 complete, ready to plan Phase 3
+last_updated: "2026-12-04T14:49:45.350Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 02.1 complete, transitioned to Phase 3
+state_head: 3fd94e1b21aede62f2bb5127b5471f25037106be
 progress:
   total_phases: 11
-  completed_phases: 3
-  total_plans: 14
-  completed_plans: 14
-  percent: 27
+  completed_phases: 4
+  total_plans: 15
+  completed_plans: 15
+  percent: 36
 ---
 
 <!-- STATE-MD-SCHEMA:END:frontmatter -->
@@ -31,18 +31,18 @@ See: .planning/PROJECT.md (updated 2026-12-02)
 
 ## Current Position
 
-Phase: 02.1 (Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
+Phase: 3 — Esqueleto do app + 1º deploy
+Plan: Not started
+Status: Ready to plan
 Phase 1.2 mesclada na `main` (PR #1)
-Last activity: 2026-12-03 — Phase 02.1 execution started
+Last activity: 2026-12-04 — Phase 02.1 complete, transitioned to Phase 3
 
-Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
+Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10 (importado, executado antes do GSD)
+- Total plans completed: 14 (importado, executado antes do GSD)
 - Average duration: -
 - Total execution time: -
 
@@ -52,6 +52,7 @@ Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de 
 |-------|-------|-------|----------|
 | 1 | 1 | - | - |
 | 2 | 9 | - | - |
+| 02.1 | 4 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -70,6 +71,7 @@ Progress: [███░░░░░░░] 27% (Fases 0 e 1 concluídas; 1.2 de 
 | Phase 02.1 P01 | 30min | 3 tasks | 10 files |
 | Phase 02.1 P02 | 8min | 2 tasks | 4 files |
 | Phase 02.1 P03 | n/c | 2 tasks | 3 files |
+| Phase 02.1 P04 | n/c | 3 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -101,10 +103,11 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 02.1]: P1 aprovada com ajuste: º ª ’ – ! ? : entram na lista de permitidos do nome_curto; ° x e ÷ ficam fora; NBSP recusado (P4)
 - [Phase 02.1]: N5: índice único de nome nas 5 tabelas sobre lower(translate(nome, U+2019 e U+2013 para apóstrofo e hífen)); o texto digitado é guardado sem troca
 - [Phase 02.1]: B5: infinito barrado por CHECK para todos os papeis; teto de 1 ano so para authenticated no trigger INVOKER (now() nao cabe em CHECK)
+- [Phase 02.1]: C1 (auditoria 013): arquivado_em com CHECK isfinite nas 4 tabelas que arquivam, para todos os papéis; sem teto de data (decisão de 2026-12-04)
 
 ### Pending Todos
 
-- Próximo: Lukas decide a N5 (pares quase iguais ’/' e –/- criados pelo ajuste da P1); depois executar a 02.1. Plano aprovado em 2026-12-03 (P1 com ajuste; P2–P5 e N1–N4 ok)
+- 2026-12-04: auditoria 013 e revisão de código validadas pelo Lukas; plano 02.1-04 executado (C1: CHECK isfinite em arquivado_em nas 4 tabelas; WR-01, IN-01 a IN-03 corrigidos; C2 no checklist de deploy da Fase 3); verificação passed 12/12; Fase 2.1 fechada com `phase.complete`. validate/secure pulados por decisão (a 013 cobre)
 - Feito em 2026-12-03: auditoria 010 validada (DECISOES); `/gsd-map-codebase` (carimbo 46a13da); Phase 2 fechada no GSD
 - Phase 2 fechou com 2 avisos do GSD (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`): pulados por decisão do Lukas em 2026-12-03 (a auditoria 010 cobriu)
 - Push dos commits do 02-08/02-09 e desta etapa: só com pedido do Lukas
@@ -123,7 +126,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-04T00:05:26.576Z
-Stopped at: Completed 02.1-03-PLAN.md (commits fd141f1 e c1969b2; 012 e 013 escritos; 013 com 2 achados BAIXOS e 7 INFO, nada corrigido; pgTAP Files=26 Tests=782 PASS; Vitest 206)
-Resume: verificação do GSD da Fase 2.1 e, em paralelo, o Lukas valida a auditoria 013 (C1 e C2); `GSD_SKIP_SCHEMA_CHECK=true`
+Stopped at: Phase 02.1 complete, ready to plan Phase 3
+Resume: planejar a Fase 3 (`/gsd-discuss-phase 3`, com `GSD_SKIP_SCHEMA_CHECK=true`); antes, o push dos commits locais só com pedido do Lukas
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

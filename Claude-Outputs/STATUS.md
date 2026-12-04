@@ -3,24 +3,24 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-03 (Fase 2.1 concluída localmente; relatório 012 e auditoria 013 escritos; aguardam a sua validação)
+**Atualizado:** 2026-12-04 (Fase 2.1 **concluída no GSD**; auditoria 013 e revisão de código validadas e corrigidas; relatório 014)
 
-- **Fase atual:** 2.1 — Correções da auditoria 010 (B3, B5 e N5), **concluída localmente** em 2026-12-03 (nada enviado ao GitHub, nada na nuvem).
-  3 migrations novas (22 no total): `nome_curto_permitidos` (lista de permitidos + sem espaço duplo), `vigente_desde_finito_e_teto`
-  (sem infinito; teto de 1 ano para a dona) e `nome_unico_equivalencia` (`’`/`'` e `–`/`-` contam como o mesmo nome). Suíte: pgTAP
-  `Files=26, Tests=782, PASS`; Vitest 206 passed; registro de correção = 0; 9 mutações (M1 a M9) todas vistas vermelhas.
-  Relatório: `012-fase2.1-correcoes-auditoria-010.md`. **Auditoria `013-auditoria-fase2.1.md`: feita, nada corrigido, aguarda a sua validação:** nenhum achado CRÍTICO, ALTO ou MÉDIO; 2 BAIXOS (C1: `arquivado_em` aceita infinito; C2: `lower()` do banco da nuvem não verificado) e 7 INFO.
-  A verificação do GSD da fase (`/gsd-verify-work` ou o verificador) ainda não rodou.
+- **Fase atual:** 3 — Esqueleto do app + 1º deploy, **a planejar**.
+- **Fase 2.1:** **concluída no GSD** em 2026-12-04 (`02.1-VERIFICATION.md`: passed 12/12). 4 planos; 4 migrations novas (23 no total):
+  `nome_curto_permitidos` (B3), `vigente_desde_finito_e_teto` (B5), `nome_unico_equivalencia` (N5) e `arquivado_em_finito` (C1 da 013:
+  CHECK `isfinite` em `arquivado_em` de ingrediente, categoria, receita e produto). Suíte: pgTAP `Files=27, Tests=800, PASS`; Vitest
+  213 passed; registro de correção = 0; mutações M1 a M17 vistas vermelhas. Revisão de código: WR-01, IN-01, IN-02 (helper `limpar()`
+  que falha alto) e IN-03 corrigidos. C2 (locale/encoding da nuvem) está no checklist de deploy da Fase 3. `/gsd-validate-phase` e
+  `/gsd-secure-phase` pulados por sua decisão (a 013 cobre). Relatórios: `012`, `013` (auditoria) e `014` (validação e fechamento).
 - **Fase 2:** **concluída no GSD** em 2026-12-03 (`02-VERIFICATION.md`: passed 8/8; o verificador rodou `db reset` + `npm test`:
   pgTAP 688/688, Vitest 197/197, registro de correção = 0; 17 furos reabertos ficaram vermelhos). Os 2 avisos do GSD
   (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`) ficam aceitos: você decidiu pular, a auditoria 010 cobriu. Auditoria `010` validada: B3/B5 → 2.1; B1, B2, B4 →
   Fase 3 (requisitos APP-05/06 e AUTH-01…07); I1, I2, I4 aceitos; I3 = você protege a `main`.
 - **Mapa do código** (`.planning/codebase/`) atualizado com `/gsd-map-codebase` (carimbo `46a13da`).
-- **Próximos passos (em ordem):** (1) você valida a **auditoria 013** (achados esperam a sua decisão; cada achado aprovado ganha primeiro
-  um teste que reproduz o ataque, depois a correção); (2) a verificação do GSD da Fase 2.1; (3) push **só com seu pedido** (os commits da
-  Fase 2.1 e do 02-08/02-09 continuam só locais); (4) **Fase 3**, com os itens novos do checklist de deploy: `server_encoding` = UTF8, `lower()`
-  da nuvem convertendo maiúsculas acentuadas, nenhuma linha existente fora da lista de nomes nem com `vigente_desde` infinito (as
-  migrations validam as linhas existentes e falhariam no 1º `db push`).
+- **Próximos passos (em ordem):** (1) push **só com seu pedido** (os commits das Fases 2.1 e do 02-08/02-09 continuam só locais);
+  (2) **Fase 3** (`/gsd-discuss-phase 3`), com o checklist de deploy do ROADMAP: grants da nuvem, `/pg/query` sem chave dando 401/404,
+  nunca `--include-seed`, e o **C2**: `server_encoding` = UTF8 e `lower('PÃO D’ÁGUA')` = `pão d’água` na nuvem; nenhuma linha existente
+  fora das regras novas (nomes, `vigente_desde`/`arquivado_em` infinitos), porque as migrations validam as linhas existentes no 1º `db push`.
 - **Túnel SSH:** agora só com a 54323 (Studio); a 54321 só durante teste de front (`infra/dev/servidor/README.md`, B1).
 - **Pendências herdadas da Fase 2:** desfazer correção e aviso de impacto na tela (Fase 4); religar o `local_smtp` quando houver
   e-mail de convite; decisão a confirmar 10 (o dono `postgres` pode desligar os triggers do registro de correção).
