@@ -141,7 +141,7 @@ Plans:
   3. Seed (planilha v1) continua válido sob as regras novas; `npx supabase db reset` sem erro; `npm test` verde
   4. Cada teste de ataque validado por mutação (regra removida → teste vermelho → `db reset`)
   5. Só migrations novas (nenhuma migration existente editada)
-**Plans:** 2/3 plans executed (ondas 1–3, sequenciais: um só banco local) — **aprovados pelo Lukas em 2026-12-03** (P1 com ajuste: `º ª ’ – ! ? :` permitidos); N5 aprovada em 2026-12-03 (Tarefa 3 do plano 01)
+**Plans:** 3/3 plans executed (ondas 1–3, sequenciais: um só banco local) — **aprovados pelo Lukas em 2026-12-03** (P1 com ajuste: `º ª ’ – ! ? :` permitidos); N5 aprovada em 2026-12-03 (Tarefa 3 do plano 01)
 
 Plans:
 **Wave 1**
@@ -151,7 +151,7 @@ Plans:
 - [x] 02.1-02-PLAN.md — [BLOCKING] portão local (`db reset` + `npm test`, sem `db push`) e registro em DECISOES, ROADMAP e CLAUDE.md (+ espelho)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02.1-03-PLAN.md — relatório `012`, STATUS e auditoria de atacante `013` (sem corrigir)
+- [x] 02.1-03-PLAN.md — relatório `012`, STATUS e auditoria de atacante `013` (sem corrigir)
 
 ### Phase 3: Esqueleto do app + 1º deploy
 **Goal**: App no ar com login/logout e a navegação de 4 destinos, no visual do MeCusta
@@ -255,7 +255,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorv
 | 1.1. Correções da auditoria 004 | - | Absorbed into Phase 2 | 2026-12-02 |
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
-| 2.1. Correções da auditoria 010 (INSERTED) | 2/3 | In Progress (aprovado; N5 aprovada) | - |
+| 2.1. Correções da auditoria 010 (INSERTED) | 3/3 | In Progress (aprovado; N5 aprovada) | - |
 | 3. Esqueleto do app + 1º deploy | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
