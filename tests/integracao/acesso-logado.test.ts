@@ -11,7 +11,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon } from './ambiente';
+import { clienteAdmin, clienteAnon, limpar } from './ambiente';
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
@@ -47,12 +47,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (produtoDaB) await admin.from('produto').delete().eq('id', produtoDaB);
   // As FKs de `membro` são RESTRICT: o vínculo sai antes da usuária.
-  if (idAna) {
-    await admin.from('membro').delete().eq('user_id', idAna);
-    await admin.auth.admin.deleteUser(idAna);
-  }
+  await limpar([
+    produtoDaB ? ['produto da B', () => admin.from('produto').delete().eq('id', produtoDaB)] : null,
+    idAna ? ['vínculo da Ana', () => admin.from('membro').delete().eq('user_id', idAna)] : null,
+    idAna ? ['usuária Ana', () => admin.auth.admin.deleteUser(idAna)] : null,
+  ]);
 });
 
 describe('Ana (dona da A) logada pela API real', () => {
@@ -97,7 +97,9 @@ describe('B3: nome fora da lista de permitidos é recusado pela API real', () =>
   const criados: string[] = [];
 
   afterAll(async () => {
-    if (criados.length > 0) await admin.from('ingrediente').delete().in('id', criados);
+    if (criados.length > 0) {
+      await limpar([['ingredientes criados no describe', () => admin.from('ingrediente').delete().in('id', criados)]]);
+    }
   });
 
   async function inserir(nome: string) {
@@ -107,7 +109,7 @@ describe('B3: nome fora da lista de permitidos é recusado pela API real', () =>
   }
 
   it('recusa "Ovo" + U+2003 (o payload da auditoria): 23514 nome_curto_permitidos', async () => {
-    const r = await inserir('Ovo ');
+    const r = await inserir('Ovo\u2003');
     expect(r.error?.code).toBe('23514');
     expect(r.error?.message).toContain('nome_curto_permitidos');
   });
@@ -159,8 +161,10 @@ describe('B5: vigente_desde sem infinito e no máximo 1 ano à frente pela API r
     if (!alvo) return;
     // Os preços saem primeiro: a FK de ingrediente_preco para ingrediente é RESTRICT no apagar do alvo
     // (e o admin apaga pelo ingrediente_id, como o acesso-sem-vinculo.test.ts).
-    await admin.from('ingrediente_preco').delete().eq('ingrediente_id', alvo);
-    await admin.from('ingrediente').delete().eq('id', alvo);
+    await limpar([
+      ['preços do alvo do B5', () => admin.from('ingrediente_preco').delete().eq('ingrediente_id', alvo)],
+      ['ingrediente-alvo do B5', () => admin.from('ingrediente').delete().eq('id', alvo)],
+    ]);
   });
 
   function lancar(vigente_desde: string) {
@@ -205,7 +209,9 @@ describe('N5: apóstrofo curvo colide com o reto no nome único, pela API real',
   const criados: string[] = [];
 
   afterAll(async () => {
-    if (criados.length > 0) await admin.from('ingrediente').delete().in('id', criados);
+    if (criados.length > 0) {
+      await limpar([['ingredientes criados no describe', () => admin.from('ingrediente').delete().in('id', criados)]]);
+    }
   });
 
   async function inserir(nome: string) {
@@ -245,8 +251,7 @@ describe('C1: arquivado_em = infinity é recusado pela API real', () => {
 
   afterAll(async () => {
     if (!alvo) return;
-    const r = await admin.from('ingrediente').delete().eq('id', alvo);
-    if (r.error) throw r.error;
+    await limpar([['ingrediente-alvo do C1', () => admin.from('ingrediente').delete().eq('id', alvo)]]);
   });
 
   it('recusa arquivar com infinity: 23514 ingrediente_arquivado_em_finito', async () => {

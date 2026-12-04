@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ambienteLocal, clienteAdmin, clienteAnon } from './ambiente';
+import { ambienteLocal, clienteAdmin, clienteAnon, limpar } from './ambiente';
 
 const admin = clienteAdmin();
 const { url, anonKey } = ambienteLocal();
@@ -41,7 +41,7 @@ async function criarComSenha(senha: string) {
 }
 
 afterAll(async () => {
-  for (const id of criadas) await admin.auth.admin.deleteUser(id);
+  await limpar(criadas.map((id) => [`usuária ${id}`, () => admin.auth.admin.deleteUser(id)] as const));
 });
 
 describe('cadastro público fechado (D8, caso 14)', () => {

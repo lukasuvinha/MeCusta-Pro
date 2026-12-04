@@ -58,3 +58,34 @@ export function clienteAdmin(): SupabaseClient {
   const { url, serviceRoleKey } = ambienteLocal();
   return createClient(url, serviceRoleKey, opcoes);
 }
+
+/** Um passo de limpeza: o que ele apaga (para a mensagem de erro) e a chamada, que só roda na vez dela. */
+export type PassoDeLimpeza = [oQue: string, executar: () => PromiseLike<{ error: unknown }>];
+
+/**
+ * Limpeza de teste que FALHA se algum passo falhar (IN-02 da revisão da Fase 2.1).
+ *
+ * Por quê: o supabase-js não lança exceção quando um delete é recusado, só devolve `{ error }`. Um afterAll
+ * que ignora esse `error` deixa resíduo no banco em silêncio, e a falha aparece depois, em outro teste
+ * (por exemplo, a contagem de 14 ingredientes da A), com uma mensagem que não aponta a causa.
+ *
+ * Os passos rodam na ordem dada (filhos antes dos pais, por causa das FKs com RESTRICT). Todos são
+ * tentados mesmo depois de uma falha, para um passo quebrado não impedir os outros de limpar; no fim, se
+ * algum falhou, o erro lista todos. Entradas `null` (passo que não se aplica) são ignoradas.
+ */
+export async function limpar(passos: (PassoDeLimpeza | null)[]): Promise<void> {
+  const falhas: string[] = [];
+  for (const passo of passos) {
+    if (!passo) continue;
+    const [oQue, executar] = passo;
+    try {
+      const { error } = await executar();
+      if (error) falhas.push(`${oQue}: ${(error as { message?: string }).message ?? String(error)}`);
+    } catch (e) {
+      falhas.push(`${oQue}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (falhas.length > 0) {
+    throw new Error(`Limpeza do teste falhou (ficou resíduo no banco local): ${falhas.join(' | ')}`);
+  }
+}

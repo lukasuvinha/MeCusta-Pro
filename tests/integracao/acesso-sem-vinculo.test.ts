@@ -20,7 +20,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon } from './ambiente';
+import { clienteAdmin, clienteAnon, limpar } from './ambiente';
 
 const A = '00000000-0000-0000-0000-00000000000a'; // "Minha Confeitaria" do seed
 
@@ -156,16 +156,18 @@ beforeAll(async () => {
 // Limpeza na ordem inversa das FKs (filhos antes dos pais): o banco volta ao seed.
 // As FKs de `membro` são RESTRICT: o vínculo-alvo sai ANTES da confeitaria-alvo e da usuária descartável.
 afterAll(async () => {
-  if (alvo.membro) await admin.from('membro').delete().match(alvo.membro);
-  await admin.from('produto').delete().eq('receita_id', apoio.receita);
-  await admin.from('receita_ingrediente').delete().eq('receita_id', apoio.receita);
-  await admin.from('ingrediente_preco').delete().eq('ingrediente_id', apoio.ingrediente);
-  await admin.from('receita').delete().in('id', [apoio.receita, alvo.receita?.id].filter(Boolean));
-  await admin.from('ingrediente').delete().in('id', [apoio.ingrediente, alvo.ingrediente?.id].filter(Boolean));
-  if (alvo.categoria) await admin.from('categoria').delete().eq('id', alvo.categoria.id);
-  if (alvo.custo_fixo) await admin.from('custo_fixo').delete().eq('id', alvo.custo_fixo.id);
-  if (alvo.confeitaria) await admin.from('confeitaria').delete().eq('id', alvo.confeitaria.id);
-  if (idDonaAlvo) await admin.auth.admin.deleteUser(idDonaAlvo);
+  await limpar([
+    alvo.membro ? ['vínculo-alvo', () => admin.from('membro').delete().match(alvo.membro)] : null,
+    ['produtos de apoio', () => admin.from('produto').delete().eq('receita_id', apoio.receita)],
+    ['composição de apoio', () => admin.from('receita_ingrediente').delete().eq('receita_id', apoio.receita)],
+    ['preços de apoio', () => admin.from('ingrediente_preco').delete().eq('ingrediente_id', apoio.ingrediente)],
+    ['receitas', () => admin.from('receita').delete().in('id', [apoio.receita, alvo.receita?.id].filter(Boolean))],
+    ['ingredientes', () => admin.from('ingrediente').delete().in('id', [apoio.ingrediente, alvo.ingrediente?.id].filter(Boolean))],
+    alvo.categoria ? ['categoria-alvo', () => admin.from('categoria').delete().eq('id', alvo.categoria.id)] : null,
+    alvo.custo_fixo ? ['custo fixo-alvo', () => admin.from('custo_fixo').delete().eq('id', alvo.custo_fixo.id)] : null,
+    alvo.confeitaria ? ['confeitaria-alvo', () => admin.from('confeitaria').delete().eq('id', alvo.confeitaria.id)] : null,
+    idDonaAlvo ? ['dona-alvo', () => admin.auth.admin.deleteUser(idDonaAlvo)] : null,
+  ]);
 });
 
 describe('pré-condição: há dados em todas as relações (senão "não vê nada" não provaria o RLS)', () => {
@@ -197,7 +199,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (idUsuaria) await admin.auth.admin.deleteUser(idUsuaria);
+  await limpar([idUsuaria ? ['usuária sem vínculo', () => admin.auth.admin.deleteUser(idUsuaria)] : null]);
 });
 
 describe.each(personas)('$nome', ({ semPrivilegio, cliente }) => {
