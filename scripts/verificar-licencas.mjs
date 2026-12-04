@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Verifica se TODAS as dependências instaladas têm licença compatível com a AGPL-3.0-only do projeto.
+// Verifica se TODAS as dependências instaladas têm licença da allowlist (compatível com a AGPL-3.0-only do projeto
+// e com a dupla licença: ver a lista abaixo).
 // Uso: node scripts/verificar-licencas.mjs   (sai com código 1 se achar problema; o CI falha nesse caso)
 //
 // Por que um script próprio e não um pacote pronto: são ~100 linhas sem dependência nenhuma. Um pacote a
@@ -14,14 +15,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Compatíveis com distribuir o conjunto sob AGPL-3.0: permissivas, MPL-2.0 (cláusula de licenças
-// secundárias) e a família GPL/LGPL/AGPL versão 3 (ou "2 ou posterior", que inclui a 3).
-// GPL-2.0-only NÃO entra: a GPLv2 sozinha é incompatível com a (A)GPLv3.
+// Aceitas como DEPENDÊNCIA: permissivas, MPL-2.0 (copyleft fraco, por arquivo), LGPL (copyleft fraco, por biblioteca)
+// e OFL-1.1 (licença das fontes @fontsource: permite empacotar a fonte com software sob qualquer licença).
+//
+// Ficam FORA, de propósito (Q11, aprovada em 2026-12-04): GPL-2.0-or-later, GPL-3.0 (em todas as grafias) e AGPL.
+// Motivo: o projeto é AGPL-3.0-only, mas o autor pode licenciá-lo também de forma proprietária (dupla licença) para
+// um cliente. Uma dependência GPL/AGPL embutida no app o obrigaria a seguir a (A)GPL e fecharia essa porta. O próprio
+// projeto (pacote raiz do lock, AGPL-3.0-only) não passa por esta checagem: ela olha só as dependências.
+// GPL-2.0-only também fica fora: incompatível com a (A)GPLv3.
 export const COMPATIVEIS = new Set([
   'MIT', 'MIT-0', 'ISC', '0BSD', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Zlib', 'Unlicense', 'CC0-1.0',
-  'BlueOak-1.0.0', 'Python-2.0', 'MPL-2.0',
+  'BlueOak-1.0.0', 'Python-2.0', 'MPL-2.0', 'OFL-1.1',
   'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later',
-  'GPL-2.0-or-later', 'GPL-3.0-only', 'GPL-3.0-or-later', 'AGPL-3.0-only', 'AGPL-3.0-or-later',
 ]);
 
 const LIMITE = 500; // expressões SPDX reais têm poucas dezenas de caracteres; texto gigante é recusado direto
@@ -44,7 +49,7 @@ export function avaliarLicenca(licenca) {
     const analisador = { tokens, pos: 0 };
     const ok = expressaoOu(analisador);
     if (analisador.pos !== tokens.length) throw new Error('sobrou texto');
-    return ok ? { ok: true, motivo: '' } : { ok: false, motivo: `incompatível com AGPL-3.0: ${licenca}` };
+    return ok ? { ok: true, motivo: '' } : { ok: false, motivo: `fora da allowlist de dependências: ${licenca}` };
   } catch {
     return { ok: false, motivo: `licença não reconhecida: ${licenca}` };
   }
@@ -113,9 +118,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   console.log(`Licenças de ${total} pacotes instalados (${ignorados} opcionais de outras plataformas ignorados):`);
   for (const [l, n] of Object.entries(porLicenca).sort((x, y) => y[1] - x[1])) console.log(`  ${n}\t${l}`);
   if (problemas.length) {
-    console.error(`\n${problemas.length} pacote(s) com licença incompatível com AGPL-3.0-only ou ausente:`);
+    console.error(`\n${problemas.length} pacote(s) com licença fora da allowlist ou sem licença:`);
     for (const p of problemas) console.error(`  ${p.pacote}: ${p.motivo}`);
     process.exit(1);
   }
-  console.log('\nOK: todas compatíveis com AGPL-3.0-only.');
+  console.log('\nOK: todas dentro da allowlist (compatíveis com AGPL-3.0-only e com a dupla licença).');
 }

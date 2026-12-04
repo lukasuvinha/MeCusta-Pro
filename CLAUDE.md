@@ -171,8 +171,9 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
 - **PR externo só com CLA assinado** (`CONTRIBUTING.md`; o CLA ainda não existe, ver pendência no DECISOES). Não mesclar
   contribuição de terceiro, nem copiar código dela, antes disso.
 - **Dependência nova precisa de licença compatível com AGPL-3.0-only.** `npm run licencas` (e o CI) reprovam
-  GPL-2.0-only, licença desconhecida ou ausente. Ampliar a allowlist de `scripts/verificar-licencas.mjs` só com
-  pedido do Lukas.
+  GPL (todas as versões), AGPL, licença desconhecida ou ausente: a dupla licença (Q11, 2026-12-04) pede dependências
+  permissivas, MPL, LGPL ou OFL-1.1 (fontes). O pacote raiz (AGPL-3.0-only) fica fora da checagem. Ampliar a allowlist
+  de `scripts/verificar-licencas.mjs` só com pedido do Lukas.
 - **Porta 54321 aberta = admin do banco de dev** (B1, auditoria 010): o gateway local expõe `/pg/*` (pg-meta) **sem chave**;
   `POST /pg/query` roda SQL como `postgres`, com CORS `*`. Com o túnel da 54321 ligado, qualquer página aberta no navegador do
   PC lê e grava o banco de dev. Túnel padrão só com a 54323; a 54321 só durante teste de front, num perfil de navegador sem
