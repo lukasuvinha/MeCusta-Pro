@@ -166,8 +166,12 @@ select is((select preco_embalagem::numeric from public.v_ingrediente_custo_atual
 select tests.sair();
 
 -- ---------------- fecho como postgres: o estado final do catálogo e dos dados ----------------
-select is((select count(*)::int from public.ingrediente_preco where not isfinite(vigente_desde)),
-  0, 'B5 fecho: nenhuma linha de ingrediente_preco ficou com vigente_desde infinito');
+-- IN-03 (revisão da Fase 2.1): no lugar de contar linhas infinitas (garantido pela própria constraint, que a
+-- asserção seguinte já confere), confere-se `convalidated`: true prova que o Postgres VALIDOU as linhas que já
+-- existiam. Uma constraint criada com NOT VALID só vale para linhas novas e deixaria passar dado antigo.
+select is((select convalidated from pg_constraint
+           where conname = 'ingrediente_preco_vigente_finito' and conrelid = 'public.ingrediente_preco'::regclass),
+  true, 'B5 fecho: a constraint ingrediente_preco_vigente_finito foi validada (não é NOT VALID)');
 select ok(exists (select 1 from pg_constraint
                   where conname = 'ingrediente_preco_vigente_finito' and contype = 'c'
                     and conrelid = 'public.ingrediente_preco'::regclass),

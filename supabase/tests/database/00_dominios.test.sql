@@ -47,23 +47,28 @@ select throws_ok($$ select repeat('a', 81)::public.nome_curto $$, '23514', null,
 -- bytes diferentes: sem barreira, "Açúcar" e "Açúcar" coexistiriam driblando o nome único.
 -- Regra de escrita: todo literal Unicode aqui usa U&'...' (escape por código). Colar o caractere
 -- invisível direto no arquivo esconderia do leitor justamente o que o teste prova.
-select throws_ok($$ select U&'Ac\0327u\0301car'::public.nome_curto $$, '23514', null,
+select throws_ok($$ select U&'Ac\0327u\0301car'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_nfc"',
   'nome_curto recusa "Açúcar" em NFD (c + cedilha solta, u + acento solto)');
 select lives_ok($$ select U&'A\00E7\00FAcar'::public.nome_curto $$,
   'controle: o mesmo "Açúcar" em NFC (1 code point por letra acentuada) é aceito');
 
 -- Uma asserção por ponto da faixa. Cada um é colocado NO MEIO do nome ("Ovo" + invisível + "caipira"),
 -- porque nas pontas o btrim já pegaria alguns e o teste não provaria a regra nova.
-select throws_ok($$ select U&'Ovo\00ADcaipira'::public.nome_curto $$, '23514', null, 'recusa U+00AD (hífen suave: invisível fora de quebra de linha)');
-select throws_ok($$ select U&'Ovo\200Bcaipira'::public.nome_curto $$, '23514', null, 'recusa U+200B (espaço de largura zero, início da faixa 200B-200F)');
-select throws_ok($$ select U&'Ovo\200Fcaipira'::public.nome_curto $$, '23514', null, 'recusa U+200F (marca direita-para-esquerda, fim da faixa 200B-200F)');
-select throws_ok($$ select U&'Ovo\2028caipira'::public.nome_curto $$, '23514', null, 'recusa U+2028 (separador de linha, início da faixa 2028-202F)');
-select throws_ok($$ select U&'Ovo\202Fcaipira'::public.nome_curto $$, '23514', null, 'recusa U+202F (espaço estreito sem quebra, fim da faixa 2028-202F)');
-select throws_ok($$ select U&'Ovo\2060caipira'::public.nome_curto $$, '23514', null, 'recusa U+2060 (junção de palavras, início da faixa 2060-206F)');
-select throws_ok($$ select U&'Ovo\206Fcaipira'::public.nome_curto $$, '23514', null, 'recusa U+206F (fim da faixa 2060-206F)');
-select throws_ok($$ select U&'Ovo\2800caipira'::public.nome_curto $$, '23514', null, 'recusa U+2800 (Braille em branco: desenhado vazio, ajuste de 2026-12-03)');
-select throws_ok($$ select U&'Ovo\3164caipira'::public.nome_curto $$, '23514', null, 'recusa U+3164 (letra Hangul de preenchimento: desenhada vazia, ajuste de 2026-12-02)');
-select throws_ok($$ select U&'Ovo\FEFFcaipira'::public.nome_curto $$, '23514', null, 'recusa U+FEFF (marca de ordem de bytes, "espaço de largura zero" antigo)');
+-- Desde a Fase 2.1 (B3), quem barra estes invisíveis é a `nome_curto_permitidos`: as constraints de um
+-- domínio são conferidas em ordem alfabética e "permitidos" vem antes de "sem_invisiveis". Por isso a
+-- mensagem esperada abaixo cita a lista de permitidos (IN-01 da revisão: antes o 3º argumento era null e
+-- aceitava qualquer 23514). A `nome_curto_sem_invisiveis` fica redundante por decisão (P5); a existência
+-- dela é conferida no set_eq da D13. O NFD acima continua barrado pela `nome_curto_nfc` ("nfc" < "permitidos").
+select throws_ok($$ select U&'Ovo\00ADcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+00AD (hífen suave: invisível fora de quebra de linha)');
+select throws_ok($$ select U&'Ovo\200Bcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+200B (espaço de largura zero, início da faixa 200B-200F)');
+select throws_ok($$ select U&'Ovo\200Fcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+200F (marca direita-para-esquerda, fim da faixa 200B-200F)');
+select throws_ok($$ select U&'Ovo\2028caipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+2028 (separador de linha, início da faixa 2028-202F)');
+select throws_ok($$ select U&'Ovo\202Fcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+202F (espaço estreito sem quebra, fim da faixa 2028-202F)');
+select throws_ok($$ select U&'Ovo\2060caipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+2060 (junção de palavras, início da faixa 2060-206F)');
+select throws_ok($$ select U&'Ovo\206Fcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+206F (fim da faixa 2060-206F)');
+select throws_ok($$ select U&'Ovo\2800caipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+2800 (Braille em branco: desenhado vazio, ajuste de 2026-12-03)');
+select throws_ok($$ select U&'Ovo\3164caipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+3164 (letra Hangul de preenchimento: desenhada vazia, ajuste de 2026-12-02)');
+select throws_ok($$ select U&'Ovo\FEFFcaipira'::public.nome_curto $$, '23514', 'value for domain nome_curto violates check constraint "nome_curto_permitidos"', 'recusa U+FEFF (marca de ordem de bytes, "espaço de largura zero" antigo)');
 
 
 -- ---------- Fase 2.1 (B3 da auditoria 010): lista de PERMITIDOS no lugar da lista de proibidos ----------
