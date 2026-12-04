@@ -6,7 +6,8 @@ Precificação, vendas e metas para confeitarias. O MeCusta Pro substitui a plan
 cadastro de ingredientes e receitas, custo real de cada produto, preço sugerido, combos, registro de vendas e
 acompanhamento da meta do mês. É a versão completa da calculadora grátis MeCusta.
 
-> **Estado:** em desenvolvimento. A fundação do banco está pronta e testada; o app (telas) vem nas próximas fases.
+> **Estado:** em desenvolvimento. O banco está pronto e testado: cálculos iguais aos da planilha, isolamento entre
+> confeitarias por RLS e entrada de dados endurecida. O app (telas e login) vem nas próximas fases.
 
 ## Stack
 
@@ -99,6 +100,11 @@ As regras de negócio moram no banco, então os testes também: cada constraint,
 pgTAP (`supabase/tests/database/`). Os números de referência vêm da planilha original. Se um número não bater, quem
 está errada é a fórmula, não o teste. Um teste que falha por um bug real leva à correção do código, nunca a um
 teste mais frouxo.
+
+Os testes de ataque (uma dona tentando ler ou alterar os dados de outra confeitaria, valores absurdos, nomes com
+caracteres invisíveis) são **validados por mutação**: o furo é aberto de propósito no banco local, o teste precisa
+ficar vermelho, e o banco é recriado. Teste que não fica vermelho com o furo aberto não prova nada. Além do pgTAP,
+testes de integração em Vitest falam com a API real do Supabase local, com usuárias de teste de verdade.
 
 ### Auditoria "aja como atacante"
 

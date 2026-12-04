@@ -25,10 +25,11 @@ Preço sugerido e lucro **iguais aos da planilha v1**, calculados no banco, sem 
 ### Validated
 
 - ✓ Banco da Fase 1: tabelas de cadastro, regras no banco, views de custo, gabarito da planilha — Phase 1 (auditoria 004 validada em 2026-12-02)
+- ✓ Isolamento por confeitaria: `membro`, RLS em toda tabela, grants mínimos por coluna, Auth fechado, histórico de preço protegido — Phase 2 (verificada 8/8; auditoria 010 validada em 2026-12-03)
+- ✓ Entrada endurecida: `nome_curto` por lista de permitidos, datas sem infinito (`vigente_desde`, `arquivado_em`), teto de 1 ano no preço agendado, nome único com `’`/`'` e `–`/`-` equivalentes — Phase 2.1 (verificada 12/12; auditoria 013 validada em 2026-12-04)
 
 ### Active
 
-- [ ] Isolamento por confeitaria com policies e grants mínimos (Phase 2: executada localmente; aguarda a validação da auditoria 010)
 - [ ] App com login e navegação responsiva no visual do MeCusta (Phase 3)
 - [ ] Cadastros, precificação, vendas com snapshot, combos, robustez, polimento (Phases 4–9)
 
@@ -66,11 +67,11 @@ Detalhe e IDs: `.planning/REQUIREMENTS.md`.
 |----------|-----------|---------|
 | Multi-confeitaria com FKs compostas `(confeitaria_id, id)` | barato agora, caro depois; impede ligação cruzada | ✓ Good (Fase 1) |
 | Cálculo em views `security_invoker`, sem arredondar no banco | fonte única; igual à planilha (4,15) | ✓ Good (Fase 1) |
-| Arquivar em vez de apagar; nome único só entre ativos | não quebrar histórico | — Pending (categoria na Fase 2) |
-| Preço editável com registro de correções imutável | rastreabilidade sem atrito para a dona | — Pending (Fase 2) |
+| Arquivar em vez de apagar; nome único só entre ativos | não quebrar histórico | ✓ Good (Fase 2: categoria arquiva; Fase 2.1: `arquivado_em` sem infinito) |
+| Preço editável com registro de correções imutável | rastreabilidade sem atrito para a dona | ✓ Good (Fase 2: `ingrediente_preco_correcao`; tela na Fase 4) |
 | Venda com snapshot por trigger + idempotência por lote | lucro não muda retroativamente; sem duplicar | — Pending (Fase 6) |
 | GSD como motor das fases; CLAUDE.md como fonte das regras | método do Lukas + ferramenta de fases | — Pending (avaliar após a Fase 2) |
 | Repo público (AGPL-3.0-only) com `Claude-Outputs/` e `.planning/` versionados; `Claude-Outputs/` público para sempre | vitrine do método com IA; contexto entre estações de trabalho; exige só marcadores | ✓ Decidido (2026-12-02; permanente em 2026-12-03) |
 
 ---
-*Last updated: 2026-12-03 após a revisão de consistência da documentação (antes: 2026-12-02, instalação do GSD)*
+*Last updated: 2026-12-04 após o fechamento da Fase 2.1 e a abertura da PR #2 (antes: 2026-12-03, revisão de consistência da documentação)*

@@ -17,7 +17,7 @@
   (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`) ficam aceitos: você decidiu pular, a auditoria 010 cobriu. Auditoria `010` validada: B3/B5 → 2.1; B1, B2, B4 →
   Fase 3 (requisitos APP-05/06 e AUTH-01…07); I1, I2, I4 aceitos; I3 = você protege a `main`.
 - **Mapa do código** (`.planning/codebase/`) atualizado com `/gsd-map-codebase` (carimbo `46a13da`).
-- **PR #2** (`fase-2/multi-confeitaria` → `main`): aberta em 2026-12-04, 53 commits, checks verdes, `MERGEABLE`; **não mesclada** (o merge é seu). Relatório `015`.
+- **PR #2** (`fase-2/multi-confeitaria` → `main`): aberta em 2026-12-04, 53 commits, checks verdes, `MERGEABLE`; **não mesclada** (o merge é seu). Relatórios `015` (abertura) e `016` (revisão de toda a documentação: mapa do código, PROJECT, README, STATE, CLAUDE.md; regra nova "PR sobe com a documentação atualizada").
 - **Próximos passos (em ordem):** (1) você revisa e mescla a **PR #2**;
   (2) **Fase 3** (`/gsd-discuss-phase 3`), com o checklist de deploy do ROADMAP: grants da nuvem, `/pg/query` sem chave dando 401/404,
   nunca `--include-seed`, e o **C2**: `server_encoding` = UTF8 e `lower('PÃO D’ÁGUA')` = `pão d’água` na nuvem; nenhuma linha existente

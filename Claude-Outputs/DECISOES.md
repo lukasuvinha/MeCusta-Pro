@@ -359,6 +359,11 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
 - **`/gsd-validate-phase` e `/gsd-secure-phase` pulados** na Fase 2.1 por decisão do Lukas: a auditoria 013 cobre — 2026-12-04
 - **Regra de escrita:** caractere invisível nunca colado, nem em teste nem em documento: `U&'\XXXX'` no SQL, `'\uXXXX'` no TS e o
   texto `\uXXXX` nos `.md` (os docs da Fase 2.1 foram limpos; o `004` antigo ainda tem, não alterado) — 2026-12-04
+- **PR #2 aberta** (`fase-2/multi-confeitaria` → `main`, Fases 2 e 2.1, 53 commits): o merge fica com o Lukas — 2026-12-04
+- **Regra nova: PR sobe com a documentação atualizada** (pedido do Lukas). Antes de abrir ou de pedir o merge de uma PR, conferir
+  e atualizar README, STATUS, DECISOES, STATE, ROADMAP, PROJECT, REQUIREMENTS, o mapa `.planning/codebase/` e o CLAUDE.md (+ espelho).
+  Registrada em "Regras específicas deste projeto" do CLAUDE.md. Motivo: a PR é o que fica para quem chega ao repositório
+  público, e documento velho contradiz o código — 2026-12-04
 
 ## Pendências (decidir na fase indicada)
 - [x] ~~**N5 (Fase 2.1) — pares quase iguais `'`/`’` e `-`/`–`**~~ → **decidida em 2026-12-03** (ver "Fase 2.1: plano aprovado")

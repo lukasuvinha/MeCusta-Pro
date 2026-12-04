@@ -116,6 +116,12 @@ Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relat
 - **Commits pequenos, um assunto por commit**, com a suíte (`npm test`) verde em cada um. A mensagem diz o que mudou
   e por quê; se precisar de "e também", provavelmente são dois commits.
 
+- **PR sobe com a documentação atualizada** (pedido do Lukas, 2026-12-04). Antes de abrir uma PR (ou de pedir o merge), conferir
+  e atualizar tudo o que descreve o estado do projeto, não só o relatório da etapa: `README.md` (estado e práticas),
+  `Claude-Outputs/STATUS.md` e `DECISOES.md`, `.planning/STATE.md`, `ROADMAP.md`, `PROJECT.md`, `REQUIREMENTS.md`, o mapa
+  `.planning/codebase/` (`last_mapped_commit` atual) e este CLAUDE.md (+ espelho). Busca de fato velho: contagens de migrations
+  e testes, "aguarda", "pendente", "a corrigir". O relatório da etapa lista o que foi conferido.
+
 - **Schema só por migration.** Nunca alterar o banco direto pelo Studio. Migration já aplicada
   em produção não se edita: cria-se outra.
 - **RLS ligado em toda tabela nova na mesma migration que a cria.** Tabela sem policy = ninguém acessa.
@@ -215,6 +221,14 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   padrão (sem `set search_path = ''` a função perde o caminho fixo; `security definer` some se não for reescrito). Trigger,
   dono, grants e comentário ficam. Repetir sempre `set search_path = ''` e o `revoke` de EXECUTE; os testes `01`, `71` e `18`
   vigiam.
+- **UPDATE e DELETE com `WHERE` também passam pelas policies de SELECT** (Fase 2.1, M17): a linha precisa ser visível para ser
+  alterada. Uma mutação que abre só a policy de UPDATE não deixa o teste de "outra confeitaria" vermelho; para provar o RLS,
+  abrir SELECT e UPDATE juntos.
+- **Caractere invisível nunca colado** (WR-01 da Fase 2.1): `U&'\XXXX'` no SQL, `'\uXXXX'` no TS, o texto `\uXXXX` em `.md`.
+  Ferramentas de escrita podem converter `\u2003` no caractere real: depois de escrever, conferir com
+  `grep -rnP '[\x{00A0}\x{00AD}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{2060}-\x{206F}\x{FEFF}]' <pastas>`.
+- **Limpeza de teste de integração usa `limpar()`** (`tests/integracao/ambiente.ts`, IN-02): o supabase-js devolve `{ error }` em
+  vez de lançar, e um `afterAll` que ignora o erro deixa resíduo silencioso que quebra outro teste depois.
 
 ## Visual
 
