@@ -60,6 +60,23 @@ describe('app no ar (workerd)', () => {
     expect(html).toContain('<html lang="pt-BR"');
   });
 
+  it('Outfit e Roboto são servidas pelo próprio app (@font-face local, arquivo woff2 responde 200)', async () => {
+    const html = await (await fetch(`${BASE}/`)).text();
+    const hrefs = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)].map((m) => m[1]);
+    const estilos = html.match(/<style[^>]*>[\s\S]*?<\/style>/g)?.join('\n') ?? '';
+    let css = estilos;
+    for (const h of hrefs) css += await (await fetch(new URL(h, BASE))).text();
+    expect(css).toMatch(/font-family:\s*["']?Outfit/);
+    expect(css).toMatch(/font-family:\s*["']?Roboto/);
+    const urls = [...css.matchAll(/url\(([^)]+\.woff2)\)/g)].map((m) => m[1].replace(/["']/g, ''));
+    expect(urls.length).toBeGreaterThanOrEqual(4); // Outfit 600/700 + Roboto 400/500
+    for (const u of urls) {
+      expect(u).not.toMatch(/^https?:/); // nunca de outro domínio
+      const r = await fetch(new URL(u, new URL(hrefs[0] ?? '/', BASE)));
+      expect(r.status, u).toBe(200);
+    }
+  });
+
   it('rota que não existe devolve 404, não 200 nem 500', async () => {
     const r = await fetch(`${BASE}/nao-existe-${Date.now()}`);
     expect(r.status).toBe(404);

@@ -1,0 +1,152 @@
+/* GERADO por scripts/gerar-tokens.mjs a partir de Claude-Outputs/design-system/tokens.json.
+   NÃO edite à mão: rode `npm run tokens`. Um teste falha se este arquivo divergir do JSON. */
+
+:root {
+  color-scheme: light;
+  --color-sf: #FFF8F5;
+  --color-sf-low: #FCF1EC;
+  --color-sf-high: #F1E5E0;
+  --color-card: #FFFFFF;
+  --color-card-ol: #EBD3CB;
+  --color-on-sf: #231917;
+  --color-on-sf-v: #53433F;
+  --color-ol: #85736E;
+  --color-ol-v: #D8C2BC;
+  --color-cta: #D6204F;
+  --color-on-cta: #FFFFFF;
+  --color-cta-text: #B3123F;
+  --color-hl: #FFB82E;
+  --color-on-hl: #2A1800;
+  --color-hero: #FFD9DF;
+  --color-on-hero: #3B0B17;
+  --color-s-c: #F7DED7;
+  --color-on-s-c: #2C1510;
+  --color-t-c: #FFDF9E;
+  --color-on-t-c: #261A00;
+  --color-ok-c: #C4EED0;
+  --color-ok-text: #146C2E;
+  --color-err-c: #FFDAD6;
+  --color-on-err-c: #93000A;
+  --color-inv-sf: #392E2B;
+  --color-on-inv-sf: #FFEDE8;
+  --color-inv-cta: #FFB0CE;
+  --color-scrim: rgba(0,0,0,0.32);
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Roboto", system-ui, sans-serif;
+  --type-display-num-family: var(--font-display);
+  --type-display-num-size: 40px;
+  --type-display-num-line: 44px;
+  --type-display-num-weight: 700;
+  --type-headline-family: var(--font-display);
+  --type-headline-size: 28px;
+  --type-headline-line: 34px;
+  --type-headline-weight: 600;
+  --type-title-lg-family: var(--font-display);
+  --type-title-lg-size: 22px;
+  --type-title-lg-line: 28px;
+  --type-title-lg-weight: 600;
+  --type-title-md-family: var(--font-sans);
+  --type-title-md-size: 16px;
+  --type-title-md-line: 24px;
+  --type-title-md-weight: 500;
+  --type-body-lg-family: var(--font-sans);
+  --type-body-lg-size: 16px;
+  --type-body-lg-line: 24px;
+  --type-body-lg-weight: 400;
+  --type-body-md-family: var(--font-sans);
+  --type-body-md-size: 14px;
+  --type-body-md-line: 20px;
+  --type-body-md-weight: 400;
+  --type-label-lg-family: var(--font-sans);
+  --type-label-lg-size: 14px;
+  --type-label-lg-line: 20px;
+  --type-label-lg-weight: 500;
+  --type-label-sm-family: var(--font-sans);
+  --type-label-sm-size: 12px;
+  --type-label-sm-line: 16px;
+  --type-label-sm-weight: 500;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-chip: 12px;
+  --radius-field: 14px;
+  --radius-fab: 16px;
+  --radius-card: 24px;
+  --radius-sheet: 28px;
+  --radius-block: 32px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 2px 6px rgba(80,25,10,.06), 0 24px 48px -22px rgba(80,25,10,.4);
+  --shadow-fab: 0 4px 10px rgba(80,25,10,.28);
+}
+
+/* Escolha explícita do tema escuro (cookie de tema, aplicado no servidor). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-sf: #1A110F;
+  --color-sf-low: #231917;
+  --color-sf-high: #322825;
+  --color-card: #2C211E;
+  --color-card-ol: #433531;
+  --color-on-sf: #F1DFDA;
+  --color-on-sf-v: #D8C2BC;
+  --color-ol: #A08C87;
+  --color-ol-v: #53433F;
+  --color-cta: #D6204F;
+  --color-on-cta: #FFFFFF;
+  --color-cta-text: #FF8FA8;
+  --color-hl: #FFB82E;
+  --color-on-hl: #2A1800;
+  --color-hero: #3E1821;
+  --color-on-hero: #FFD9DF;
+  --color-s-c: #5D3F38;
+  --color-on-s-c: #FFDAD2;
+  --color-t-c: #5C4200;
+  --color-on-t-c: #FFDF9E;
+  --color-ok-c: #0B4A22;
+  --color-ok-text: #7DD99A;
+  --color-err-c: #93000A;
+  --color-on-err-c: #FFDAD6;
+  --color-inv-sf: #F1DFDA;
+  --color-on-inv-sf: #392E2B;
+  --color-inv-cta: #B3123F;
+  --color-scrim: rgba(0,0,0,0.5);
+}
+
+/* Sem escolha explícita: segue o sistema. Quem escolheu "claro" à mão não é afetado. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-sf: #1A110F;
+    --color-sf-low: #231917;
+    --color-sf-high: #322825;
+    --color-card: #2C211E;
+    --color-card-ol: #433531;
+    --color-on-sf: #F1DFDA;
+    --color-on-sf-v: #D8C2BC;
+    --color-ol: #A08C87;
+    --color-ol-v: #53433F;
+    --color-cta: #D6204F;
+    --color-on-cta: #FFFFFF;
+    --color-cta-text: #FF8FA8;
+    --color-hl: #FFB82E;
+    --color-on-hl: #2A1800;
+    --color-hero: #3E1821;
+    --color-on-hero: #FFD9DF;
+    --color-s-c: #5D3F38;
+    --color-on-s-c: #FFDAD2;
+    --color-t-c: #5C4200;
+    --color-on-t-c: #FFDF9E;
+    --color-ok-c: #0B4A22;
+    --color-ok-text: #7DD99A;
+    --color-err-c: #93000A;
+    --color-on-err-c: #FFDAD6;
+    --color-inv-sf: #F1DFDA;
+    --color-on-inv-sf: #392E2B;
+    --color-inv-cta: #B3123F;
+    --color-scrim: rgba(0,0,0,0.5);
+  }
+}

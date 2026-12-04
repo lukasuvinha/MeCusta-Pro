@@ -1,5 +1,7 @@
 ---
 // Layout base: esqueleto HTML de toda página. Título e descrição vêm de marca.ts.
+import '../styles/tokens.css';
+import '../styles/base.css';
 import { marca } from '../config/marca';
 
 interface Props {
@@ -17,6 +19,8 @@ const tituloCompleto = titulo ? `${titulo} · ${marca.nome}` : marca.nome;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{tituloCompleto}</title>
     <meta name="description" content={marca.slogan} />
+    <!-- Declara que a página trata os dois temas: o navegador pinta barras de rolagem e campos de acordo. -->
+    <meta name="color-scheme" content="light dark" />
   </head>
   <body>
     <slot />
