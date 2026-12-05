@@ -351,29 +351,45 @@ describe('contador por IP: 10 falhas de e-mails DIFERENTES pedem o desafio', () 
 // -------------------------------------------------------------------------------------------------------------------
 
 describe('rate limit do Worker no POST /entrar (por IP)', () => {
-  it('passa de 20 POSTs por minuto do mesmo IP: 429 com página amigável, Retry-After e SEM tocar no contador nem no Auth', async () => {
-    const ip = ipNovo();
+  // O limitador do Workers conta em JANELA FIXA de 60 s (`simple: { limit: 20, period: 60 }`). Se a virada da janela cair no
+  // meio da rajada, o contador zera e o 429 chega mais tarde: exigir "429 exatamente da 21ª à 24ª" falhava ~1 vez em 3.
+  // O que vale em qualquer alinhamento: (1) tudo antes do 1º 429 é atendido normalmente; (2) o 1º 429 só vem depois de
+  // PELO MENOS 20 aceitos na janela; (3) ele vem, no máximo, na 41ª (uma rajada de poucos segundos cruza no máximo uma
+  // virada); (4) a resposta do 429 tem o formato certo.
+  const LIMITE = 20;
+  const MAXIMO = 2 * LIMITE + 1;
+
+  /** Manda POSTs vazios do mesmo IP até o 1º 429 (ou até MAXIMO). Devolve os status e a resposta do 1º 429. */
+  async function ateOPrimeiro429(ip: string) {
     const status: number[] = [];
-    let ultima: Resposta | null = null;
-    for (let n = 1; n <= 24; n++) {
+    for (let n = 1; n <= MAXIMO; n++) {
       // E-mail e senha vazios: a resposta normal é 400 ("Informe o e-mail e a senha"), o que isola o limite de qualquer
       // outro efeito (nem Auth nem contador entram na conta).
-      ultima = await pedirEntrar({ ip });
-      status.push(ultima.status);
+      const r = await pedirEntrar({ ip });
+      status.push(r.status);
+      if (r.status === 429) return { status, primeiro429: r };
     }
-    expect(status.slice(0, 20).every((s) => s === 400)).toBe(true);
-    expect(status.slice(20)).toEqual([429, 429, 429, 429]);
-    expect(ultima?.alerta).toBe('Muitas tentativas vindas desta rede. Aguarde N minuto e tente de novo.'); // "1 min" vira "N min" na normalização
-    expect(ultima?.cabecalhos.get('retry-after')).toBe('60');
-    expect(ultima?.html).toContain('<form'); // página inteira, não um erro seco
+    return { status, primeiro429: null };
+  }
+
+  it('passa de 20 POSTs por minuto do mesmo IP: 429 com página amigável, Retry-After e SEM tocar no contador nem no Auth', async () => {
+    const ip = ipNovo();
+    const { status, primeiro429 } = await ateOPrimeiro429(ip);
+    expect(primeiro429, `nenhum 429 em ${MAXIMO} POSTs: ${status.join(',')}`).not.toBeNull();
+    const antes = status.slice(0, -1);
+    expect(antes.length).toBeGreaterThanOrEqual(LIMITE);
+    expect(antes.every((s) => s === 400)).toBe(true);
+    expect(primeiro429?.alerta).toBe('Muitas tentativas vindas desta rede. Aguarde N minuto e tente de novo.'); // "1 min" vira "N min" na normalização
+    expect(primeiro429?.cabecalhos.get('retry-after')).toBe('60');
+    expect(primeiro429?.html).toContain('<form'); // página inteira, não um erro seco
     // Outro IP não é afetado.
     expect((await pedirEntrar({ ip: ipNovo() })).status).toBe(400);
   });
 
   it('o limite só vale para o POST: a tela (GET) continua abrindo para o IP que estourou', async () => {
     const ip = ipNovo();
-    for (let n = 1; n <= 22; n++) await pedirEntrar({ ip });
-    expect((await pedirEntrar({ ip })).status).toBe(429);
+    const { primeiro429 } = await ateOPrimeiro429(ip);
+    expect(primeiro429).not.toBeNull();
     expect((await pedirEntrar({ metodo: 'GET', ip })).status).toBe(200);
   });
 });
