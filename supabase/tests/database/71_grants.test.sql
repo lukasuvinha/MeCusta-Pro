@@ -92,7 +92,7 @@ select cmp_ok(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace),
   '>=', 1, 'controle: o meta-teste de funções enxerga ao menos uma função em public');
 
--- EXCEÇÃO ÚNICA E NOMEADA (Fase 3, plano 03-03, decisão Q2 do 017): as 3 funções do contador de login são RPCs
+-- EXCEÇÃO ÚNICA E NOMEADA (Fase 3, plano 03-03, decisão Q2 do 017): as 5 funções do login (3 do contador e 2 dos avisos, plano 03-05) são RPCs
 -- de propósito, porque o servidor chama antes de existir sessão. A lista é por ASSINATURA EXATA (regprocedure),
 -- não por prefixo de nome: uma função nova `login_qualquer` ou uma sobrecarga com outro parâmetro NÃO herda a
 -- exceção e reprova aqui. Quem confere o que cada uma pode (anon x authenticated) é o 80_tentativa_login.
@@ -100,42 +100,46 @@ select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                              'login_registrar_sucesso(text)')
+                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+                                              'login_aviso_dona_devido(text)')
        and (has_function_privilege('anon', p.oid, 'EXECUTE')
             or has_function_privilege('authenticated', p.oid, 'EXECUTE')) $$,
-  'A8: nenhuma função de public (fora as 3 do contador de login) é executável por anon nem por authenticated (nada mais vira RPC)');
+  'A8: nenhuma função de public (fora as 5 do login) é executável por anon nem por authenticated (nada mais vira RPC)');
 
 select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prosecdef
        and p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                              'login_registrar_sucesso(text)') $$,
-  'A8: nenhuma função SECURITY DEFINER existe em public, fora as 3 do contador de login (a do registro de correções fica em "interno", plano 02-06)');
+                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+                                              'login_aviso_dona_devido(text)') $$,
+  'A8: nenhuma função SECURITY DEFINER existe em public, fora as 5 do login (a do registro de correções fica em "interno", plano 02-06)');
 
 -- Controle positivo da exceção: sem ele, o teste acima passaria também se a lista de exceção tivesse errado de nome
--- e as 3 funções nem existissem. Aqui as 3 existem, são DEFINER e são as ÚNICAS RPCs de public.
+-- e as 5 funções nem existissem. Aqui as 5 existem, são DEFINER e são as ÚNICAS RPCs de public.
 select is(
   (select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef),
-  array['login_registrar_falha(text,text)', 'login_registrar_sucesso(text)', 'login_situacao(text,text)'],
-  'controle: as únicas SECURITY DEFINER de public são as 3 do contador de login');
+  array['login_alerta_admin_devido(text)', 'login_aviso_dona_devido(text)', 'login_registrar_falha(text,text)',
+        'login_registrar_sucesso(text)', 'login_situacao(text,text)'],
+  'controle: as únicas SECURITY DEFINER de public são as 5 do login (3 do contador, 2 dos avisos)');
 
 -- SECURITY DEFINER roda com os poderes do DONO da função, não de quem chama: se o search_path
 -- não for fixo, quem chama pode plantar um objeto homônimo e sequestrar a função. Escopo:
 -- funções DONAS de `postgres` (o papel das migrations, ou seja, as do projeto, em qualquer
 -- schema). As camadas gerenciadas pelo Supabase (vault, pgbouncer, supabase_functions...)
 -- têm donos próprios e não são nossas.
--- Toda SECURITY DEFINER do projeto tem search_path fixo, SEM exceção. EXECUTE da API: nenhuma, salvo as 3 funções
+-- Toda SECURITY DEFINER do projeto tem search_path fixo, SEM exceção. EXECUTE da API: nenhuma, salvo as 5 funções
 -- nomeadas do contador de login (mesma lista exata de cima).
 select is_empty(
   $$ select n.nspname || '.' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where p.prosecdef and pg_get_userbyid(p.proowner) = 'postgres'
        and (not coalesce(array_to_string(p.proconfig, ',') like '%search_path=%', false)
             or (p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                                  'login_registrar_sucesso(text)')
+                                                  'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+                                                  'login_aviso_dona_devido(text)')
                 and (has_function_privilege('anon', p.oid, 'EXECUTE')
                      or has_function_privilege('authenticated', p.oid, 'EXECUTE')))) $$,
-  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 3 do contador de login');
+  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 5 do login');
 
 -- ---------------- ATAQUES: A1 (TRUNCATE) ----------------
 -- TRUNCATE apaga a tabela inteira e IGNORA o RLS (e os triggers de linha). Alvo: custo_fixo,
