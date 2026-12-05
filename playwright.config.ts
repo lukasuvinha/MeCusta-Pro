@@ -24,6 +24,8 @@ export default defineConfig({
   retries: 0, // teste instável é bug a investigar, não a repetir
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   outputDir: 'test-results',
+  // Cria a dona descartável no Supabase local (ver tests/e2e/preparar.ts) e a apaga no fim.
+  globalSetup: './tests/e2e/preparar.ts',
   use: {
     baseURL: `http://127.0.0.1:${PORTA}`,
     trace: 'off', // trace grava página e rede inteiras (pode conter dado de teste); só liga com pedido
@@ -40,7 +42,8 @@ export default defineConfig({
   webServer: {
     // `--ignore-lock` mantém o preview em primeiro plano (o Playwright precisa do processo vivo): ver app-no-ar.test.ts.
     // Compila e serve no workerd, o mesmo runtime da nuvem (não o servidor de desenvolvimento).
-    command: `npm run build && node node_modules/astro/bin/astro.mjs preview --ignore-lock --host 127.0.0.1 --port ${PORTA}`,
+    // `gerar-dev-vars` copia a URL e a chave `anon` do Supabase local para o `.dev.vars` (gitignored), de onde o Worker as lê.
+    command: `node scripts/gerar-dev-vars.mjs && npm run build && node node_modules/astro/bin/astro.mjs preview --ignore-lock --host 127.0.0.1 --port ${PORTA}`,
     url: `http://127.0.0.1:${PORTA}`,
     reuseExistingServer: false,
     timeout: 120_000,

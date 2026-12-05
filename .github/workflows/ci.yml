@@ -2,7 +2,8 @@
 # Três jobs, para o erro aparecer separado na aba Actions:
 #   - seguranca: segredos no histórico (gitleaks), vulnerabilidades (npm audit) e licenças das dependências.
 #   - testes:    sobe o Supabase local no runner, recria o banco e roda pgTAP + Vitest (npm test).
-#   - app:       só começa depois de `testes` ficar verde; compila o Worker e roda o Playwright (6 projetos).
+#   - app:       só começa depois de `testes` ficar verde; sobe o Supabase local, compila o Worker e roda o Playwright
+#                (6 projetos, com login de verdade).
 #
 # Regras de segurança do próprio workflow:
 #   - permissions: contents: read  → o token do workflow só LÊ o repositório. Um PR malicioso não consegue
@@ -118,6 +119,17 @@ jobs:
       - name: Build do Worker (Astro + adaptador Cloudflare)
         run: npm run build
 
+      # O e2e faz login de verdade (plano 03-02): precisa do Supabase local com o banco do seed. Mesmo conjunto mínimo
+      # de serviços do job `testes`. O `.dev.vars` com a URL e a chave `anon` locais é gerado pelo próprio webServer do
+      # Playwright (scripts/gerar-dev-vars.mjs); nenhum segredo do repositório é usado.
+      - name: Subir o Supabase local
+        run: >-
+          npx supabase start
+          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Recriar o banco (migrations + seed)
+        run: npx supabase db reset
+
       # --with-deps instala as bibliotecas de sistema do Chromium (precisa de sudo, que o runner descartável tem;
       # na máquina de desenvolvimento o comando é sem --with-deps). O runner é novo a cada execução, então sem cache.
       - name: Instalar o Chromium do Playwright
@@ -125,3 +137,7 @@ jobs:
 
       - name: e2e (390/768/1366 px x claro/escuro)
         run: npm run e2e
+
+      - name: Parar o Supabase
+        if: always()
+        run: npx supabase stop
