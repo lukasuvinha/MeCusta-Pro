@@ -1,0 +1,65 @@
+---
+// Configurações e conta: segurança da conta (verificação em duas etapas) e saída.
+// "Sair" é um formulário POST (e não um link): sair altera estado, e o middleware confere a origem do pedido.
+import App from '../layouts/App.astro';
+---
+
+<App titulo="Configurações">
+  <section class="bloco" aria-labelledby="t-conta">
+    <h2 id="t-conta" class="titulo-bloco">Conta</h2>
+    <a class="item" href="/configuracoes/seguranca">
+      <span class="item-titulo">Segurança da conta</span>
+      <span class="item-texto">Verificação em duas etapas com aplicativo autenticador.</span>
+    </a>
+    <form method="post" action="/sair">
+      <button type="submit" class="botao">Sair</button>
+    </form>
+  </section>
+</App>
+
+<style>
+  .bloco {
+    max-width: 560px;
+    margin-bottom: var(--space-6);
+  }
+  .titulo-bloco {
+    margin: 0 0 var(--space-3);
+    font-family: var(--type-title-lg-family);
+    font-size: var(--type-title-lg-size);
+    line-height: var(--type-title-lg-line);
+    font-weight: var(--type-title-lg-weight);
+  }
+  .item {
+    display: block;
+    min-height: 44px;
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    background: var(--color-card);
+    border: 1px solid var(--color-ol-v);
+    border-radius: var(--radius-card);
+    color: inherit;
+    text-decoration: none;
+  }
+  .item-titulo {
+    display: block;
+    color: var(--color-cta-text);
+    font-weight: var(--type-label-lg-weight);
+  }
+  .item-texto {
+    display: block;
+    color: var(--color-on-sf-v);
+    font-size: var(--type-body-md-size);
+    line-height: var(--type-body-md-line);
+  }
+  .botao {
+    min-height: 48px;
+    padding: 0 var(--space-6);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-cta);
+    color: var(--color-on-cta);
+    font: inherit;
+    font-weight: var(--type-label-lg-weight);
+    cursor: pointer;
+  }
+</style>

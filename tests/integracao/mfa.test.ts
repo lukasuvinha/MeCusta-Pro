@@ -331,7 +331,7 @@ describe('entrar com o TOTP ativado', () => {
 
   it('com aal1 NENHUMA página do app abre: nem as que existem, nem as que não existem (só /entrar/verificar e /sair)', async () => {
     const { jarro } = await entrar(u);
-    for (const caminho of ['/', '/vendas', '/cardapio', '/cadastros', '/redefinir-senha', '/configuracoes/seguranca', '/nao-existe']) {
+    for (const caminho of ['/', '/vendas', '/cardapio', '/cadastros', '/configuracoes', '/redefinir-senha', '/configuracoes/seguranca', '/nao-existe']) {
       const r = await pedir(caminho, { jarro });
       expect(r.status, caminho).toBe(302);
       expect(localizacao(r), caminho).toContain('/entrar/verificar');
@@ -397,7 +397,7 @@ describe('entrar com o TOTP ativado', () => {
     expect(aalDoCookie(jarro)).toBe('aal2');
     const home = await pedir('/', { jarro });
     expect(home.status).toBe(200);
-    expect(await home.text()).toContain('Sair');
+    expect(await home.text()).toContain('Principal'); // a navegação do app (aria-label), só renderizada com sessão aal2
   });
 
   it('a volta guardada é respeitada, e só caminho interno: ?volta=https://site-mau vira "/"', async () => {

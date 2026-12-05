@@ -134,7 +134,9 @@ test.describe('sessão', () => {
   }) => {
     const csp = vigiarCsp(page);
     await entrar(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(confeitaria());
+    // Desde o 03-07 o nome da confeitaria fica na barra do topo (banner); o <h1> da página é o título da página ("Início").
+    await expect(page.getByRole('banner')).toContainText(confeitaria());
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
     // O Playwright enxerga o cookie por fora do JavaScript da página; os atributos têm que ser os do plano.
     const sessao = (await context.cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name));
     expect(sessao.length).toBeGreaterThan(0);
@@ -157,6 +159,7 @@ test.describe('sessão', () => {
     });
     await entrar(page);
     await page.evaluate(() => document.fonts.ready);
+    await page.goto('/configuracoes'); // "Sair" mora em Configurações (03-07)
     await page.getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/entrar$/);
 
@@ -171,6 +174,7 @@ test.describe('sessão', () => {
 
   test('logout: apaga o cookie e as páginas voltam a pedir login (inclusive pelo botão "voltar")', async ({ page, context }) => {
     await entrar(page);
+    await page.goto('/configuracoes'); // "Sair" mora em Configurações (03-07)
     await page.getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/entrar$/);
     expect((await context.cookies()).filter((c) => /^sb-.+-auth-token/.test(c.name))).toEqual([]);

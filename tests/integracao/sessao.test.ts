@@ -200,7 +200,7 @@ describe('login certo', () => {
 });
 
 describe('rotas protegidas e /entrar', () => {
-  it.each(['/', '/vendas', '/cardapio', '/cadastros', '/qualquer-coisa-que-nao-existe'])(
+  it.each(['/', '/vendas', '/cardapio', '/cadastros', '/configuracoes', '/qualquer-coisa-que-nao-existe'])(
     'sem sessão, %s manda para /entrar (nem a existência da rota aparece)',
     async (caminho) => {
       const r = await pedir(caminho);

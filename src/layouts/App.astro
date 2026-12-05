@@ -1,0 +1,112 @@
+---
+// Layout das páginas de DENTRO do app (com sessão): a casca de navegação do design system. A tela de entrada e as de
+// recuperação de senha seguem no Base.astro (sem navegação).
+//
+// Os três componentes de navegação existem no HTML e o CSS mostra um só por largura (< 600 barra inferior, 600-1199
+// trilho, >= 1200 menu lateral): sem JavaScript e sem layout que "pula" depois do carregamento.
+// O nome da confeitaria é lido PELA API com o token da dona: o RLS só devolve a confeitaria dela.
+import Base from './Base.astro';
+import BarraTopo from '../components/BarraTopo.astro';
+import BarraInferior from '../components/navegacao/BarraInferior.svelte';
+import MenuLateral from '../components/navegacao/MenuLateral.svelte';
+import Trilho from '../components/navegacao/Trilho.svelte';
+import { itemAtivo } from '../components/navegacao/destinos';
+
+interface Props {
+  /** Título da página: vai no <title> e no <h1>. */
+  titulo: string;
+}
+const { titulo } = Astro.props;
+
+const { data, error } = await Astro.locals.supabase.from('confeitaria').select('nome').order('nome').limit(1);
+const nome: string | null = error ? null : (data?.[0]?.nome ?? null);
+const aviso = error
+  ? 'Não foi possível carregar a sua confeitaria agora.'
+  : nome
+    ? null
+    : 'Sua conta ainda não está ligada a uma confeitaria. Peça ao administrador para fazer o vínculo.';
+const ativo = itemAtivo(Astro.url.pathname);
+---
+
+<Base titulo={titulo}>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <MenuLateral ativo={ativo} />
+  <Trilho ativo={ativo} />
+  <div class="coluna">
+    <BarraTopo nome={nome} ativo={ativo} />
+    <main id="conteudo" class="conteudo" tabindex="-1">
+      <h1 class="titulo-pagina">{titulo}</h1>
+      {aviso && <p class="aviso" role="status">{aviso}</p>}
+      <slot />
+    </main>
+  </div>
+  <BarraInferior ativo={ativo} />
+</Base>
+
+<style>
+  /* "Pular para o conteúdo": invisível até receber foco no teclado; é o primeiro Tab da página. */
+  .pular {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 100;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--color-cta);
+    color: var(--color-on-cta);
+    font-weight: var(--type-label-lg-weight);
+    transform: translateY(-200%);
+  }
+  .pular:focus-visible {
+    transform: none;
+  }
+  /* Espaço para a navegação fixa: embaixo no celular (80 px da barra), à esquerda no trilho (80) e no menu (272). */
+  .coluna {
+    min-width: 0;
+    padding-bottom: 80px;
+  }
+  @media (min-width: 600px) {
+    .coluna {
+      margin-inline-start: 80px;
+      padding-bottom: 0;
+    }
+  }
+  @media (min-width: 1200px) {
+    .coluna {
+      margin-inline-start: 272px;
+    }
+  }
+  /* Margem lateral: 16 no celular, 24 no tablet, 32 no PC (design system). */
+  .conteudo {
+    max-width: 1040px;
+    padding: var(--space-2) var(--space-4) var(--space-8);
+  }
+  .conteudo:focus {
+    outline: none; /* o foco do "pular" cai aqui só para o teclado continuar dali; o anel fica nos controles */
+  }
+  @media (min-width: 600px) {
+    .conteudo {
+      padding-inline: var(--space-6);
+    }
+  }
+  @media (min-width: 1200px) {
+    .conteudo {
+      padding-inline: var(--space-8);
+    }
+  }
+  .titulo-pagina {
+    margin: 0 0 var(--space-5);
+    font-family: var(--type-headline-family);
+    font-size: var(--type-headline-size);
+    line-height: var(--type-headline-line);
+    font-weight: var(--type-headline-weight);
+  }
+  .aviso {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-chip);
+    background: var(--color-t-c);
+    color: var(--color-on-t-c);
+    font-weight: var(--type-label-lg-weight);
+  }
+</style>

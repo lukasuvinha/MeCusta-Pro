@@ -1,0 +1,98 @@
+---
+// Barra do topo: o nome da confeitaria da dona e, só no celular, o ícone de Configurações (no trilho e no menu lateral,
+// Configurações fica no rodapé da navegação). O nome vem do banco, lido pela API com o token da própria dona, e é dado da
+// usuária: sai como TEXTO (o Astro escapa `{nome}`). Nunca use `set:html` aqui; tests/integracao/xss-saida.test.ts vigia.
+import { marca } from '../config/marca';
+import Icone from './navegacao/Icone.svelte';
+import { destinoConfiguracoes, type ItemAtivo } from './navegacao/destinos';
+
+interface Props {
+  /** Nome da confeitaria; sem ele (erro ou conta sem vínculo) a barra mostra o nome da marca. */
+  nome: string | null;
+  ativo: ItemAtivo | null;
+}
+const { nome, ativo } = Astro.props;
+---
+
+<header class="topo">
+  <p class="nome" title={nome ?? marca.nome}>{nome ?? marca.nome}</p>
+  <a
+    class="config"
+    href={destinoConfiguracoes.rota}
+    aria-label={destinoConfiguracoes.rotulo}
+    aria-current={ativo === destinoConfiguracoes.id ? 'page' : undefined}
+  >
+    <Icone nome={destinoConfiguracoes.icone} />
+  </a>
+</header>
+
+<style>
+  .topo {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 64px;
+    padding: 0 var(--space-4);
+    background: var(--color-sf);
+  }
+  @media (min-width: 600px) {
+    .topo {
+      padding: 0 var(--space-6);
+    }
+  }
+  @media (min-width: 1200px) {
+    .topo {
+      padding: 0 var(--space-8);
+    }
+  }
+  .nome {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--type-title-lg-family);
+    font-size: var(--type-title-lg-size);
+    line-height: var(--type-title-lg-line);
+    font-weight: var(--type-title-lg-weight);
+  }
+  .config {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-pill);
+    color: var(--color-on-sf-v);
+  }
+  .config::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+  }
+  .config:hover::before {
+    opacity: 0.08;
+  }
+  .config:active::before {
+    opacity: 0.14;
+  }
+  .config[aria-current='page'] {
+    background: var(--color-s-c);
+    color: var(--color-on-s-c);
+  }
+  /* No trilho e no menu lateral, Configurações já está no rodapé da navegação. */
+  @media (min-width: 600px) {
+    .config {
+      display: none;
+    }
+  }
+</style>

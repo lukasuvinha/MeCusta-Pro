@@ -112,6 +112,7 @@ test.describe('MFA no navegador', () => {
     // 1. entra só com a senha (ainda sem TOTP) e chega à tela de Segurança pelo atalho do início
     await entrarComSenha(page, email, senha);
     await expect(page).toHaveURL(/\/$/);
+    await page.goto('/configuracoes'); // o atalho para a Segurança mora em Configurações (03-07)
     await page.getByRole('link', { name: 'Segurança da conta' }).click();
     await expect(page).toHaveURL(/\/configuracoes\/seguranca$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segurança da conta');
@@ -166,7 +167,7 @@ test.describe('MFA no navegador', () => {
     await capturar(page, 'seguranca-ligada', info.project.name, dir);
 
     // 5. sai e entra só com a senha: cai na tela do código, e o resto do app não abre
-    await page.goto('/');
+    await page.goto('/configuracoes'); // "Sair" mora em Configurações (03-07)
     await page.getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/entrar$/);
     await entrarComSenha(page, email, senha);

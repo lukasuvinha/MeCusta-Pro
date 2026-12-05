@@ -1,0 +1,42 @@
+---
+// Cadastros: receitas, ingredientes e custos fixos. As telas de cadastro entram nas próximas fases; cada seção tem o id
+// que o menu lateral usa como âncora (/cadastros#receitas), então o link do menu leva a um lugar que existe hoje.
+import App from '../layouts/App.astro';
+import EstadoVazio from '../components/EstadoVazio.astro';
+---
+
+<App titulo="Cadastros">
+  <section id="receitas" class="secao" aria-labelledby="t-receitas">
+    <h2 id="t-receitas" class="titulo-secao">Receitas</h2>
+    <EstadoVazio titulo="Nenhuma receita cadastrada.">
+      Cadastre os ingredientes primeiro. Depois monte a receita escolhendo o que vai nela e quanto ela rende.
+    </EstadoVazio>
+  </section>
+  <section id="ingredientes" class="secao" aria-labelledby="t-ingredientes">
+    <h2 id="t-ingredientes" class="titulo-secao">Ingredientes</h2>
+    <EstadoVazio titulo="Nenhum ingrediente cadastrado.">
+      Comece por aqui: informe o nome, o tamanho da embalagem e quanto você pagou nela. O custo de cada receita nasce desses
+      preços.
+    </EstadoVazio>
+  </section>
+  <section id="custos-fixos" class="secao" aria-labelledby="t-custos-fixos">
+    <h2 id="t-custos-fixos" class="titulo-secao">Custos fixos</h2>
+    <EstadoVazio titulo="Nenhum custo fixo cadastrado.">
+      Some aqui o que se paga todo mês, como aluguel, gás e internet. O preço sugerido passa a cobrir também esses gastos.
+    </EstadoVazio>
+  </section>
+</App>
+
+<style>
+  .secao {
+    margin-bottom: var(--space-6);
+    scroll-margin-top: 80px; /* a âncora não fica escondida atrás da barra do topo fixa */
+  }
+  .titulo-secao {
+    margin: 0 0 var(--space-3);
+    font-family: var(--type-title-lg-family);
+    font-size: var(--type-title-lg-size);
+    line-height: var(--type-title-lg-line);
+    font-weight: var(--type-title-lg-weight);
+  }
+</style>

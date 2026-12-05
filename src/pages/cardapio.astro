@@ -1,0 +1,13 @@
+---
+// Cardápio: produtos e combos, com preço sugerido, praticado e status. Entram junto com as receitas. Por enquanto,
+// estado vazio como instrução.
+import App from '../layouts/App.astro';
+import EstadoVazio from '../components/EstadoVazio.astro';
+---
+
+<App titulo="Cardápio">
+  <EstadoVazio titulo="Nenhum produto no cardápio ainda.">
+    Cadastre os ingredientes e as receitas em Cadastros. Com elas prontas, cada produto aparece aqui com o preço sugerido e
+    o status do lucro.
+  </EstadoVazio>
+</App>

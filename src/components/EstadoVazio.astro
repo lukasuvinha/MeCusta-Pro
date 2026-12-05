@@ -1,0 +1,37 @@
+---
+// Estado vazio escrito como INSTRUÇÃO (design system): diz o que fazer para a página ter conteúdo, e nunca só "Sem dados".
+// O texto vem sempre de quem usa o componente (literais no código, nunca dado da usuária).
+interface Props {
+  /** O que não existe ainda, em uma frase curta ("Nenhuma receita cadastrada."). */
+  titulo: string;
+}
+const { titulo } = Astro.props;
+---
+
+<section class="vazio" data-estado-vazio>
+  <p class="titulo">{titulo}</p>
+  <p class="instrucao"><slot /></p>
+</section>
+
+<style>
+  .vazio {
+    padding: var(--space-6);
+    background: var(--color-card);
+    border: 1px solid var(--color-ol-v);
+    border-radius: var(--radius-card);
+  }
+  .titulo {
+    margin: 0 0 var(--space-2);
+    font-family: var(--type-title-md-family);
+    font-size: var(--type-title-md-size);
+    line-height: var(--type-title-md-line);
+    font-weight: var(--type-title-md-weight);
+  }
+  .instrucao {
+    margin: 0;
+    max-width: 60ch;
+    color: var(--color-on-sf-v);
+    font-size: var(--type-body-lg-size);
+    line-height: var(--type-body-lg-line);
+  }
+</style>

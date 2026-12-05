@@ -1,78 +1,13 @@
 ---
-// Início (mínimo, por enquanto): prova a ponta a ponta da sessão. O nome da confeitaria é lido PELA API com o token da
-// dona (o RLS só devolve a confeitaria dela) e é o primeiro dado da usuária na tela: o Astro escapa o texto, e nunca se
-// usa set:html com ele. A navegação de 4 destinos entra no 03-07.
-import Base from '../layouts/Base.astro';
-import { marca } from '../config/marca';
-
-const { data, error } = await Astro.locals.supabase.from('confeitaria').select('nome').order('nome').limit(1);
-const nome = data?.[0]?.nome ?? null;
+// Início: o painel do mês (lucro, meta, falta, últimas vendas) entra nas fases de vendas e meta. Por enquanto, o estado
+// vazio ensina o caminho. O nome da confeitaria aparece na barra do topo (App.astro), lido pela API com o token da dona.
+import App from '../layouts/App.astro';
+import EstadoVazio from '../components/EstadoVazio.astro';
 ---
 
-<Base titulo="Início">
-  <main class="pagina">
-    <p class="rotulo">{marca.nome}</p>
-    {
-      error ? (
-        <h1 class="titulo">Não foi possível carregar a sua confeitaria agora.</h1>
-      ) : nome ? (
-        <h1 class="titulo">{nome}</h1>
-      ) : (
-        <h1 class="titulo">Sua conta ainda não está ligada a uma confeitaria.</h1>
-      )
-    }
-    <p class="atalho"><a href="/configuracoes/seguranca">Segurança da conta</a></p>
-    <!-- POST (e não link): sair altera estado. O middleware confere a origem. -->
-    <form method="post" action="/sair">
-      <button type="submit" class="botao">Sair</button>
-    </form>
-  </main>
-</Base>
-
-<style>
-  .pagina {
-    max-width: 640px;
-    margin: 0 auto;
-    padding: var(--space-4);
-  }
-  @media (min-width: 1200px) {
-    .pagina {
-      padding: var(--space-8);
-    }
-  }
-  .rotulo {
-    margin: 0;
-    color: var(--color-on-sf-v);
-    font-size: var(--type-label-lg-size);
-    line-height: var(--type-label-lg-line);
-    font-weight: var(--type-label-lg-weight);
-  }
-  .titulo {
-    margin: var(--space-1) 0 var(--space-5);
-    font-family: var(--type-headline-family);
-    font-size: var(--type-headline-size);
-    line-height: var(--type-headline-line);
-    font-weight: var(--type-headline-weight);
-  }
-  .atalho {
-    margin: 0 0 var(--space-4);
-  }
-  .atalho a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px; /* alvo de toque (mínimo do design system) */
-    color: var(--color-cta-text);
-    font-weight: var(--type-label-lg-weight);
-  }
-  .botao {
-    min-height: 48px;
-    padding: 0 var(--space-6);
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--color-cta);
-    color: var(--color-on-cta);
-    font: inherit;
-    font-weight: var(--type-label-lg-weight);
-    cursor: pointer;
-  }
-</style>
+<App titulo="Início">
+  <EstadoVazio titulo="Nenhuma venda neste mês ainda.">
+    Comece em Cadastros: informe os ingredientes e monte as receitas. Com os produtos no Cardápio, o lucro do mês e a meta
+    aparecem aqui.
+  </EstadoVazio>
+</App>

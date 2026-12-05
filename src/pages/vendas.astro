@@ -1,0 +1,12 @@
+---
+// Vendas: a lista do mês e o lançamento entram na fase de vendas. Por enquanto, estado vazio como instrução.
+import App from '../layouts/App.astro';
+import EstadoVazio from '../components/EstadoVazio.astro';
+---
+
+<App titulo="Vendas">
+  <EstadoVazio titulo="Nenhuma venda lançada.">
+    Para registrar uma venda, primeiro monte o seu Cardápio com os produtos e os preços. Depois, as vendas do mês aparecem
+    aqui, da mais recente para a mais antiga.
+  </EstadoVazio>
+</App>
