@@ -20,6 +20,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(29);
 
+-- Ponto de partida conhecido: os testes de integração (Vitest) gravam linhas reais pela API, que só somem em 24 h ou no
+-- `db reset`. As contagens abaixo partem de uma tabela vazia; este DELETE vale só dentro desta transação (rollback no fim),
+-- então nada fora do teste é apagado de verdade.
+delete from interno.tentativa_login;
+
 create temp table h as
 select encode(sha256('email-a'::bytea), 'hex') as ea, encode(sha256('email-b'::bytea), 'hex') as eb,
        encode(sha256('ip-1'::bytea), 'hex') as i1;

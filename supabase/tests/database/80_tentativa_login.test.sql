@@ -23,6 +23,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(34);
 
+-- Ponto de partida conhecido: os testes de integração (Vitest) gravam linhas reais pela API, que só somem em 24 h ou no
+-- `db reset`. As contagens abaixo partem de uma tabela vazia; este DELETE vale só dentro desta transação (rollback no fim),
+-- então nada fora do teste é apagado de verdade.
+delete from interno.tentativa_login;
+
 -- Hashes de teste numa tabela temporária de UMA linha (colunas = nomes). As funções chamadas como
 -- anon/authenticated mais abaixo precisam ler esta tabela, daí o grant.
 create temp table h as
