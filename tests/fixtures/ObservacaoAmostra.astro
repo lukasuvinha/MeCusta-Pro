@@ -1,0 +1,15 @@
+---
+// Componente de AMOSTRA, só dos testes (não é código do app): mostra um texto da usuária do jeito que o app deve mostrar,
+// como TEXTO em conteúdo e em atributo. Serve de controle em tests/integracao/xss-saida.test.ts, que o renderiza com a
+// observação de um ingrediente lida pela API e com o mesmo texto como prop.
+interface Props {
+  titulo: string;
+  observacao: string;
+}
+const { titulo, observacao } = Astro.props;
+---
+
+<article data-amostra title={observacao}>
+  <h2>{titulo}</h2>
+  <p class="observacao">{observacao}</p>
+</article>
