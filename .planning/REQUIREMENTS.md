@@ -39,7 +39,7 @@
 
 ### App (Fase 3)
 
-- [ ] **APP-01**: Tokens do design system em `src/styles/tokens.css` (claro/escuro) e fontes hospedadas
+- [x] **APP-01**: Tokens do design system em `src/styles/tokens.css` (claro/escuro) e fontes hospedadas
 - [ ] **APP-02**: Login/logout com Supabase Auth; sessão revogada no logout; cookie HttpOnly
 - [ ] **APP-03**: Navegação de 4 destinos responsiva (barra / trilho / menu lateral)
 - [ ] **APP-04**: Deploy na Cloudflare + Supabase Cloud (só com pedido explícito)
