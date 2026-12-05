@@ -21,7 +21,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(34);
 
 -- Hashes de teste numa tabela temporária de UMA linha (colunas = nomes). As funções chamadas como
 -- anon/authenticated mais abaixo precisam ler esta tabela, daí o grant.
@@ -183,6 +183,10 @@ select tests.criar_usuaria('dona-teste@exemplo.test', 'dddddddd-0000-0000-0000-0
 select tests.autenticar_como('dddddddd-0000-0000-0000-000000000001');
 select lives_ok($$ select public.login_registrar_sucesso((select eg from h)) $$,
   'authenticated com sessão chama login_registrar_sucesso');
+-- Mesmo que o hash do IP seja passado no lugar do e-mail (bug do servidor ou ataque de quem conhecesse o hash),
+-- só linhas do tipo 'email' são apagadas: o filtro por chave_tipo é o que protege o contador de IP.
+select lives_ok($$ select public.login_registrar_sucesso((select i4 from h)) $$,
+  'sucesso chamado com o hash de um IP não dá erro (mas não deve apagar o contador do IP)');
 select tests.sair();
 select is(
   (select count(*)::int from interno.tentativa_login where chave_tipo = 'email' and chave_hash = (select eg from h)), 0,
