@@ -1,7 +1,7 @@
 // Unidade: as funções puras do gerador de `.dev.vars` (a leitura do `supabase status` é coberta pelos testes de integração,
 // que dependem dela para subir o app).
 import { describe, expect, it } from 'vitest';
-import { lerVariavel, mesclarVariaveis, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
+import { lerVariavel, mesclarVariaveis, variaveisDoAviso, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
 
 describe('urlEhLocal: o .dev.vars só aceita o stack local', () => {
   it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321'])('aceita %s', (u) => {
@@ -73,5 +73,27 @@ describe('variaveisDoLogin: segredo do HMAC e chave do site do Turnstile no .dev
   it('chave do site com espaço ou quebra de linha é recusada (quebraria o arquivo NOME=valor e deixaria injetar outra variável)', () => {
     expect(variaveisDoLogin('', { TURNSTILE_SITE_KEY: 'a b' }).TURNSTILE_SITE_KEY).toBeUndefined();
     expect(variaveisDoLogin('', { TURNSTILE_SITE_KEY: 'a\nB=1' }).TURNSTILE_SITE_KEY).toBeUndefined();
+  });
+});
+
+describe('variaveisDoAviso: MAILPIT_URL e ADMIN_ALERT_EMAIL no .dev.vars (plano 03-05)', () => {
+  const status = { MAILPIT_URL: 'http://127.0.0.1:54324' };
+
+  it('o endereço do Mailpit vem do `supabase status`, e só se for local', () => {
+    expect(variaveisDoAviso('', status, {}).MAILPIT_URL).toBe('http://127.0.0.1:54324');
+    expect(variaveisDoAviso('', { MAILPIT_URL: 'https://mail.exemplo.test' }, {}).MAILPIT_URL).toBeUndefined();
+    expect(variaveisDoAviso('', {}, {}).MAILPIT_URL).toBeUndefined();
+  });
+
+  it('o destinatário do alerta ao administrador: ambiente > arquivo > um endereço FICTÍCIO de @example.com (nunca um real)', () => {
+    expect(variaveisDoAviso('', status, { ADMIN_ALERT_EMAIL: 'admin@example.org' }).ADMIN_ALERT_EMAIL).toBe('admin@example.org');
+    expect(variaveisDoAviso('ADMIN_ALERT_EMAIL=do-arquivo@example.org\n', status, {}).ADMIN_ALERT_EMAIL).toBe('do-arquivo@example.org');
+    expect(variaveisDoAviso('', status, {}).ADMIN_ALERT_EMAIL).toMatch(/^[a-z0-9.-]+@example\.com$/);
+  });
+
+  it('valor com espaço, quebra de linha ou sem formato de e-mail é ignorado (quebraria o NOME=valor e injetaria outra variável)', () => {
+    for (const ruim of ['a b@example.com', 'a@example.com\nX=1', 'sem-arroba', '@example.com', 'a@', '']) {
+      expect(variaveisDoAviso('', status, { ADMIN_ALERT_EMAIL: ruim }).ADMIN_ALERT_EMAIL).toMatch(/@example\.com$/);
+    }
   });
 });

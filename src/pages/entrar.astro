@@ -11,6 +11,12 @@
 //   4. exige o token do CAPTCHA (sem token: recusa sem chamar o Auth e sem contar como erro de senha);
 //   5. chama o Auth (que confere o token com a Cloudflare e a senha);
 //   6. falha de senha: REGISTRA a falha no banco ANTES de responder; sucesso: zera o contador do e-mail.
+// Avisos (plano 03-05, opção B do Lukas, 2026-12-05). Dois e-mails, e NENHUM muda a resposta que o visitante vê:
+//   - ALERTA AO ADMINISTRADOR: sempre que a resposta é "espera" (conta no teto), `responderComEspera` pergunta ao banco se o
+//     alerta está devido (no máximo 1 por e-mail e por 24 h) e manda para o endereço FIXO de ADMIN_ALERT_EMAIL, com a conta
+//     mascarada. Sai exista a conta ou não: ninguém descobre quais e-mails têm conta;
+//   - AVISO À DONA: só depois de um login CERTO ("houve N tentativas falhas, foi você?"), antes de zerar o contador.
+// Um e-mail que falha ao ser enviado NUNCA derruba o login: vai para o log e a tela segue.
 // Regras da tela:
 //   - mensagem única "E-mail ou senha incorretos", sem dizer qual dos dois errou (senão dá para descobrir quais e-mails
 //     têm conta); o tempo de espera aparece igual para e-mail existente e inexistente;
@@ -18,11 +24,21 @@
 //   - a senha nunca volta no HTML; o e-mail digitado volta, escapado pelo Astro (nada de set:html);
 //   - só aceita corpo de formulário; qualquer outro tipo de corpo é recusado.
 import { env } from 'cloudflare:workers';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import Base from '../layouts/Base.astro';
 import { marca } from '../config/marca';
+import { mascararEmail, mensagemAlertaAdmin, mensagemAvisoDona, tentarEnviar } from '../lib/email/aviso-login';
+import { enviadorDoAmbiente } from '../lib/email/enviar';
 import { hashDoEmail, hashDoIp } from '../lib/seguranca/hash';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
-import { consultarSituacao, registrarFalha, registrarSucesso, textoDaEspera } from '../lib/seguranca/protecao-login';
+import {
+  alertaAdminDevido,
+  avisoDonaDevido,
+  consultarSituacao,
+  registrarFalha,
+  registrarSucesso,
+  textoDaEspera,
+} from '../lib/seguranca/protecao-login';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { caminhoDeVoltaSeguro } from '../lib/seguranca/volta';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
@@ -57,12 +73,29 @@ function responder(status: number, mensagem: string) {
   Astro.response.status = status;
 }
 
-/** Aviso de espera em linguagem simples, mais o link de saída ("Esqueci minha senha" sempre funciona). */
-function responderComEspera(status: number, segundos: number) {
+/**
+ * Aviso de espera em linguagem simples, mais o link de saída ("Esqueci minha senha" sempre funciona).
+ * Todo caminho que responde "espera" passa por aqui, então é aqui que se confere o ALERTA AO ADMINISTRADOR: a função do
+ * banco só devolve true quando o e-mail está no teto de tentativas E ainda não houve alerta nas últimas 24 h. O alerta
+ * é decidido com os hashes e SEM consultar se a conta existe, e o que o visitante recebe é montado ANTES dele (nada
+ * abaixo muda status, corpo ou cabeçalhos).
+ */
+async function responderComEspera(status: number, segundos: number, cliente: SupabaseClient, hashEmail: string, email: string) {
   espera = segundos;
   aposFalha = true;
   Astro.response.headers.set('Retry-After', String(Math.ceil(segundos)));
   responder(status, `Por segurança, tente de novo em ${textoDaEspera(segundos)}.`);
+
+  const destino = env.ADMIN_ALERT_EMAIL;
+  const enviador = enviadorDoAmbiente(env);
+  // Sem destinatário ou sem enviador não há como avisar: não se consome a marca de "já avisei" à toa.
+  if (typeof destino !== 'string' || destino === '' || !enviador) {
+    console.error('entrar: alerta ao administrador não enviado (ADMIN_ALERT_EMAIL ou enviador de e-mail ausente).');
+    return;
+  }
+  if (await alertaAdminDevido(cliente, hashEmail)) {
+    await tentarEnviar(enviador, mensagemAlertaAdmin(destino, mascararEmail(email)), 'alerta ao administrador');
+  }
 }
 
 let enderecoDaConexao: string | undefined;
@@ -121,15 +154,27 @@ if (!configurado) {
         } else if (situacao.esperaSegundos > 0) {
           // Em espera: NÃO chama o Auth (nem para uma senha certa) e NÃO soma falha (a conta não sobe sozinha).
           desafio = situacao.desafio;
-          responderComEspera(429, situacao.esperaSegundos);
+          await responderComEspera(429, situacao.esperaSegundos, anonimo, hashEmail, email);
         } else if (!tokenDeCaptchaValido(captchaToken)) {
           // 4. sem token (widget ainda não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth.
           desafio = situacao.desafio;
           responder(400, MENSAGENS.verificacao);
         } else {
           // 5. Auth
-          const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
+          const { data: entrada, error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
           if (!error) {
+            // 6a-1. AVISO À DONA (só aqui, depois de provar que é ela): se houve falhas nas últimas 24 h, avisa uma vez por
+            // dia. Vem ANTES de zerar o contador, que apagaria as falhas que o aviso quer contar. O e-mail vai para o
+            // endereço da CONTA (o do Auth), não para o texto digitado.
+            const enviadorDoAviso = enviadorDoAmbiente(env);
+            if (enviadorDoAviso) {
+              const tentativas = await avisoDonaDevido(Astro.locals.supabase, hashEmail);
+              if (tentativas > 0) {
+                await tentarEnviar(enviadorDoAviso, mensagemAvisoDona(entrada.user?.email ?? email, tentativas), 'aviso à dona');
+              }
+            } else {
+              console.error('entrar: aviso à dona não enviado (enviador de e-mail ausente).');
+            }
             // 6a. sucesso: zera o contador do e-mail (precisa da sessão que acabou de nascer, por isso o cliente da requisição).
             if (!(await registrarSucesso(Astro.locals.supabase, hashEmail))) {
               console.error('entrar: login_registrar_sucesso falhou (o login em si deu certo).');
@@ -154,7 +199,7 @@ if (!configurado) {
               const depois = await consultarSituacao(anonimo, hashEmail, hashIp);
               desafio = depois?.desafio ?? true; // sem resposta do banco: o mais cauteloso é mostrar o desafio
               aposFalha = true;
-              if (depois && depois.esperaSegundos > 0) responderComEspera(401, depois.esperaSegundos);
+              if (depois && depois.esperaSegundos > 0) await responderComEspera(401, depois.esperaSegundos, anonimo, hashEmail, email);
               else responder(401, MENSAGENS.incorreto);
               if (depois && depois.esperaSegundos > 0) erro = `${MENSAGENS.incorreto} ${erro}`;
             }

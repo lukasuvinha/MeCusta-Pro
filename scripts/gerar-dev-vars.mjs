@@ -10,7 +10,9 @@
 //   - só a chave `anon` (pública por definição, protegida pelo RLS) entra. A service_role NUNCA vai para o app;
 //   - as outras linhas do `.dev.vars` são preservadas;
 //   - além do Supabase, o `.dev.vars` leva as duas variáveis da proteção de login (plano 03-04): LOGIN_HMAC_SEGREDO
-//     (gerado ALEATÓRIO na 1ª vez, depois mantido) e TURNSTILE_SITE_KEY (vem do ambiente; nunca inventada).
+//     (gerado ALEATÓRIO na 1ª vez, depois mantido) e TURNSTILE_SITE_KEY (vem do ambiente; nunca inventada);
+//   - e as dos avisos de login (plano 03-05): MAILPIT_URL (do `supabase status`, só local) e ADMIN_ALERT_EMAIL (fictício
+//     por padrão; o real só por variável de ambiente).
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -74,6 +76,27 @@ export function variaveisDoLogin(conteudoAtual, ambiente = process.env) {
   return variaveis;
 }
 
+/** Destinatário FICTÍCIO do alerta ao administrador no desenvolvimento local (domínio reservado para exemplos, RFC 2606). */
+export const ADMIN_ALERT_EMAIL_LOCAL = 'alerta-admin-local@example.com';
+
+/**
+ * As variáveis dos avisos de login (plano 03-05) que o `.dev.vars` precisa ter.
+ *  - MAILPIT_URL: vem do `supabase status` (a caixa de e-mail de desenvolvimento) e SÓ se for um endereço local. Sem ela
+ *    o app não envia aviso nenhum (o enviador de e-mail fica desligado).
+ *  - ADMIN_ALERT_EMAIL: para onde vai o alerta imediato de "conta no teto de tentativas". Ambiente (CI ou a sua máquina) >
+ *    o que já está no arquivo > um endereço FICTÍCIO de example.com. Um e-mail real nunca é escrito em arquivo versionado:
+ *    este .dev.vars é gitignored, e o valor real só entra por variável de ambiente. Valor com espaço, quebra de linha ou
+ *    sem cara de e-mail é ignorado (a linha NOME=valor deixaria injetar outra variável).
+ */
+export function variaveisDoAviso(conteudoAtual, status = {}, ambiente = process.env) {
+  const emailOk = (v) => typeof v === 'string' && v.length <= 254 && /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v);
+  const variaveis = {
+    ADMIN_ALERT_EMAIL: [ambiente.ADMIN_ALERT_EMAIL, lerVariavel(conteudoAtual, 'ADMIN_ALERT_EMAIL')].find(emailOk) ?? ADMIN_ALERT_EMAIL_LOCAL,
+  };
+  if (typeof status.MAILPIT_URL === 'string' && urlEhLocal(status.MAILPIT_URL)) variaveis.MAILPIT_URL = status.MAILPIT_URL;
+  return variaveis;
+}
+
 export function gerarDevVars(arquivo = ARQUIVO) {
   const saida = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
     encoding: 'utf8',
@@ -91,6 +114,7 @@ export function gerarDevVars(arquivo = ARQUIVO) {
     SUPABASE_URL: status.API_URL,
     SUPABASE_ANON_KEY: status.ANON_KEY,
     ...variaveisDoLogin(atual),
+    ...variaveisDoAviso(atual, status),
   });
   if (novo !== atual) writeFileSync(arquivo, novo, { mode: 0o600 });
   return { url: status.API_URL };

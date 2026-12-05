@@ -1,7 +1,8 @@
 // Unidade: textos da espera de login (Fase 3, plano 03-04). A decisão de esperar é do banco (login_situacao devolve os
 // segundos que FALTAM); aqui só se confere como isso é dito à dona, em linguagem simples.
 import { describe, expect, it } from 'vitest';
-import { textoDaEspera } from '../../src/lib/seguranca/protecao-login';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { alertaAdminDevido, avisoDonaDevido, textoDaEspera } from '../../src/lib/seguranca/protecao-login';
 
 describe('textoDaEspera', () => {
   it('menos de um minuto: em segundos', () => {
@@ -24,5 +25,48 @@ describe('textoDaEspera', () => {
     expect(textoDaEspera(Number.NaN)).toBe('1 s');
     expect(textoDaEspera(Number.POSITIVE_INFINITY)).toBe('10 min');
     expect(textoDaEspera(99999)).toBe('10 min');
+  });
+});
+
+// As 2 RPCs de aviso (plano 03-05): a resposta do banco é conferida pelo formato, e qualquer coisa estranha vira "não avisa".
+function clienteQueResponde(resposta: { data: unknown; error: unknown }) {
+  const chamadas: { nome: string; args: unknown }[] = [];
+  const cliente = {
+    rpc: async (nome: string, args: unknown) => {
+      chamadas.push({ nome, args });
+      return resposta;
+    },
+  } as unknown as SupabaseClient;
+  return { cliente, chamadas };
+}
+const HASH = 'a'.repeat(64);
+
+describe('alertaAdminDevido', () => {
+  it('chama login_alerta_admin_devido só com o hash e devolve true quando o banco diz true', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: true, error: null });
+    expect(await alertaAdminDevido(cliente, HASH)).toBe(true);
+    expect(chamadas).toEqual([{ nome: 'login_alerta_admin_devido', args: { p_email_hash: HASH } }]);
+  });
+
+  it('só um true de verdade vale: false, erro, null, texto e número viram "não avisa"', async () => {
+    for (const data of [false, null, 'true', 1, {}, []]) {
+      expect(await alertaAdminDevido(clienteQueResponde({ data, error: null }).cliente, HASH), String(data)).toBe(false);
+    }
+    expect(await alertaAdminDevido(clienteQueResponde({ data: true, error: { message: 'x' } }).cliente, HASH)).toBe(false);
+  });
+});
+
+describe('avisoDonaDevido', () => {
+  it('chama login_aviso_dona_devido e devolve o N quando é um inteiro maior que zero', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: 4, error: null });
+    expect(await avisoDonaDevido(cliente, HASH)).toBe(4);
+    expect(chamadas).toEqual([{ nome: 'login_aviso_dona_devido', args: { p_email_hash: HASH } }]);
+  });
+
+  it('0, negativo, fração, NaN, texto, null e erro viram 0 (não avisa)', async () => {
+    for (const data of [0, -1, 2.5, Number.NaN, '3', null, true, {}]) {
+      expect(await avisoDonaDevido(clienteQueResponde({ data, error: null }).cliente, HASH), String(data)).toBe(0);
+    }
+    expect(await avisoDonaDevido(clienteQueResponde({ data: 3, error: { message: 'x' } }).cliente, HASH)).toBe(0);
   });
 });

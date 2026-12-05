@@ -44,3 +44,23 @@ export async function registrarSucesso(supabase: SupabaseClient, hashEmail: stri
   const { error } = await supabase.rpc('login_registrar_sucesso', { p_email_hash: hashEmail });
   return !error;
 }
+
+/**
+ * `login_alerta_admin_devido` (plano 03-05): true UMA vez por e-mail (hash) e por 24 h quando o e-mail chegou ao teto de
+ * tentativas. A marca é gravada JUNTO, antes do envio. Só um `true` de verdade vale; erro ou outra forma = não avisa.
+ * A função não olha se a conta existe: não há como usá-la para descobrir contas.
+ */
+export async function alertaAdminDevido(supabase: SupabaseClient, hashEmail: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('login_alerta_admin_devido', { p_email_hash: hashEmail });
+  return !error && data === true;
+}
+
+/**
+ * `login_aviso_dona_devido` (plano 03-05): quantas falhas houve nas últimas 24 h, UMA vez por e-mail e por 24 h (0 nas
+ * outras). Exige a sessão que ACABOU de nascer (cliente da requisição) e deve ser chamada ANTES de `registrarSucesso`,
+ * que apaga as falhas. Qualquer resposta que não seja um inteiro maior que zero vira 0 (não avisa).
+ */
+export async function avisoDonaDevido(supabase: SupabaseClient, hashEmail: string): Promise<number> {
+  const { data, error } = await supabase.rpc('login_aviso_dona_devido', { p_email_hash: hashEmail });
+  return !error && typeof data === 'number' && Number.isInteger(data) && data > 0 ? data : 0;
+}

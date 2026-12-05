@@ -8,6 +8,10 @@ declare namespace Cloudflare {
     TURNSTILE_SITE_KEY: string;
     /** Segredo do HMAC de e-mail e IP do contador de login. Só o servidor; nunca no banco nem no navegador. */
     LOGIN_HMAC_SEGREDO: string;
+    /** Para onde vai o alerta imediato de conta no teto de tentativas (plano 03-05). SEGREDO: só variável de ambiente, nunca em arquivo versionado. */
+    ADMIN_ALERT_EMAIL?: string;
+    /** Caixa de e-mail de DESENVOLVIMENTO (Mailpit, só local). Ausente na nuvem: o enviador do provedor real entra no 03-09. */
+    MAILPIT_URL?: string;
     /** Binding de rate limit do Worker (wrangler.jsonc, `ratelimits`): limite por IP no POST de /entrar. */
     LIMITE_LOGIN: { limit(opcoes: { key: string }): Promise<{ success: boolean }> };
   }
