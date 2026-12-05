@@ -11,6 +11,7 @@
 //   - política de senha: mínimo 12 CARACTERES e teto de 72 BYTES (limite do bcrypt, que o Auth usa),
 //     contando bytes UTF-8 (a letra "é" ocupa 2 bytes: 37 "é" = 74 bytes passam do teto);
 //   - trocar senha exige reautenticação (variável do container de Auth);
+//   - o token de acesso emitido dura 900 s = 15 min (B4, Fase 3): exp - iat = 900 no JWT e expires_in = 900;
 //   - /graphql/v1 não responde 200 (o schema graphql_public saiu da API);
 //   - todo serviço que o config.toml mantém LIGADO tem o motivo comentado ("Ligado (D14)").
 //
@@ -122,6 +123,32 @@ describe('troca de senha exige reautenticação (D9)', () => {
       .split('\n')
       .filter((linha) => linha === 'GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true').length;
     expect(ligadas).toBe(1);
+  });
+});
+
+describe('token de acesso curto: 15 minutos (B4, Fase 3)', () => {
+  it('o JWT emitido no login tem exp - iat = 900 e a resposta diz expires_in = 900', async () => {
+    // Por que 900 s: o logout revoga o refresh token, mas o access token já emitido continua válido até expirar
+    // (o JWT é conferido pela assinatura, sem consultar o banco). Quanto menor a vida dele, menor a janela em que
+    // um token roubado ou "logado fora" ainda funciona. O app renova sozinho no servidor (middleware), então a
+    // dona não percebe o prazo curto.
+    const endereco = email();
+    const senha = 'k'.repeat(16); // só neste teste; o usuário é apagado no afterAll
+    const criada = await admin.auth.admin.createUser({ email: endereco, password: senha, email_confirm: true });
+    expect(criada.error).toBeNull();
+    if (criada.data.user) criadas.push(criada.data.user.id);
+
+    const r = await clienteAnon().auth.signInWithPassword({ email: endereco, password: senha });
+    expect(r.error).toBeNull();
+    const sessao = r.data.session!;
+    expect(sessao.expires_in).toBe(900);
+
+    // O payload do JWT é a parte do meio (base64url). Lê-lo não prova assinatura; aqui só interessa o prazo.
+    const payload = JSON.parse(Buffer.from(sessao.access_token.split('.')[1], 'base64url').toString('utf8')) as {
+      exp: number;
+      iat: number;
+    };
+    expect(payload.exp - payload.iat).toBe(900);
   });
 });
 
