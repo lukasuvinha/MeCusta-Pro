@@ -460,3 +460,15 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   - **Qualquer sessão abre `/redefinir-senha`**, não só a nascida do link: o Auth só exige "login recente" para trocar a senha. Uma tela
     de "trocar senha" para quem já está dentro deve pedir a senha atual (fase futura).
   - **`token_verifications = 300` só no local** (o Auth enxerga todas as conferências vindas do IP do app). Na nuvem vale o painel.
+- **Aviso de tentativas de login (03-05, Tarefa 2): opção B com um acréscimo** (decisão do Lukas, 2026-12-05). O plano dizia
+  "avisar a dona ao chegar ao teto, só se a conta existir". Com a chave anon, que é pública, qualquer função que responda "a
+  conta existe?" vira um oráculo de enumeração. Por isso:
+  - **Aviso à dona no login certo:** se houve falhas nas últimas 24 h, ela recebe "houve N tentativas falhas, foi você?",
+    no máximo 1 a cada 24 h. A existência da conta já está provada pelo próprio login, então não há oráculo.
+  - **Alerta imediato ao administrador no teto de tentativas:** vai para um e-mail fixo, guardado como segredo
+    (`ADMIN_ALERT_EMAIL`, só em variável de ambiente), com o e-mail da conta mascarado (ex.: `a***@dominio`), no máximo 1 por
+    e-mail a cada 24 h. O destinatário é sempre o administrador, então não há enumeração e o alerta sai exista a conta ou não.
+  - **Prova obrigatória:** teste de ataque mostrando que nenhuma resposta ao visitante (status, corpo, cabeçalhos) muda
+    conforme a conta existe ou não.
+  - Descartadas: (A) função que confirma a existência da conta (oráculo); (C) `resetPasswordForEmail` no teto (pede novo
+    CAPTCHA e gasta a cota global de e-mails do Auth); (D) adiar.
