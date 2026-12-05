@@ -285,12 +285,22 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
   assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
   local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
-- **As 3 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03): o
-  servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
+- **As 5 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
+  contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
   em **HMAC** chegam ao banco. Teste de ataque de RPC confere a **mensagem** do erro: "permission denied for function" (falta
   de EXECUTE) e "sessão exigida" (a própria função) têm o mesmo 42501/401. O Vitest não consegue apagar `interno` (a API não o
   expõe): hashes aleatórios por execução, e as linhas de IP somem pela limpeza de 24 h ou no `db reset`.
+- **Avisos de tentativa de login (Fase 3, 03-05, opção B do Lukas):** NENHUMA função que o servidor chama com a chave `anon` (pública) pode
+  responder "esta conta existe?", porque qualquer visitante a chamaria também (oráculo de enumeração). Por isso o aviso à dona sai só
+  depois de um login CERTO (`login_aviso_dona_devido`, antes de `registrarSucesso`) e o alerta de "conta no teto" (11 falhas na última
+  hora) vai sempre ao administrador, exista a conta ou não (`login_alerta_admin_devido`, chamado só por `responderComEspera` em
+  `entrar.astro`, o único caminho que responde "espera"). Destinatário do alerta: `ADMIN_ALERT_EMAIL`, **só variável de ambiente** (o
+  `.dev.vars` local ganha um endereço `@example.com` fictício); a conta aparece mascarada (`mascararEmail`). No máximo 1 aviso por
+  e-mail e tipo a cada 24 h, com a marca gravada ANTES do envio (envio que falha perde aquele aviso, vai ao log, nunca derruba o login).
+  Quem envia é `src/lib/email/enviar.ts` (adaptador do Mailpit, só endereço local; o do provedor real é do 03-09). Teste novo que mexe em
+  `entrar.astro` deve manter o teste "SEM ENUMERAÇÃO" de `tests/integracao/aviso-login.test.ts` (resposta idêntica com e sem conta).
+  Pela tela só se chega à 11ª falha depois de 8 min de espera: o teste grava falhas direto em `login_registrar_falha` com os mesmos hashes.
 
 ## Visual
 

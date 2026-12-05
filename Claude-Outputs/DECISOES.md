@@ -472,3 +472,17 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     conforme a conta existe ou não.
   - Descartadas: (A) função que confirma a existência da conta (oráculo); (C) `resetPasswordForEmail` no teto (pede novo
     CAPTCHA e gasta a cota global de e-mails do Auth); (D) adiar.
+  - **Como ficou (execução do 03-05, escolhas técnicas que o Lukas pode ajustar), 2026-12-05:**
+    - **Teto = 11 falhas do e-mail na última hora** (a falha em que a escada de espera chega aos 600 s). O alerta é conferido sempre que a
+      resposta é "espera" (`responderComEspera`), não só na falha que cruza o teto: pela tela só se chega à 11ª falha depois de 8 min de
+      espera, e assim o alerta também sai se alguém insistir numa conta já no teto.
+    - **A marca de "já avisei" é gravada ANTES do envio** (`interno.aviso_login`, por hash e tipo, 24 h). Se o envio falhar, aquele aviso se
+      perde por 24 h (vai ao log). Desfazer a marca exigiria uma 3ª função chamável por `anon`, que serviria para reabrir o alerta em loop.
+    - **Sem `ADMIN_ALERT_EMAIL` ou sem enviador, nem a marca é gravada** (o servidor confere a configuração antes de chamar o banco) e o log
+      avisa. Na nuvem, até o 03-09 trazer o provedor, o alerta e o aviso à dona NÃO saem (só log).
+    - **O aviso à dona vai para o endereço da conta** (o devolvido pelo Auth), não para o texto digitado.
+    - **`.dev.vars` local** ganha `ADMIN_ALERT_EMAIL` fictício (`@example.com`) e `MAILPIT_URL` (do `supabase status`). Endereço real só por variável de ambiente.
+    - **Resíduos conhecidos, para a auditoria:** (a) muitos e-mails diferentes no teto geram muitos alertas ao administrador (1 por e-mail e
+      24 h), sem teto global (não decidido, não inventado); (b) quem tem o hash de um e-mail consome o aviso dele, e uma dona logada lê o N de
+      qualquer hash que conheça (o banco não sabe de quem é o hash; mesmo resíduo do 03-03); (c) o domínio do e-mail digitado aparece
+      (sanitizado) no alerta, então um atacante escolhe até uns 250 caracteres de texto `[letras, números, ponto, hífen]` no corpo do alerta.
