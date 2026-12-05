@@ -73,6 +73,9 @@ jobs:
       # segredo de TESTE "sempre passa" da Cloudflare (público, na documentação do Turnstile): só vale com tokens de
       # teste e não protege nada real. O de produção NUNCA entra aqui, só no painel do Supabase.
       TURNSTILE_SECRET_AUTH: 1x0000000000000000000000000000000AA
+      # Chave do SITE de teste (a par do segredo acima; pública, vai no HTML). Lida por scripts/gerar-dev-vars.mjs, que a
+      # grava no .dev.vars do Worker. Sem ela a tela de entrada não monta o widget e o teste de login não consegue entrar.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,6 +114,9 @@ jobs:
     env:
       # Mesmo segredo de teste do job `testes` (lido pelo `supabase start`).
       TURNSTILE_SECRET_AUTH: 1x0000000000000000000000000000000AA
+      # Chave do SITE de teste (a par do segredo acima; pública, vai no HTML). Lida por scripts/gerar-dev-vars.mjs, que a
+      # grava no .dev.vars do Worker. Sem ela a tela de entrada não monta o widget e o teste de login não consegue entrar.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
