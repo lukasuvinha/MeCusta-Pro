@@ -364,12 +364,17 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 # Multi-factor-authentication is available to Supabase Pro plan.
 [auth.mfa]
 # Control how many MFA factors can be enrolled at once per user.
-max_enrolled_factors = 10
+# Ajustado (plano 03-06): 3 = o aparelho principal + 1 de reserva + 1 em ativação (QR code lido, código ainda não digitado).
+# O padrão (10) deixaria uma conta logada empilhar fatores sem confirmar; o app apaga os não confirmados antes de criar outro.
+max_enrolled_factors = 3
 
 # Control MFA via App Authenticator (TOTP)
+# Ligado (D14): MFA opcional pedido pelo Lukas (2026-12-04, AUTH-08). A dona ativa o app autenticador em Segurança; quem ativa
+# só usa os dados com sessão aal2 (policy restritiva no banco). Sem recuperação automática: perdeu os aparelhos, o administrador
+# remove o fator pelo Studio. Phone (SMS) e WebAuthn seguem desligados (SMS é pago e mais fraco; passkey é da fase 3.1).
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
