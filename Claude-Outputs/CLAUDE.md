@@ -254,6 +254,12 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `grep -rnP '[\x{00A0}\x{00AD}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{2060}-\x{206F}\x{FEFF}]' <pastas>`.
 - **Limpeza de teste de integração usa `limpar()`** (`tests/integracao/ambiente.ts`, IN-02): o supabase-js devolve `{ error }` em
   vez de lançar, e um `afterAll` que ignora o erro deixa resíduo silencioso que quebra outro teste depois.
+- **As 3 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03): o
+  servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
+  prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
+  em **HMAC** chegam ao banco. Teste de ataque de RPC confere a **mensagem** do erro: "permission denied for function" (falta
+  de EXECUTE) e "sessão exigida" (a própria função) têm o mesmo 42501/401. O Vitest não consegue apagar `interno` (a API não o
+  expõe): hashes aleatórios por execução, e as linhas de IP somem pela limpeza de 24 h ou no `db reset`.
 
 ## Visual
 
