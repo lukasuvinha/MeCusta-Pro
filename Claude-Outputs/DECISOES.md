@@ -409,7 +409,7 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
 - **Q7 — OFL-1.1 entra na allowlist de licenças** (fontes `@fontsource`): não conflita com a AGPL nem com a dupla licença
   proprietária futura (projeto 100% do Lukas; contribuições só com CLA) — 2026-12-04
 - **MFA TOTP opcional desde o 1º deploy** (pedido do Lukas): plano 03-06, `aal2` exigido no banco por policy restritiva para
-  quem ativar. Passkey opcional: **fase 3.1** (Q10, decidida), depois de fixar o domínio (o `rp_id` do passkey é o domínio) — 2026-12-04
+  quem ativar. Passkey opcional: **fase 3.2** (Q10, decidida; era 3.1 até 2026-12-05, quando a 3.1 virou a fase de correções da auditoria 019), depois de fixar o domínio (o `rp_id` do passkey é o domínio) — 2026-12-04
 - **Q11 — GPL e AGPL saem da allowlist de licenças de dependências** (GPL-2.0-or-later, GPL-3.0-only/-or-later, AGPL-3.0-only/-or-later),
   para proteger a dupla licença (AGPL + proprietária para cliente). Ficam permissivas, MPL-2.0, LGPL e OFL-1.1. Executado no 03-01 — 2026-12-04
 - **Compilador do Astro fixado em 0.5.2 por `overrides`, com o Astro mantido em 7.4.14** (inserido no 03-01). Motivo: o
@@ -536,3 +536,34 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     A baseline tem que nascer no runner do CI (`--update-snapshots`), nunca da máquina de dev (decisão de 2026-12-04). Hoje o CI só captura e sobe o artefato.
   - **XSS na saída provado em 4 camadas** (API grava, Container API renderiza, Chromium sem CSP abre, varredura do código). Isso exigiu um 2º projeto no
     Vitest (`vitest.astro.config.ts`, com `getViteConfig`) só para o arquivo que renderiza `.astro`.
+- **Auditoria 019 validada pelo Lukas (2026-12-05).** Plano da Fase 3.1 aprovado no mesmo dia (`.planning/phases/03.1-correcoes-da-auditoria-019/`).
+  - **Corrigir na Fase 3.1, antes do 03-09:** F1, F2, F3, F4, F8, F10, F12 e F13, com teste do ataque antes e mutação.
+  - **Vão para o 03-09:**
+    - F5: bloquear `/auth/v1/otp` e `/auth/v1/signup` no WAF do domínio da API, o que depende da Q6;
+    - F6: medir na nuvem os limites de verificação MFA do Auth;
+    - F14: repetir com o Turnstile real e os limites do Auth na nuvem.
+  - **Aceitos:**
+    - F9: quem sabe o e-mail trava a dona por até 10 min. É inerente a qualquer atraso por conta, nunca é permanente, e
+      "Esqueci minha senha" funciona durante a espera.
+    - F11: o limite do B4 (até 15 min depois do logout), já decidido em 2026-12-04.
+    - F15: informativos, sem ação.
+  - **F7:** o Lukas confere o firewall do servidor de dev a partir de outro PC.
+  - **AUTH-05:** o texto reflete a opção B (feito no `06d701a`); a 3.1 acrescenta o agrupamento por hora do F8.
+  - **Passkey:** passa a ser a Fase 3.2, depois do 03-09.
+- **Fase 3.1, propostas P1 a P10 aprovadas como estão (2026-12-05).** Detalhes no `03.1-CONTEXT.md`.
+  - **P1, prova de origem:** segredo no Vault, comparado por SHA-256; segredo ausente = falha fechada.
+  - **P2, teto global:**
+    - 20 000 linhas na última hora;
+    - linhas de IP vivem 1 h e as de e-mail 24 h;
+    - no teto, o login responde 503;
+    - **acréscimo do Lukas:** teto atingido gera alerta imediato ao administrador, pelo canal do F8 e respeitando o agrupamento
+      por hora.
+  - **P3:** a prova vale para as 3 funções chamadas por `anon`.
+  - **P4, reserva da tentativa:** trava por e-mail, e o login certo apaga a linha de IP da própria reserva.
+  - **P5, e-mail fora de ASCII:** não chega ao Auth e cai num balde único, então **as contas precisam ter e-mail ASCII**.
+  - **P6, tempo mínimo:** 800 ms + jitter de 0 a 200 ms, remedido na nuvem no 03-09.
+  - **P7, alertas:** no máximo 1 e-mail por hora ao administrador, sem cron; as contas acumuladas vão no próximo.
+  - **P8:** `mfa_pendente()` no banco no lugar da dica do cookie.
+  - **P9, senha:** lista proibida por regras e senha vazada por k-anonimato (HIBP, falha aberta); `password_requirements` continua
+    vazio.
+  - **P10:** `require_current_password = true` no Auth, e a tela dispensa a senha atual só com recuperação de menos de 15 min.

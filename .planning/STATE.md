@@ -27,16 +27,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-04)
 
 **Core value:** Preço sugerido e lucro iguais aos da planilha v1, calculados no banco, com isolamento total entre confeitarias.
-**Current focus:** Phase 03 — Esqueleto do app + 1º deploy
+**Current focus:** Phase 03.1 — Correções da auditoria 019 (inserida antes do 03-09)
 
 ## Current Position
 
-Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
-Plan: 8 of 9 (03-01 a 03-07 concluídos; 03-08 com a verificação e a auditoria 019 entregues, **aguardando a validação do Lukas**, não marcado como completo; 03-09 pendente de Q5/Q6)
-Status: Aguardando validação da auditoria 019
-Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
+Phase: 03.1 (Correções da auditoria 019) — EXECUTING. A Phase 03 fica em 8/9 (03-09 depois da 3.1)
+Plan: 0 of 6 (plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
+Status: Executando 03.1-01
+Escopo desta execução: 03.1-01 a 03.1-06, sequencial, commits locais, parando na auditoria 021. Limite de uso do dia: parar perto de 78% do consumo semanal
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
-Last activity: 2026-12-04 — Phase 03 execution started
+Last activity: 2026-12-05 — auditoria 019 validada; Phase 3.1 planejada e aprovada
 
 Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas; 1.2 de infraestrutura concluída; 1.1 absorvida)
 
@@ -115,7 +115,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 
 ### Pending Todos
 
-- 2026-12-05: Lukas valida a auditoria 019 (1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO). Cada achado aprovado ganha teste de ataque antes da correção, e as correções entram antes do 03-09
+- 2026-12-05: auditoria 019 validada (DECISOES). Fase 3.1 corrige F1, F2, F3, F4, F8, F10, F12, F13; F5, F6, F14 vão ao 03-09; F9, F11, F15 aceitos; F7 o Lukas confere de outro PC; passkey vira a 3.2
 - 03-09 (deploy) pendente de Q5 (provedor de e-mail), Q6 (domínio) e de pedido explícito para `db push` e `wrangler deploy`
 - Pino do compilador do Astro em 0.5.2 (`overrides`). Condição de saída: quando sair o `@astrojs/compiler-binding` 0.5.4, remover o pino, `npm install`, confirmar `scripts/verificar-compilador.mjs` com saída 0 no servidor, `npm run build`, comparar o `dist/` com `ASTRO_KEY` fixa e aposentar o script WASM (DECISOES, 2026-12-04)
 - Depois do 1º push (só com pedido): CI verde (fecha o AUTH-02) e baseline visual gerada no CI

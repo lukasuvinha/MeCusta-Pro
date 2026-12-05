@@ -25,6 +25,8 @@ Numeração igual à do roadmap original (0–9). A Etapa C (correções da audi
 - [x] **Phase 2: Multi-confeitaria e segurança** - (9/9 planos; verificada `02-VERIFICATION.md` 8/8; auditoria 010 validada pelo Lukas em 2026-12-03, B3/B5 → 2.1, B1/B2/B4 → 3) inclui as correções A1–A10 da auditoria 004; `membro`, policies, grants mínimos, Auth fechado, ataques A × B com usuárias reais (completed 2026-12-03)
 - [x] **Phase 02.1: Correções da auditoria 010: nome_curto por lista de permitidos e vigente_desde com teto (INSERTED)** - B3 + B5 da auditoria 010; plano aprovado em 2026-12-03 (P1 com ajuste) e N5 aprovada (Tarefa 3 do plano 01) (completed 2026-12-04)
 - [ ] **Phase 3: Esqueleto do app + 1º deploy** - tokens.css, Astro SSR + Cloudflare + `@supabase/ssr`, login/logout, navegação de 4 destinos, deploy
+- [ ] **Phase 3.1: Correções da auditoria 019 (INSERTED)** - F1, F2, F3, F4, F8, F10, F12, F13; plano aprovado em 2026-12-05; executa ANTES do 03-09
+- [ ] **Phase 3.2: Passkey opcional (INSERTED)** - depois do 03-09 (o `rp_id` é o domínio, Q6); era a 3.1 até 2026-12-05
 - [ ] **Phase 4: Cadastros** - telas de ingredientes (histórico e correção de preço), receitas e composição
 - [ ] **Phase 5: Custos e precificação** - custos fixos, configurações, produtos com sugerido/praticado/cartão/caixa
 - [ ] **Phase 6: Vendas e painel** - venda com snapshot por trigger e idempotência por lote; lista do mês; painel com meta
@@ -193,8 +195,28 @@ Plans:
 - [x] 03-05-PLAN.md — esqueci a senha, redefinição pelo servidor, Mailpit e aviso à dona (B2)
 - [x] 03-06-PLAN.md — MFA TOTP opcional com aal2 exigido no banco por policy restritiva (AUTH-08)
 - [x] 03-07-PLAN.md — navegação de 4 destinos, tema, capturas 390/768/1366 claro e escuro, axe, XSS na saída (A13)
-- [x] 03-08-PLAN.md — [BLOCKING] verificação local, relatório 018 e auditoria de atacante 019 (entregues em 2026-12-05; a 019 aguarda a validação do Lukas, e as correções aprovadas entram antes do 03-09)
-- [ ] 03-09-PLAN.md — checklist de deploy (C2, A11, grants, B1 na nuvem), deploy guiado e documentação
+- [x] 03-08-PLAN.md — [BLOCKING] verificação local, relatório 018 e auditoria de atacante 019 (entregues em 2026-12-05; a 019 foi validada pelo Lukas no mesmo dia: correções na Fase 3.1)
+- [ ] 03-09-PLAN.md — checklist de deploy (C2, A11, grants, B1 na nuvem), deploy guiado e documentação; da auditoria 019: F5 (WAF em `/auth/v1/otp` e `/auth/v1/signup`), F6 (limites de MFA na nuvem), F14 (Turnstile real e limites do Auth); da 3.1: segredo da prova no Vault da nuvem + secret do Worker, piso de tempo remedido, `require_current_password` no painel. **Executa depois da 3.1**
+
+### Phase 3.1: Correções da auditoria 019 (INSERTED)
+**Goal**: Fechar no local os achados da 019 aprovados pelo Lukas: F1 (prova de origem + teto global), F2 (reserva com lock), F3 (chave ASCII), F4 (tempo mínimo), F8 (alertas por hora), F10 (2º fator pelo claim `aal`), F12 (senha proibida e vazada), F13 (senha atual na troca)
+**Depends on**: Phase 3 até o 03-08 (executa antes do 03-09)
+**Requirements**: AUTH-01, AUTH-03, AUTH-04, AUTH-05, AUTH-08
+**Success Criteria**: cada comando de reprodução da 019 para esses achados vira teste, fica vermelho antes e verde depois, com mutação; auditoria 021 sem achado novo aberto sem decisão do Lukas
+**Plans**: 0/6 plans executed — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
+
+Plans:
+- [ ] 03.1-01-PLAN.md — registro das decisões; F1: prova de origem no Vault + teto global de linhas
+- [ ] 03.1-02-PLAN.md — F2: reserva da tentativa com lock; F3: chave do contador só ASCII
+- [ ] 03.1-03-PLAN.md — F4: tempo mínimo nas falhas; F8: alertas por hora (inclui o alerta de teto global)
+- [ ] 03.1-04-PLAN.md — F10: `mfa_pendente()` no lugar da dica do cookie
+- [ ] 03.1-05-PLAN.md — F12: senhas proibidas e vazadas; F13: senha atual na troca
+- [ ] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 020 e auditoria de atacante 021
+
+### Phase 3.2: Passkey opcional (INSERTED)
+**Goal**: Passkey opcional (Q10), depois do 03-09, porque o `rp_id` é o domínio
+**Depends on**: 03-09
+**Plans**: a planejar
 
 ### Phase 4: Cadastros
 **Goal**: Dona cadastra ingredientes (com histórico e correção de preço), receitas e composição pelo celular e pelo PC
@@ -266,7 +288,7 @@ Depois da Fase 9: auditoria final do MVP ("aja como atacante" no sistema inteiro
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorvida pela 2) → 4 → 5 → 6 → 7 → 8 → 9
+Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (até o 03-08) → 3.1 → 03-09 → 3.2 (1.1 absorvida pela 2) → 4 → 5 → 6 → 7 → 8 → 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -277,6 +299,8 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorv
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
 | 2.1. Correções da auditoria 010 (INSERTED) | 4/4 | Complete    | 2026-12-04 |
 | 3. Esqueleto do app + 1º deploy | 8/9 | In Progress | - |
+| 3.1. Correções da auditoria 019 (INSERTED) | 0/6 | Planned | - |
+| 3.2. Passkey opcional (INSERTED) | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
 | 6. Vendas e painel | 0/TBD | Not started | - |
