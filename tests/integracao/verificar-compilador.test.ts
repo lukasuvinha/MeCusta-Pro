@@ -25,7 +25,8 @@ describe('scripts/verificar-compilador.mjs no ambiente atual', () => {
 
   it('roda antes de dev e de build (predev/prebuild no package.json)', () => {
     const pacote = JSON.parse(readFileSync('package.json', 'utf8'));
-    expect(pacote.scripts.predev).toBe('node scripts/verificar-compilador.mjs');
+    // O predev também gera o .dev.vars (plano 03-02): o check do compilador continua sendo o PRIMEIRO passo.
+    expect(pacote.scripts.predev).toMatch(/^node scripts\/verificar-compilador\.mjs( && |$)/);
     expect(pacote.scripts.prebuild).toBe('node scripts/verificar-compilador.mjs');
   });
 
