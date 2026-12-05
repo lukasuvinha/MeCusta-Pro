@@ -31,7 +31,7 @@
 - Nova migration: `npx supabase migration new <nome>`
 - Testes do banco: `npx supabase test db`
 - **Toda a suíte: `npm test`** (pgTAP + Vitest) · cobertura: `npm run test:cobertura` · licenças: `npm run licencas`
-- Front: `npm run dev -- --host` (para testar no celular pela LAN)
+- Front: `npm run dev -- --host` (para testar no celular pela LAN; o `predev` gera o `.dev.vars` a partir do Supabase local, que precisa estar no ar)
 - e2e (a partir da Fase 3): `npm run e2e` (Playwright, 6 projetos: 390/768/1366 px x claro/escuro; compila e sobe o `astro preview`). Na 1ª vez: `npx playwright install chromium` (sem `--with-deps`, que pede sudo)
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
@@ -195,6 +195,20 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `node_modules/astro/node_modules`. Refazer depois de todo `npm install`/`npm ci`. Não vai para CI nem produção.
 - **`astro preview` roda em segundo plano sob agente de IA** (Astro 7 detecta e se desacopla do terminal): em teste e em
   `webServer` do Playwright usar `--ignore-lock`, que mantém primeiro plano e dispensa o lock por projeto.
+- **Sessão no servidor (Fase 3, plano 02):** o navegador nunca fala com o Supabase (B1). URL e chave `anon` chegam ao Worker por
+  `SUPABASE_URL`/`SUPABASE_ANON_KEY` em `.dev.vars` (gitignored, gerado por `scripts/gerar-dev-vars.mjs` no `predev`, nos testes e
+  no Playwright), **nunca com prefixo `PUBLIC_`** (o Astro embute `PUBLIC_*` no JavaScript do navegador). Não existe
+  `createBrowserClient` em `src/` e `tests/integracao/sem-supabase-no-navegador.test.ts` varre `src/` e `dist/client/`. Autorizar
+  só com `getClaims()` (confere a assinatura); `getSession()` não prova nada. Rota nova nasce protegida: só a lista fechada
+  `ROTAS_PUBLICAS` de `src/middleware.ts` abre sem sessão.
+- **Limite do B4:** o logout revoga o refresh token, mas o access token já emitido segue aceito pelo `getClaims()` até vencer
+  (`jwt_expiry = 900`, 15 min). Teste `LIMITE CONHECIDO` em `sessao.test.ts` documenta isso.
+- **CSP estrita (`script-src 'self'`, `style-src 'self'`) x ilhas Svelte:** o Astro emite `<script>` e `<style>` inline para
+  hidratar ilhas (`astro-island`), e a CSP os bloqueia em silêncio (a ilha não hidrata). Antes da 1ª ilha (03-07): usar
+  `security.csp` do Astro (hashes) ou acrescentar os hashes em `src/lib/seguranca/cabecalhos.ts`, com teste. O CSS vai sempre
+  em arquivo (`build.inlineStylesheets: 'never'`); nunca `style="..."` nem `<script>` inline.
+- **CSRF é do nosso middleware** (`origem.ts`): vale para todo método que altera estado e qualquer `content-type`;
+  `security.checkOrigin` do Astro fica desligado de propósito (o dele responde antes do middleware, sem cabeçalhos).
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
 - **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
   desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um
