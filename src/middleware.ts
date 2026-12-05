@@ -12,8 +12,10 @@ import { caminhoDeVoltaSeguro } from './lib/seguranca/volta';
 import { criarClienteDeServidor } from './lib/supabase/servidor';
 
 // Lista FECHADA: só estas rotas abrem sem sessão. Rota nova nasce protegida; para torná-la pública, escreva-a aqui
-// (e o teste de rotas protegidas mostra se alguma sobrou aberta). /esqueci-a-senha e /redefinir-senha entram no 03-05.
-const ROTAS_PUBLICAS = new Set(['/entrar']);
+// (e o teste de rotas protegidas mostra se alguma sobrou aberta). Plano 03-05: /esqueci-a-senha (pedir o link) e
+// /auth/confirmar (o link do e-mail, que CRIA a sessão) abrem sem sessão por natureza. /redefinir-senha NÃO está aqui de
+// propósito: só abre com a sessão que o link criou.
+const ROTAS_PUBLICAS = new Set(['/entrar', '/esqueci-a-senha', '/auth/confirmar']);
 const METODOS_QUE_NAO_ALTERAM = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Tira a barra final: "/entrar/" e "/entrar" são a mesma página para o Astro, e têm que ser a mesma para a porta. */
@@ -21,9 +23,12 @@ function normalizar(caminho: string): string {
   return caminho.length > 1 ? caminho.replace(/\/+$/, '') || '/' : caminho;
 }
 
-/** Só a tela de entrada carrega o CAPTCHA da Cloudflare, então só ela recebe a CSP com o domínio do Turnstile. */
+/**
+ * Só as telas que carregam o CAPTCHA da Cloudflare recebem a CSP com o domínio do Turnstile: a de entrada e a de "esqueci
+ * minha senha" (o Auth exige o token também em /recover). Toda outra página segue com a política estrita.
+ */
 function recebeTurnstile(caminho: string): boolean {
-  return caminho === '/entrar';
+  return caminho === '/entrar' || caminho === '/esqueci-a-senha';
 }
 
 function comCabecalhos(resposta: Response, https: boolean, turnstile: boolean): Response {

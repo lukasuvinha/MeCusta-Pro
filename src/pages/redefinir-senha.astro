@@ -1,0 +1,147 @@
+---
+// Escolher a nova senha (Fase 3, plano 03-05). Só abre COM SESSÃO: a sessão nasce do link do e-mail (/auth/confirmar), e a
+// porta do middleware manda para /entrar quem chegar aqui sem ela. Esta rota NÃO está na lista de rotas públicas de propósito.
+//
+// O que acontece ao trocar (nesta ordem):
+//   1. a senha é conferida aqui (12 caracteres no mínimo, 72 BYTES no máximo, confirmação igual): a tela explica em
+//      português e nem chama o Auth com texto gigante;
+//   2. `updateUser({ password })` troca a senha no Auth (ele ainda confere o mesmo, e recusa senha igual à atual);
+//   3. zera o contador de falhas do e-mail: a dona que estava em espera por causa de um robô volta a entrar na hora;
+//   4. `signOut({ scope: 'others' })` encerra TODAS as outras sessões (aparelhos que ficaram logados, possivelmente com
+//      quem roubou a senha antiga), mantendo esta. O Auth atual já revoga as outras ao trocar a senha; a chamada é
+//      explícita para o app não depender desse comportamento.
+// A senha digitada nunca volta no HTML nem vai para o log.
+//
+// Observação para a auditoria: qualquer sessão (não só a do link) abre esta tela e troca a senha sem digitar a atual; o
+// Auth só exige "login recente" (secure_password_change). Uma tela de "trocar senha" para quem já está dentro deve pedir a
+// senha atual (fase futura).
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import '../styles/cartao-auth.css';
+import { hashDoEmail } from '../lib/seguranca/hash';
+import { registrarSucesso } from '../lib/seguranca/protecao-login';
+import { MAX_BYTES_DA_SENHA, MENSAGENS_DA_SENHA, MIN_CARACTERES_DA_SENHA, validarNovaSenha } from '../lib/seguranca/senha';
+
+const MENSAGENS = {
+  formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
+  igualAAtual: 'A nova senha precisa ser diferente da atual.',
+  fraca: 'Essa senha é fácil de adivinhar. Escolha outra, mais longa ou menos comum.',
+  expirou: 'Por segurança, peça um novo link para trocar a senha.',
+  indisponivel: 'Não foi possível trocar a senha agora. Tente de novo em instantes.',
+  generico: 'Não foi possível trocar a senha. Confira os dados e tente de novo.',
+} as const;
+
+let erro: string | null = null;
+let trocada = false;
+let pedirNovoLink = false;
+
+function responder(status: number, mensagem: string) {
+  erro = mensagem;
+  Astro.response.status = status;
+}
+
+if (Astro.request.method === 'POST') {
+  let dados: FormData | null = null;
+  try {
+    dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+  } catch {
+    dados = null;
+  }
+  if (!dados) {
+    responder(400, MENSAGENS.formato);
+  } else {
+    const senha = String(dados.get('senha') ?? '');
+    const confirmacao = String(dados.get('confirmacao') ?? '');
+    const problema = validarNovaSenha(senha, confirmacao);
+    if (problema) {
+      responder(400, MENSAGENS_DA_SENHA[problema]);
+    } else {
+      const supabase = Astro.locals.supabase;
+      const { error } = await supabase.auth.updateUser({ password: senha });
+      if (error) {
+        const status = error.status ?? 0;
+        if (error.code === 'same_password') responder(400, MENSAGENS.igualAAtual);
+        else if (error.code === 'weak_password') responder(400, MENSAGENS.fraca);
+        else if (error.code === 'reauthentication_needed' || error.code === 'reauth_nonce_missing') {
+          responder(400, MENSAGENS.expirou);
+          pedirNovoLink = true;
+        } else if (status >= 500 || status === 0) responder(503, MENSAGENS.indisponivel);
+        else responder(400, MENSAGENS.generico);
+        console.warn(`redefinir-senha: o Auth recusou a troca (status ${status}, código ${error.code ?? 'desconhecido'}).`);
+      } else {
+        trocada = true;
+        // 3. zera as falhas do e-mail (o hash é calculado como o da tela de entrada; sem o segredo, só registra o aviso).
+        const segredo = env.LOGIN_HMAC_SEGREDO;
+        const email = Astro.locals.usuario?.email;
+        if (typeof segredo === 'string' && segredo.length >= 32 && email) {
+          if (!(await registrarSucesso(supabase, await hashDoEmail(segredo, email)))) {
+            console.error('redefinir-senha: login_registrar_sucesso falhou (a senha foi trocada).');
+          }
+        } else {
+          console.error('redefinir-senha: sem LOGIN_HMAC_SEGREDO ou sem e-mail na sessão; o contador não foi zerado.');
+        }
+        // 4. encerra as outras sessões; a atual continua.
+        const saida = await supabase.auth.signOut({ scope: 'others' });
+        if (saida.error) console.error('redefinir-senha: não foi possível encerrar as outras sessões (a senha foi trocada).');
+      }
+    }
+  }
+}
+---
+
+<Base titulo="Nova senha">
+  <main class="auth-pagina">
+    <section class="auth-cartao" aria-labelledby="titulo-redefinir">
+      <h1 id="titulo-redefinir" class="auth-titulo">Escolha a nova senha</h1>
+
+      {
+        erro && (
+          <p class="auth-erro" role="alert">
+            {erro}
+          </p>
+        )
+      }
+      {
+        trocada && (
+          <p class="auth-aviso" role="status">
+            Senha alterada. Os outros aparelhos em que você estava conectada foram desconectados.
+          </p>
+        )
+      }
+
+      {
+        trocada ? (
+          <p class="auth-link">
+            <a href="/">Ir para o início</a>
+          </p>
+        ) : (
+          <>
+            <p class="auth-subtitulo">Use uma senha que só você saiba.</p>
+            <form method="post" novalidate>
+              <div class="auth-campo">
+                <label for="senha">Nova senha</label>
+                <input id="senha" name="senha" type="password" autocomplete="new-password" required aria-describedby="dica-senha" />
+              </div>
+              <div class="auth-campo">
+                <label for="confirmacao">Repita a nova senha</label>
+                <input id="confirmacao" name="confirmacao" type="password" autocomplete="new-password" required />
+              </div>
+              <p class="auth-dica" id="dica-senha">
+                A senha precisa ter pelo menos {MIN_CARACTERES_DA_SENHA} caracteres e no máximo {MAX_BYTES_DA_SENHA} bytes. Letras com acento valem 2
+                bytes cada, então uma senha com muitos acentos pode passar do limite antes dos {MAX_BYTES_DA_SENHA} caracteres.
+              </p>
+              <button type="submit" class="auth-botao">Salvar a nova senha</button>
+            </form>
+            {
+              pedirNovoLink && (
+                <p class="auth-link">
+                  <a href="/esqueci-a-senha">Pedir um novo link</a>
+                </p>
+              )
+            }
+          </>
+        )
+      }
+    </section>
+  </main>
+</Base>

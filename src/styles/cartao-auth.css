@@ -1,0 +1,98 @@
+/* Estilo compartilhado das telas de recuperação de senha (Fase 3, plano 03-05): /esqueci-a-senha e /redefinir-senha.
+   Mesma cara da tela de entrada (cartão centralizado, campos de 48 px, botão pílula), só com tokens (nada de cor, raio ou
+   fonte solta). Classes com o prefixo `auth-` e seletores sempre sob `.auth-cartao`, para não vazar para outras páginas
+   (este arquivo é global, ao contrário do <style> da tela de entrada, que é restrito à própria página).
+   A tela de entrada ainda tem o seu próprio bloco de estilo, igual a este; juntar os dois fica para uma limpeza futura. */
+.auth-pagina {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.auth-cartao {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.auth-cartao .auth-titulo {
+  margin: 0;
+  font-family: var(--type-headline-family);
+  font-size: var(--type-headline-size);
+  line-height: var(--type-headline-line);
+  font-weight: var(--type-headline-weight);
+}
+.auth-cartao .auth-subtitulo {
+  margin: var(--space-1) 0 var(--space-5);
+  color: var(--color-on-sf-v);
+}
+.auth-cartao .auth-erro,
+.auth-cartao .auth-aviso {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-chip);
+  font-weight: var(--type-label-lg-weight);
+}
+.auth-cartao .auth-erro {
+  background: var(--color-err-c);
+  color: var(--color-on-err-c);
+}
+.auth-cartao .auth-aviso {
+  background: var(--color-ok-c);
+  color: var(--color-ok-text);
+}
+.auth-cartao .auth-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+.auth-cartao label {
+  font-size: var(--type-label-lg-size);
+  line-height: var(--type-label-lg-line);
+  font-weight: var(--type-label-lg-weight);
+}
+.auth-cartao input {
+  min-height: 48px; /* alvo de toque confortável (mínimo do design system: 44px) */
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-ol); /* contorno de controle: 3:1 sobre o cartão nos dois temas */
+  border-radius: var(--radius-field);
+  background: var(--color-card);
+  color: var(--color-on-sf);
+  font: inherit;
+}
+.auth-cartao .auth-dica {
+  margin: 0 0 var(--space-4);
+  color: var(--color-on-sf-v);
+}
+.auth-cartao .auth-verificacao {
+  margin-bottom: var(--space-4);
+}
+.auth-cartao .auth-botao {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font: inherit;
+  font-weight: var(--type-label-lg-weight);
+  cursor: pointer;
+}
+.auth-cartao .auth-link {
+  margin: var(--space-4) 0 0;
+  text-align: center;
+}
+.auth-cartao .auth-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* alvo de toque (mínimo do design system) */
+  color: var(--color-cta-text);
+  font-weight: var(--type-label-lg-weight);
+}
+.auth-cartao .auth-aviso-js {
+  margin: var(--space-4) 0 0;
+  color: var(--color-on-sf-v);
+}

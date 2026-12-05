@@ -1,0 +1,171 @@
+---
+// "Esqueci minha senha" (Fase 3, plano 03-05, achado B2): a SAÍDA DE EMERGÊNCIA. O login impõe espera a quem erra a senha
+// (até 10 min), inclusive a dona que só foi alvo de um robô; esta tela nunca consulta nem soma o contador de login, então
+// funciona mesmo durante a espera. Quem manda o e-mail é o Auth do Supabase; o link dele leva ao NOSSO servidor
+// (/auth/confirmar), que confere o token e cria a sessão.
+//
+// Regras desta tela:
+//   - ANTI-ENUMERAÇÃO: a resposta é a MESMA (status e texto) para e-mail com conta, sem conta, mal escrito ou recusado pelo
+//     Auth por frequência. Isso importa: o Auth devolve 429 ("só pode pedir de novo daqui a N segundos") SÓ para conta que
+//     existe; se a tela repassasse, quem quisesse listar contas bastava pedir duas vezes. O e-mail digitado nunca volta na
+//     página. Não foi medido se o TEMPO de resposta difere (resíduo para a auditoria);
+//   - o CAPTCHA continua exigido (o Auth recusa /recover sem token): sem ele, 400 e nenhum e-mail;
+//   - rate limit por IP no Worker (o mesmo binding do login, com chave própria), antes de qualquer outra coisa;
+//   - só aceita corpo de formulário; a origem do POST é conferida pelo middleware (CSRF);
+//   - falha FECHADA como a tela de entrada: sem LOGIN_HMAC_SEGREDO (a chave do rate limit) ou sem a chave do Turnstile, 503.
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import '../styles/cartao-auth.css';
+import { hashDoIp } from '../lib/seguranca/hash';
+import { ipDaRequisicao } from '../lib/seguranca/ip';
+import { emailPareceValido } from '../lib/seguranca/recuperacao';
+import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
+import { criarClienteAnonimo } from '../lib/supabase/servidor';
+
+const MENSAGENS = {
+  enviado: 'Se o e-mail estiver cadastrado, enviamos um link para criar uma nova senha. Ele vale por 1 hora; olhe também a caixa de spam.',
+  vazio: 'Informe o e-mail.',
+  verificacao: 'Não foi possível confirmar a verificação de segurança. Aguarde alguns segundos e tente de novo.',
+  rede: 'Muitos pedidos vindos desta rede. Aguarde 1 minuto e tente de novo.',
+  indisponivel: 'Não foi possível enviar agora. Tente de novo em instantes.',
+  formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
+  linkInvalido: 'Esse link não vale mais (já foi usado ou venceu). Peça um novo abaixo.',
+} as const;
+
+let erro: string | null = null;
+let enviado = false; // true: mostra só a mensagem genérica (o formulário some)
+
+const SEGREDO = env.LOGIN_HMAC_SEGREDO;
+const CHAVE_DO_SITE = env.TURNSTILE_SITE_KEY;
+const configurado = typeof SEGREDO === 'string' && SEGREDO.length >= 32 && typeof CHAVE_DO_SITE === 'string' && CHAVE_DO_SITE !== '';
+
+function responder(status: number, mensagem: string) {
+  erro = mensagem;
+  Astro.response.status = status;
+}
+
+if (!configurado) {
+  console.error('esqueci-a-senha: LOGIN_HMAC_SEGREDO (>= 32 caracteres) ou TURNSTILE_SITE_KEY ausente no ambiente do Worker.');
+  responder(503, MENSAGENS.indisponivel);
+} else if (Astro.request.method === 'POST') {
+  let enderecoDaConexao: string | undefined;
+  try {
+    enderecoDaConexao = Astro.clientAddress;
+  } catch {
+    enderecoDaConexao = undefined;
+  }
+  const hashIp = await hashDoIp(SEGREDO, ipDaRequisicao(Astro.request.headers, enderecoDaConexao));
+
+  // Rate limit do Worker: o mesmo binding do login, com chave própria ("recuperar:") para os dois contarem separado.
+  let dentroDoLimite: boolean | null = null;
+  try {
+    dentroDoLimite = (await env.LIMITE_LOGIN.limit({ key: `recuperar:${hashIp}` })).success;
+  } catch {
+    dentroDoLimite = null;
+  }
+  if (dentroDoLimite === null) {
+    console.error('esqueci-a-senha: binding LIMITE_LOGIN indisponível.');
+    responder(503, MENSAGENS.indisponivel);
+  } else if (!dentroDoLimite) {
+    Astro.response.headers.set('Retry-After', '60');
+    responder(429, MENSAGENS.rede);
+  } else {
+    let dados: FormData | null = null;
+    try {
+      dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+    } catch {
+      dados = null;
+    }
+    if (!dados) {
+      responder(400, MENSAGENS.formato);
+    } else {
+      const email = String(dados.get('email') ?? '').trim();
+      const captchaToken = String(dados.get(CAMPO_DO_TOKEN) ?? '');
+      if (email === '') {
+        responder(400, MENSAGENS.vazio);
+      } else if (!tokenDeCaptchaValido(captchaToken)) {
+        // Sem token (widget não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth.
+        responder(400, MENSAGENS.verificacao);
+      } else if (!emailPareceValido(email)) {
+        enviado = true; // lixo: a mesma resposta de sempre, sem chamar o Auth e sem repetir o que foi digitado
+      } else {
+        const { error } = await criarClienteAnonimo().auth.resetPasswordForEmail(email, { captchaToken });
+        const status = error?.status ?? 0;
+        if (error?.code === 'captcha_failed') {
+          responder(400, MENSAGENS.verificacao); // token vencido, já usado ou recusado: não depende de a conta existir
+        } else if (error && (status >= 500 || status === 0)) {
+          responder(503, MENSAGENS.indisponivel); // o Auth caiu: não dá para prometer e-mail algum
+        } else {
+          // Sucesso OU qualquer 4xx (inclusive o 429 "peça de novo daqui a N s", que só existe para conta que existe):
+          // a mesma resposta. O motivo vai para o log SEM o e-mail, para a operação enxergar um limite estourado.
+          if (error) console.warn(`esqueci-a-senha: o Auth recusou o pedido (status ${status}, código ${error.code ?? 'desconhecido'}); a tela responde igual.`);
+          enviado = true;
+        }
+      }
+    }
+  }
+} else if (Astro.url.searchParams.get('erro') === 'link') {
+  // Só este valor exato mostra o aviso: um texto qualquer na URL nunca vira conteúdo da página.
+  erro = MENSAGENS.linkInvalido;
+}
+---
+
+<Base titulo="Esqueci minha senha">
+  <main class="auth-pagina">
+    <section class="auth-cartao" aria-labelledby="titulo-esqueci">
+      <h1 id="titulo-esqueci" class="auth-titulo">Esqueci minha senha</h1>
+      <p class="auth-subtitulo">Informe o e-mail da sua conta e enviamos um link para criar uma nova senha.</p>
+
+      {
+        erro && (
+          <p class="auth-erro" role="alert">
+            {erro}
+          </p>
+        )
+      }
+      {
+        enviado && (
+          <p class="auth-aviso" role="status">
+            {MENSAGENS.enviado}
+          </p>
+        )
+      }
+
+      {
+        !enviado && (
+          <form method="post" novalidate>
+            <div class="auth-campo">
+              <label for="email">E-mail</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength={254}
+                required
+              />
+            </div>
+            {
+              configurado && (
+                <div class="auth-verificacao">
+                  {/* Mesmo widget da tela de entrada (o Auth exige o token também aqui): só aparece se a Cloudflare achar o acesso suspeito. */}
+                  <div class="cf-turnstile" data-sitekey={CHAVE_DO_SITE} data-appearance="interaction-only" data-theme="auto" data-language="pt-br" />
+                </div>
+              )
+            }
+            <button type="submit" class="auth-botao">Enviar o link</button>
+            <noscript>
+              <p class="auth-aviso-js">Para pedir o link é preciso ativar o JavaScript: a verificação de segurança depende dele.</p>
+            </noscript>
+          </form>
+        )
+      }
+
+      <p class="auth-link"><a href="/entrar">Voltar para a entrada</a></p>
+      {configurado && !enviado && <script is:inline src={SCRIPT_DO_TURNSTILE} async defer></script>}
+    </section>
+  </main>
+</Base>
