@@ -436,3 +436,16 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   continua aceito até vencer, em no máximo 15 minutos. O logout revoga o refresh token na hora. Fechar essa janela exigiria
   `getUser()`, que faz uma consulta ao Auth a cada requisição. Isso fica como está, e reavaliar só com pedido do Lukas. O
   limite está documentado no teste `LIMITE CONHECIDO` de `sessao.test.ts` e no CLAUDE.md — 2026-12-04
+- **Escolhas técnicas da execução do 03-04, que o Lukas pode ajustar** — 2026-12-04:
+  - **Turnstile como widget implícito** (`<div class="cf-turnstile">` mais o script externo), sem ilha Svelte. A CSP da página
+    `/entrar` libera só `https://challenges.cloudflare.com` em `script-src` e `frame-src`, sem `unsafe-inline` nem
+    `unsafe-eval`. As outras páginas continuam com a CSP estrita. A CSP das ilhas (hash ou nonce) fica para o 03-07.
+  - **Rate limit de 20 POSTs de login por minuto por IP**, pelo binding `ratelimits` do Workers. É um valor provisório, porque
+    nenhuma regra fixava o número. Fica acima do contador do B2, que já pede desafio na 4ª falha.
+  - **Falha fechada:** sem o segredo do HMAC, sem o binding ou com a RPC fora do ar, `/entrar` responde 503 e não deixa logar
+    sem proteção.
+  - **Token do CAPTCHA ausente ou recusado não conta como falha de senha.** A senha nem chegou a ser conferida, e contar
+    deixaria qualquer um empurrar a dona para a espera sem tentar senha nenhuma.
+  - **Chaves de teste públicas da Cloudflare** ("sempre passa") vão no `env:` do CI e no `supabase/.env` e `.dev.vars` locais,
+    que ficam no `.gitignore`. A chave de produção vai só no painel do Supabase e da Cloudflare (03-09). A allowlist do
+    gitleaks não foi tocada.
