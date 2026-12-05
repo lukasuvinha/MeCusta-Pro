@@ -431,3 +431,8 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   - **Comparação visual vale no CI:** a referência das capturas do Playwright é a do job do CI, rodando contra o build no workerd
     (`astro preview`). No servidor os mesmos testes rodam, e diferença só de pixel no local não é falha.
   - Os outros projetos (calculadora e cardápios) não entram agora.
+- **Limite do B4 medido no 03-02 (não é decisão nova, é a consequência do B4 aprovado em 2026-12-03):** o middleware autoriza
+  com `getClaims()`, que confere a assinatura do JWT sem consultar o Auth. Por isso um access token de uma sessão já encerrada
+  continua aceito até vencer, em no máximo 15 minutos. O logout revoga o refresh token na hora. Fechar essa janela exigiria
+  `getUser()`, que faz uma consulta ao Auth a cada requisição. Isso fica como está, e reavaliar só com pedido do Lukas. O
+  limite está documentado no teste `LIMITE CONHECIDO` de `sessao.test.ts` e no CLAUDE.md — 2026-12-04
