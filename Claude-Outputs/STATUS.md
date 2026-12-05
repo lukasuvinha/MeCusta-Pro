@@ -3,6 +3,10 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
+**Atualizado:** 2026-12-05 (Fase 3 em execução: planos 03-01 a 03-07 concluídos; **03-08 entregue e aguardando a sua validação**: `018` (relatório da fase), `019` (auditoria de atacante: 1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO, nada corrigido) e `.planning/phases/03-esqueleto-do-app-e-1o-deploy/03-VERIFICATION.md`. Medido do zero: pgTAP 1042, Vitest 890, Playwright 372, tudo verde. **03-09 (nuvem) não começou**: depende de Q5, Q6 e de pedido seu. Nada enviado ao GitHub.)
+
+> Histórico abaixo (atualizado em 2026-12-04, antes da Fase 3):
+
 **Atualizado:** 2026-12-04 (Fase 2.1 **concluída no GSD** e aprovada; **PR #2 aberta** com as Fases 2 e 2.1, CI verde, aguardando o seu merge; relatório 015)
 
 - **Fase atual:** 3 — Esqueleto do app + 1º deploy, **a planejar**.

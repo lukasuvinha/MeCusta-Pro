@@ -32,8 +32,8 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
-Plan: 8 of 9
-Status: Ready to execute
+Plan: 8 of 9 (03-01 a 03-07 concluídos; 03-08 com a verificação e a auditoria 019 entregues, **aguardando a validação do Lukas**, não marcado como completo; 03-09 pendente de Q5/Q6)
+Status: Aguardando validação da auditoria 019
 Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-04 — Phase 03 execution started
@@ -135,6 +135,6 @@ None yet.
 
 Last session: 2026-12-05T15:36:51.631Z
 Stopped at: Completed 03-07-PLAN.md
-Resume: executar o 03-08 (nada do 03-09 antes de e-mail e domínio). Pendências herdadas: AUTH-04 e AUTH-05 NÃO marcados (SMTP real é do 03-09; o texto de AUTH-05 diverge da decisão B, o Lukas decide); resíduos dos avisos no 03-05-SUMMARY e do MFA no 03-06-SUMMARY (caminho direto à API do Auth não passa pelo contador; TOTP repetível na janela).
+Resume: o 03-08 entregou `03-VERIFICATION.md` (status partial: critérios 4 e 5 adiados ao 03-09), o relatório `018` e a auditoria `019` (1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO; nada corrigido). Falta o Lukas validar a 019 e decidir quais achados viram correção (teste que reproduz o ataque primeiro) antes de fechar o 03-08; só então o 03-09 (depende de Q5 e Q6 e de pedido explícito para `db push` e `wrangler deploy`). Pendências herdadas: AUTH-04 e AUTH-05 NÃO marcados (SMTP real é do 03-09; o texto de AUTH-05 diverge da decisão B, o Lukas decide); resíduos dos avisos no 03-05-SUMMARY e do MFA no 03-06-SUMMARY (caminho direto à API do Auth não passa pelo contador; TOTP repetível na janela).
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None
