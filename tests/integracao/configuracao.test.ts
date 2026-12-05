@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ambienteLocal, clienteAdmin, clienteAnon, limpar } from './ambiente';
+import { ambienteLocal, clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
 
 const admin = clienteAdmin();
 const { url, anonKey } = ambienteLocal();
@@ -138,7 +138,7 @@ describe('token de acesso curto: 15 minutos (B4, Fase 3)', () => {
     expect(criada.error).toBeNull();
     if (criada.data.user) criadas.push(criada.data.user.id);
 
-    const r = await clienteAnon().auth.signInWithPassword({ email: endereco, password: senha });
+    const r = await loginDeTeste(clienteAnon(), endereco, senha);
     expect(r.error).toBeNull();
     const sessao = r.data.session!;
     expect(sessao.expires_in).toBe(900);
@@ -149,6 +149,17 @@ describe('token de acesso curto: 15 minutos (B4, Fase 3)', () => {
       iat: number;
     };
     expect(payload.exp - payload.iat).toBe(900);
+  });
+});
+
+describe('CAPTCHA nativo do Auth (Q1, Fase 3 plano 03-04)', () => {
+  it('config.toml liga [auth.captcha] com Turnstile e o segredo vem de variável de ambiente, nunca escrito no arquivo', () => {
+    const texto = readFileSync('supabase/config.toml', 'utf8');
+    const bloco = texto.match(/^\[auth\.captcha\]\n((?:(?!\[).*\n)*)/m)?.[1] ?? '';
+    expect(bloco).toMatch(/^enabled = true$/m);
+    expect(bloco).toMatch(/^provider = "turnstile"$/m);
+    // O valor tem que ser uma referência `env(NOME)`: um segredo literal acabaria no git (repositório público).
+    expect(bloco).toMatch(/^secret = "env\([A-Z_]+\)"$/m);
   });
 });
 

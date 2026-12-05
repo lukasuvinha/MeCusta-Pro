@@ -68,6 +68,11 @@ jobs:
     name: Testes (pgTAP + Vitest)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # Segredo do Turnstile lido pelo `supabase start` (config.toml: `secret = "env(TURNSTILE_SECRET_AUTH)"`). É o
+      # segredo de TESTE "sempre passa" da Cloudflare (público, na documentação do Turnstile): só vale com tokens de
+      # teste e não protege nada real. O de produção NUNCA entra aqui, só no painel do Supabase.
+      TURNSTILE_SECRET_AUTH: 1x0000000000000000000000000000000AA
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,6 +108,9 @@ jobs:
     needs: testes # só gasta minutos com navegador se o banco e a suíte já passaram
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # Mesmo segredo de teste do job `testes` (lido pelo `supabase start`).
+      TURNSTILE_SECRET_AUTH: 1x0000000000000000000000000000000AA
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -18,7 +18,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon, limpar } from './ambiente';
+import { TOKEN_CAPTCHA_DE_TESTE, clienteAdmin, clienteAnon, limpar } from './ambiente';
 import { subirApp, type AppNoAr } from './app';
 
 const A = '00000000-0000-0000-0000-00000000000a';
@@ -101,7 +101,10 @@ async function pedir(caminho: string, o: Opcoes = {}): Promise<Response> {
 /** Faz o login pelo formulário do app e devolve a resposta + o jarro com a sessão. */
 async function entrar(caminho = '/entrar', credenciais = { email, senha }): Promise<{ r: Response; jarro: Jarro }> {
   const jarro: Jarro = new Map();
-  const r = await pedir(caminho, { metodo: 'POST', jarro, corpo: credenciais });
+  // O Auth exige um token de CAPTCHA em todo login (plano 03-04). No navegador é o widget do Turnstile que o preenche
+  // (campo `cf-turnstile-response`); aqui, o token de teste (qualquer texto não vazio passa no segredo de teste).
+  const corpo = { ...credenciais, 'cf-turnstile-response': TOKEN_CAPTCHA_DE_TESTE };
+  const r = await pedir(caminho, { metodo: 'POST', jarro, corpo });
   return { r, jarro };
 }
 
@@ -148,7 +151,7 @@ describe('login certo', () => {
     // de preview (Vite) só aceita Host de máquina local; para o app, que só reconhece "localhost" exato como local, é
     // um host qualquer, logo o cookie precisa sair com Secure.
     const host = 'app.localhost';
-    const corpo = new URLSearchParams({ email, senha }).toString();
+    const corpo = new URLSearchParams({ email, senha, 'cf-turnstile-response': TOKEN_CAPTCHA_DE_TESTE }).toString();
     const setCookie = await new Promise<string[]>((resolve, reject) => {
       const req = httpRequest(
         `${app.base}/entrar`,

@@ -71,6 +71,19 @@ export function clienteAdmin(): SupabaseClient {
   return createClient(url, serviceRoleKey, opcoes);
 }
 
+/**
+ * Token de CAPTCHA dos testes. O Auth local confere o token com o segredo de TESTE da Cloudflare ("sempre passa"), que
+ * aceita qualquer texto NÃO vazio: por isso este valor é só um exemplo, não uma credencial. Desde o plano 03-04 o Auth
+ * exige o campo em TODO login (`[auth.captcha]` no config.toml), então todo `signInWithPassword` dos testes passa por
+ * `loginDeTeste`. Sem ele o Auth responde `captcha_failed`.
+ */
+export const TOKEN_CAPTCHA_DE_TESTE = 'XXXX.DUMMY.TOKEN.XXXX';
+
+/** Login por e-mail e senha com o token de CAPTCHA de teste (ver TOKEN_CAPTCHA_DE_TESTE). */
+export function loginDeTeste(cliente: SupabaseClient, email: string, senha: string) {
+  return cliente.auth.signInWithPassword({ email, password: senha, options: { captchaToken: TOKEN_CAPTCHA_DE_TESTE } });
+}
+
 /** Um passo de limpeza: o que ele apaga (para a mensagem de erro) e a chamada, que só roda na vez dela. */
 export type PassoDeLimpeza = [oQue: string, executar: () => PromiseLike<{ error: unknown }>];
 

@@ -241,10 +241,21 @@ token_verifications = 30
 web3 = 30
 
 # Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
-# [auth.captcha]
-# enabled = true
-# provider = "hcaptcha"
-# secret = ""
+#
+# CAPTCHA do próprio Auth (Fase 3, plano 03-04, decisão Q1 de 2026-12-04). A URL do Supabase e a chave `anon` são
+# públicas, então qualquer pessoa chama `POST /auth/v1/token` direto e pula todos os contadores do nosso servidor.
+# Com o CAPTCHA ligado, o Auth recusa login, cadastro e recuperação de senha SEM um token válido do Turnstile, não
+# importa de onde venha a chamada. É a única barreira que também vale para quem não passa pelo app (o hook de
+# verificação de senha, que contaria falhas dentro do Auth, só existe no plano Team).
+# Efeito colateral aceito: TODO login (inclusive os dos testes) precisa mandar `captchaToken`.
+# O segredo NUNCA fica neste arquivo: vem da variável de ambiente TURNSTILE_SECRET_AUTH (em `supabase/.env`, ignorado
+# pelo git, ou no `env:` do CI). Localmente vale o segredo de TESTE da Cloudflare ("sempre passa"); na nuvem, o segredo
+# do widget real vai no painel do Supabase (Authentication > Attack Protection), nunca aqui.
+[auth.captcha]
+# Ligado (D14): o caminho direto pela API do Auth (que o servidor do app não vê) só fecha com o CAPTCHA do próprio Auth.
+enabled = true
+provider = "turnstile"
+secret = "env(TURNSTILE_SECRET_AUTH)"
 
 [auth.email]
 # Allow/disallow the email provider. When false, users can't sign up or sign in with email.

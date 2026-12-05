@@ -11,7 +11,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon, limpar } from './ambiente';
+import { clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
@@ -32,7 +32,7 @@ beforeAll(async () => {
   if (vinculo.error) throw vinculo.error;
 
   ana = clienteAnon();
-  const login = await ana.auth.signInWithPassword({ email, password: senha });
+  const login = await loginDeTeste(ana, email, senha);
   if (login.error) throw login.error;
 
   // Produto da B criado pelo teste (o alvo do "vazio" abaixo; o da B no seed também existiria,

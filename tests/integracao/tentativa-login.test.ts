@@ -9,7 +9,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon, limpar } from './ambiente';
+import { clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
 
 const admin = clienteAdmin();
 const hashNovo = () => randomBytes(32).toString('hex'); // 64 hex minúsculos, no formato de um HMAC-SHA-256
@@ -31,7 +31,7 @@ beforeAll(async () => {
   if (criada.error || !criada.data.user) throw criada.error ?? new Error('usuária não criada');
   idUsuaria = criada.data.user.id;
   logada = clienteAnon();
-  const login = await logada.auth.signInWithPassword({ email, password: senha });
+  const login = await loginDeTeste(logada, email, senha);
   if (login.error) throw login.error;
 });
 

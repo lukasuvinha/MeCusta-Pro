@@ -20,7 +20,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon, limpar } from './ambiente';
+import { clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
 
 const A = '00000000-0000-0000-0000-00000000000a'; // "Minha Confeitaria" do seed
 
@@ -194,7 +194,7 @@ beforeAll(async () => {
   if (error) throw error;
   idUsuaria = data.user.id;
   autenticada = clienteAnon();
-  const login = await autenticada.auth.signInWithPassword({ email, password: senha });
+  const login = await loginDeTeste(autenticada, email, senha);
   if (login.error) throw login.error;
 });
 

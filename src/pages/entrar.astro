@@ -41,6 +41,9 @@ if (Astro.request.method === 'POST') {
   } else {
     const email = String(dados.get('email') ?? '').trim();
     const senha = String(dados.get('senha') ?? '');
+    // Token do CAPTCHA (Turnstile). O Auth do Supabase exige um em TODO login (Q1): o servidor só o repassa, nunca o
+    // confere sozinho (um token vale uma vez, e quem o confere é o Auth, com o segredo dele).
+    const captchaToken = String(dados.get('cf-turnstile-response') ?? '');
     emailDigitado = email.slice(0, MAX_EMAIL);
     if (email === '' || senha === '') {
       erro = MENSAGENS.vazio;
@@ -49,7 +52,7 @@ if (Astro.request.method === 'POST') {
       erro = MENSAGENS.incorreto;
       Astro.response.status = 401;
     } else {
-      const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha });
+      const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
       if (!error) {
         // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
         return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
