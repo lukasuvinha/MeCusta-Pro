@@ -207,6 +207,12 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   hidratar ilhas (`astro-island`), e a CSP os bloqueia em silêncio (a ilha não hidrata). Antes da 1ª ilha (03-07): usar
   `security.csp` do Astro (hashes) ou acrescentar os hashes em `src/lib/seguranca/cabecalhos.ts`, com teste. O CSS vai sempre
   em arquivo (`build.inlineStylesheets: 'never'`); nunca `style="..."` nem `<script>` inline.
+- **Exceção nomeada da CSP: só `/entrar` e só o Turnstile** (Fase 3, 03-04): `politicaCsp({ turnstile: true })` acrescenta
+  `https://challenges.cloudflare.com` em `script-src` e em `frame-src`, nada mais (sem `unsafe-inline`/`unsafe-eval`), e o
+  middleware só a usa para o caminho `/entrar`. O widget é montado pelo script da Cloudflare a partir de uma `<div class="cf-turnstile"
+  data-*>` (sem ilha Svelte, então sem hash nem nonce). O iframe fica num shadow root fechado: o Playwright mede a `<div>`, não o iframe.
+  Mexeu na CSP? Confira `tests/unidade/cabecalhos.test.ts`, o teste "OUTRAS páginas" de `protecao-login.test.ts` e o e2e (o navegador
+  de verdade é quem diz se o widget carrega).
 - **CSRF é do nosso middleware** (`origem.ts`): vale para todo método que altera estado e qualquer `content-type`;
   `security.checkOrigin` do Astro fica desligado de propósito (o dele responde antes do middleware, sem cabeçalhos).
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
@@ -254,6 +260,19 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `grep -rnP '[\x{00A0}\x{00AD}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{2060}-\x{206F}\x{FEFF}]' <pastas>`.
 - **Limpeza de teste de integração usa `limpar()`** (`tests/integracao/ambiente.ts`, IN-02): o supabase-js devolve `{ error }` em
   vez de lançar, e um `afterAll` que ignora o erro deixa resíduo silencioso que quebra outro teste depois.
+- **CAPTCHA do Auth sempre ligado (Q1, Fase 3, 03-04):** `[auth.captcha]` no `config.toml` faz o Auth recusar (`captcha_failed`) todo
+  login, cadastro e recuperação de senha sem token do Turnstile, inclusive os dos testes e do e2e: use `loginDeTeste()` (`ambiente.ts`);
+  o formulário do app manda o token no campo `cf-turnstile-response`. O segredo vem de `env(TURNSTILE_SECRET_AUTH)` (arquivo `supabase/.env`
+  gitignored, ou `env:` do CI) e a chave do site de `TURNSTILE_SITE_KEY` (`.dev.vars`, gerado por `scripts/gerar-dev-vars.mjs` a partir da
+  variável de ambiente). **As chaves de teste da Cloudflare (públicas) só entram por variável de ambiente: nunca em arquivo versionado
+  (a única exceção é o `env:` do `ci.yml`) e nunca na allowlist do gitleaks.** O segredo de teste "sempre passa" aceita qualquer token
+  não vazio, então o teste do Auth é de "campo ausente", não de "token falso". Mudou o `[auth.captcha]`: `supabase stop && start`.
+  Precisa de rede até a Cloudflare (Auth e navegador); cai a Cloudflare, caem os testes de login. `.env.example` lista as variáveis.
+- **IP do login: só `CF-Connecting-IP` (ou o endereço da conexão no local); `X-Forwarded-For` nunca** (03-04): o cliente escreve esse
+  cabeçalho. IPv6 conta pelo /64. O binding `LIMITE_LOGIN` (`wrangler.jsonc`) limita 20 POSTs/min por IP em `/entrar`. Teste que faz login
+  pelo app manda um `CF-Connecting-IP` IPv6 aleatório (`2001:db8::/32`) por pedido (e o Playwright faz o mesmo por `tests/e2e/base.ts`);
+  sem isso os testes viram "um só visitante" e disparam 429, desafio e espera. Os contadores de e-mail e IP vivem no banco entre
+  execuções: e-mail e IP aleatórios por teste, e `afterAll` com `login_registrar_sucesso`.
 - **As 3 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03): o
   servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
