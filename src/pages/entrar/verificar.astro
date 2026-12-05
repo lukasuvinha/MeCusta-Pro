@@ -1,0 +1,143 @@
+---
+// Tela do CÓDIGO do app autenticador (Fase 3, plano 03-06, AUTH-08). A dona que ativou o TOTP chega aqui depois de acertar a
+// senha: a sessão dela ainda é aal1, e o middleware só deixa abrir esta tela e o /sair até ela digitar o código de 6 dígitos.
+// Com o código certo o Auth devolve uma sessão aal2, o cliente a grava no cookie e ela segue para onde ia (?volta=).
+//
+// Ordem do POST, de propósito:
+//   1. o middleware já conferiu a origem (CSRF) e que há sessão;
+//   2. lê o formulário; o código é normalizado (6 dígitos ASCII; espaço no meio é aceito). Texto mal formado é recusado SEM ir
+//      ao Auth e SEM contar como tentativa: nunca seria um chute válido;
+//   3. pergunta ao banco a situação do contador de códigos (`mfa_situacao`): se há ESPERA, responde 429 e NÃO chama o Auth
+//      (nem para o código certo: senão um atacante insistente ganharia tentativas de graça durante a espera);
+//   4. confere o código nos aparelhos da dona (challenge + verify); certo: zera o contador e segue; errado: GRAVA a falha antes
+//      de responder.
+// A escada é a mesma do login (30 s na 6ª falha, dobrando, teto de 10 min, nunca bloqueio permanente). Não há Turnstile aqui,
+// diferente da senha: o Auth confere o token do CAPTCHA só no login, e o Worker não tem o segredo do Turnstile para conferir
+// por conta própria; a espera é o freio. Limite conhecido: quem fala direto com a API do Auth não passa por este contador
+// (migration mfa_contador).
+// Sem recuperação automática: quem perdeu os aparelhos pede ao administrador para remover o fator pelo Studio.
+import Base from '../../layouts/Base.astro';
+import '../../styles/cartao-auth.css';
+import { caminhoDeVoltaSeguro } from '../../lib/seguranca/volta';
+import { consultarSituacaoMfa, registrarSucessoMfa, textoDaEspera } from '../../lib/seguranca/protecao-login';
+import { listarFatores, normalizarCodigo, registrarFalhaDeCodigo, verificarCodigo } from '../../lib/supabase/mfa';
+
+const MENSAGENS = {
+  formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
+  codigo: 'Digite os 6 números do código que aparece no aplicativo.',
+  incorreto: 'Código incorreto.',
+  conferir: 'Confira o aplicativo e tente de novo.',
+  indisponivel: 'Não foi possível conferir o código agora. Tente de novo em instantes.',
+} as const;
+
+const volta = caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta'));
+let erro: string | null = null;
+
+function responder(status: number, mensagem: string) {
+  erro = mensagem;
+  Astro.response.status = status;
+}
+function comEspera(segundos: number) {
+  Astro.response.headers.set('Retry-After', String(Math.ceil(segundos)));
+  return `Por segurança, tente de novo em ${textoDaEspera(segundos)}.`;
+}
+
+const supabase = Astro.locals.supabase;
+// Quem já está em aal2 não tem o que fazer aqui. Quem não tem fator verificado (conta sem TOTP, ou fator removido em outro
+// aparelho) também não: o middleware só a mandaria para cá por engano, e o banco nem exige aal2 dela.
+const statusDoRedirecionamento = Astro.request.method === 'GET' ? 302 : 303; // depois de POST, 303 (o navegador segue com GET)
+if (Astro.locals.nivel === 'aal2') {
+  return Astro.redirect(volta, statusDoRedirecionamento);
+}
+const fatores = await listarFatores(supabase);
+if (fatores === null) {
+  responder(503, MENSAGENS.indisponivel);
+} else if (!fatores.some((f) => f.verificado)) {
+  return Astro.redirect(volta, statusDoRedirecionamento);
+} else if (Astro.request.method === 'POST') {
+  let dados: FormData | null = null;
+  try {
+    dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+  } catch {
+    dados = null;
+  }
+  const codigo = dados ? normalizarCodigo(dados.get('codigo')) : null;
+  if (!dados) {
+    responder(400, MENSAGENS.formato);
+  } else if (codigo === null) {
+    responder(400, MENSAGENS.codigo);
+  } else {
+    const situacao = await consultarSituacaoMfa(supabase);
+    if (!situacao) {
+      responder(503, MENSAGENS.indisponivel);
+    } else if (situacao.esperaSegundos > 0) {
+      responder(429, comEspera(situacao.esperaSegundos));
+    } else {
+      const resultado = await verificarCodigo(
+        supabase,
+        fatores.filter((f) => f.verificado).map((f) => f.id),
+        codigo,
+      );
+      if (resultado === 'ok') {
+        if (!(await registrarSucessoMfa(supabase))) console.error('entrar/verificar: mfa_registrar_sucesso falhou (o código estava certo).');
+        // 303: depois de um POST, o navegador segue com GET (recarregar a página não reenvia o código).
+        return Astro.redirect(volta, 303);
+      }
+      if (resultado === 'indisponivel') {
+        responder(503, MENSAGENS.indisponivel);
+      } else {
+        const depois = await registrarFalhaDeCodigo(supabase);
+        if (!depois) responder(503, MENSAGENS.indisponivel);
+        else if (depois.esperaSegundos > 0) responder(401, `${MENSAGENS.incorreto} ${comEspera(depois.esperaSegundos)}`);
+        else responder(401, `${MENSAGENS.incorreto} ${MENSAGENS.conferir}`);
+      }
+    }
+  }
+}
+---
+
+<Base titulo="Código de verificação">
+  <main class="auth-pagina">
+    <section class="auth-cartao" aria-labelledby="titulo-verificar">
+      <h1 id="titulo-verificar" class="auth-titulo">Digite o código</h1>
+      <p class="auth-subtitulo">Abra o aplicativo autenticador no seu celular e digite o código de 6 números da sua conta.</p>
+
+      {
+        erro && (
+          <p class="auth-erro" role="alert">
+            {erro}
+          </p>
+        )
+      }
+
+      <!-- Sem "action": o POST volta para esta mesma URL e mantém o ?volta= da query. -->
+      <form method="post" novalidate>
+        <div class="auth-campo">
+          <label for="codigo">Código de 6 números</label>
+          <input
+            id="codigo"
+            name="codigo"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength={7}
+            pattern="[0-9 ]*"
+            required
+            autofocus
+          />
+        </div>
+        <button type="submit" class="auth-botao">Confirmar</button>
+      </form>
+
+      <p class="auth-dica auth-dica-solta">
+        Perdeu o aparelho? Peça ao administrador para desativar a verificação em duas etapas da sua conta.
+      </p>
+      <!-- POST (e não link): sair altera estado. O middleware confere a origem. -->
+      <form method="post" action="/sair" class="auth-sair">
+        <button type="submit" class="auth-botao-sec">Sair</button>
+      </form>
+    </section>
+  </main>
+</Base>

@@ -12,8 +12,8 @@ const TAMANHO_MAXIMO = 512;
 // Começa com UMA barra e só tem letras, dígitos e pontuação comum de caminho e query. Fica de fora: "\", "@", "#", espaço,
 // aspas, "<", ">" e qualquer caractere de controle (inclui tabulação, \r e \n).
 const PERMITIDO = /^\/[A-Za-z0-9_\-.~/%=&?+:,]*$/;
-// Telas que não fazem sentido como destino (voltar para o login depois de entrar, ou para o logout).
-const SEM_VOLTA = new Set(['/entrar', '/sair']);
+// Telas que não fazem sentido como destino (voltar para o login ou para a tela do código depois de entrar, ou para o logout).
+const SEM_VOLTA = new Set(['/entrar', '/entrar/verificar', '/sair']);
 
 export function caminhoDeVoltaSeguro(valor: unknown): string {
   if (typeof valor !== 'string') return '/';

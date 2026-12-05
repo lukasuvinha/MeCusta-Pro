@@ -21,6 +21,7 @@ const nome = data?.[0]?.nome ?? null;
         <h1 class="titulo">Sua conta ainda não está ligada a uma confeitaria.</h1>
       )
     }
+    <p class="atalho"><a href="/configuracoes/seguranca">Segurança da conta</a></p>
     <!-- POST (e não link): sair altera estado. O middleware confere a origem. -->
     <form method="post" action="/sair">
       <button type="submit" class="botao">Sair</button>
@@ -52,6 +53,16 @@ const nome = data?.[0]?.nome ?? null;
     font-size: var(--type-headline-size);
     line-height: var(--type-headline-line);
     font-weight: var(--type-headline-weight);
+  }
+  .atalho {
+    margin: 0 0 var(--space-4);
+  }
+  .atalho a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px; /* alvo de toque (mínimo do design system) */
+    color: var(--color-cta-text);
+    font-weight: var(--type-label-lg-weight);
   }
   .botao {
     min-height: 48px;

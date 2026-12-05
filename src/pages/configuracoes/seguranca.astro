@@ -1,0 +1,257 @@
+---
+// Configurações > Segurança (Fase 3, plano 03-06, AUTH-08): a dona liga e desliga a verificação em duas etapas (app
+// autenticador, TOTP) e cadastra um 2º aparelho de reserva. MFA é OPCIONAL: nada aqui é exigido de ninguém.
+//
+// Esta tela só abre com sessão aal2 quando há TOTP ativado (o middleware leva quem está em aal1 ao código antes). Por isso
+// "remover um aparelho" e "adicionar o de reserva" exigem o segundo fator sem uma linha de código aqui: o Auth também recusa
+// (`insufficient_aal`) desativar um fator verificado em sessão aal1.
+//
+// Ações (campo `acao` do formulário, lista fechada):
+//   iniciar   cria o fator e MOSTRA o QR code e o segredo, uma única vez. O segredo vale por si: quem o lê gera os códigos da
+//             dona. Ele só vai na resposta desta requisição (cache desligado pelo middleware), nunca para log ou erro;
+//   confirmar digita o 1º código do aplicativo: prova que o aparelho funciona e só então o fator vira "verificado";
+//   cancelar  desiste de uma ativação começada;
+//   remover   desliga um aparelho (o `fator` precisa ser um dos fatores DESTA dona: conferido contra a lista do Auth, nunca
+//             confiando no valor do formulário).
+// Erros de código na confirmação entram no mesmo contador de códigos da tela de entrada (mesma espera).
+//
+// O QR code vai num <img src="data:...">, refeito por `qrParaImagem` (gramática estreita; ver qr.ts). Nada de {@html}.
+import Base from '../../layouts/Base.astro';
+import '../../styles/cartao-auth.css';
+import { marca } from '../../config/marca';
+import { consultarSituacaoMfa, registrarSucessoMfa, textoDaEspera } from '../../lib/seguranca/protecao-login';
+import {
+  MAX_APARELHOS,
+  iniciarAtivacao,
+  listarFatores,
+  normalizarCodigo,
+  registrarFalhaDeCodigo,
+  segredoEmGrupos,
+  verificarCodigo,
+  type Ativacao,
+} from '../../lib/supabase/mfa';
+
+const ROTA = '/configuracoes/seguranca';
+const MENSAGENS = {
+  formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
+  acao: 'Não entendi o que você quis fazer. Recarregue a página e tente de novo.',
+  codigo: 'Digite os 6 números do código que aparece no aplicativo.',
+  incorreto: 'Código incorreto.',
+  conferir: 'Confira o aplicativo e tente de novo.',
+  semAtivacao: 'Nenhuma ativação em andamento. Comece de novo.',
+  cheio: 'Você já tem dois aparelhos ligados. Remova um para adicionar outro.',
+  fatorInvalido: 'Esse aparelho não foi encontrado na sua conta.',
+  indisponivel: 'Não foi possível concluir agora. Tente de novo em instantes.',
+} as const;
+// Só estes valores de ?ok= viram aviso: um texto qualquer na URL nunca vira conteúdo da página.
+const AVISOS: Record<string, string> = {
+  ativada: 'Verificação em duas etapas ativada. Daqui para frente, depois da senha será pedido o código do aplicativo.',
+  removida: 'Aparelho removido.',
+  cancelada: 'Ativação cancelada.',
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+let erro: string | null = null;
+let ativacao: Ativacao | null = null;
+const supabase = Astro.locals.supabase;
+const chaveDoAviso = Astro.url.searchParams.get('ok') ?? '';
+const aviso = Object.hasOwn(AVISOS, chaveDoAviso) ? AVISOS[chaveDoAviso] : null;
+
+function responder(status: number, mensagem: string) {
+  erro = mensagem;
+  Astro.response.status = status;
+}
+function comEspera(segundos: number) {
+  Astro.response.headers.set('Retry-After', String(Math.ceil(segundos)));
+  return `Por segurança, tente de novo em ${textoDaEspera(segundos)}.`;
+}
+
+let fatores = await listarFatores(supabase);
+
+if (fatores === null) {
+  responder(503, MENSAGENS.indisponivel);
+} else if (Astro.request.method === 'POST') {
+  let dados: FormData | null = null;
+  try {
+    dados = await Astro.request.formData();
+  } catch {
+    dados = null;
+  }
+  const acao = dados ? String(dados.get('acao') ?? '') : '';
+  const jaVerificados = fatores.filter((f) => f.verificado);
+  const jaPendentes = fatores.filter((f) => !f.verificado);
+
+  if (!dados) {
+    responder(400, MENSAGENS.formato);
+  } else if (acao === 'iniciar') {
+    if (jaVerificados.length >= MAX_APARELHOS) {
+      responder(400, MENSAGENS.cheio);
+    } else {
+      ativacao = await iniciarAtivacao(supabase, marca.nome, fatores);
+      if (!ativacao) responder(503, MENSAGENS.indisponivel);
+    }
+  } else if (acao === 'confirmar') {
+    const codigo = normalizarCodigo(dados.get('codigo'));
+    if (codigo === null) {
+      responder(400, MENSAGENS.codigo);
+    } else if (jaPendentes.length === 0) {
+      responder(400, MENSAGENS.semAtivacao);
+    } else {
+      const situacao = await consultarSituacaoMfa(supabase);
+      if (!situacao) {
+        responder(503, MENSAGENS.indisponivel);
+      } else if (situacao.esperaSegundos > 0) {
+        responder(429, comEspera(situacao.esperaSegundos));
+      } else {
+        const resultado = await verificarCodigo(supabase, [jaPendentes[0].id], codigo);
+        if (resultado === 'ok') {
+          if (!(await registrarSucessoMfa(supabase))) console.error('seguranca: mfa_registrar_sucesso falhou (o código estava certo).');
+          // A sessão que o Auth devolveu na confirmação já é aal2 e já foi gravada no cookie desta resposta.
+          return Astro.redirect(`${ROTA}?ok=ativada`, 303);
+        }
+        if (resultado === 'indisponivel') {
+          responder(503, MENSAGENS.indisponivel);
+        } else {
+          const depois = await registrarFalhaDeCodigo(supabase);
+          if (!depois) responder(503, MENSAGENS.indisponivel);
+          else if (depois.esperaSegundos > 0) responder(401, `${MENSAGENS.incorreto} ${comEspera(depois.esperaSegundos)}`);
+          else responder(401, `${MENSAGENS.incorreto} ${MENSAGENS.conferir}`);
+        }
+      }
+    }
+  } else if (acao === 'cancelar') {
+    for (const f of jaPendentes) await supabase.auth.mfa.unenroll({ factorId: f.id });
+    return Astro.redirect(`${ROTA}?ok=cancelada`, 303);
+  } else if (acao === 'remover') {
+    const id = String(dados.get('fator') ?? '');
+    // O id vem do formulário (entrada do usuário): só vale se for um dos aparelhos CONFIRMADOS desta dona.
+    if (!UUID.test(id) || !jaVerificados.some((f) => f.id === id)) {
+      responder(400, MENSAGENS.fatorInvalido);
+    } else {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId: id });
+      if (error) {
+        responder(error.status === 401 || error.code === 'insufficient_aal' ? 400 : 503, MENSAGENS.indisponivel);
+        console.warn(`seguranca: o Auth recusou remover o aparelho (status ${error.status ?? 0}, código ${error.code ?? 'desconhecido'}).`);
+      } else {
+        return Astro.redirect(`${ROTA}?ok=removida`, 303);
+      }
+    }
+  } else {
+    responder(400, MENSAGENS.acao);
+  }
+  // Depois de uma ação que não redirecionou (erro, ou "iniciar"), mostra o estado ATUAL dos aparelhos.
+  fatores = (await listarFatores(supabase)) ?? fatores;
+}
+
+const lista = fatores ?? [];
+const verificados = lista.filter((f) => f.verificado);
+const pendentes = lista.filter((f) => !f.verificado);
+const ligada = verificados.length > 0;
+const emAtivacao = ativacao !== null || pendentes.length > 0;
+---
+
+<Base titulo="Segurança">
+  <main class="auth-pagina">
+    <section class="auth-cartao auth-largo" aria-labelledby="titulo-seguranca" data-estado={ligada ? 'ligada' : 'desligada'}>
+      <h1 id="titulo-seguranca" class="auth-titulo">Segurança da conta</h1>
+      <p class="auth-subtitulo">Verificação em duas etapas: além da senha, o app pede um código do aplicativo autenticador do seu celular.</p>
+
+      {
+        erro && (
+          <p class="auth-erro" role="alert">
+            {erro}
+          </p>
+        )
+      }
+      {
+        aviso && (
+          <p class="auth-aviso" role="status">
+            {aviso}
+          </p>
+        )
+      }
+
+      <h2 class="auth-secao">Estado: {ligada ? 'ligada' : 'desligada'}</h2>
+
+      {
+        verificados.length > 0 && (
+          <ul class="auth-lista" aria-label="Aparelhos ligados">
+            {verificados.map((f) => (
+              <li data-fator={f.id}>
+                <span class="auth-lista-nome">{f.nome || 'Aparelho'}</span>
+                <form method="post">
+                  <input type="hidden" name="acao" value="remover" />
+                  <input type="hidden" name="fator" value={f.id} />
+                  <button type="submit" class="auth-botao-sec">
+                    Remover<span class="so-leitor"> {f.nome || 'aparelho'}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+
+      {
+        !ativacao && !emAtivacao && verificados.length < MAX_APARELHOS && (
+          <form method="post">
+            <input type="hidden" name="acao" value="iniciar" />
+            <p class="auth-dica">
+              {ligada
+                ? 'Adicione um segundo aparelho de reserva: se você perder o principal, o de reserva ainda gera o código.'
+                : 'É opcional, e deixa a conta bem mais difícil de invadir mesmo que alguém descubra a sua senha.'}
+            </p>
+            <button type="submit" class="auth-botao">{ligada ? 'Adicionar aparelho de reserva' : 'Ativar verificação em duas etapas'}</button>
+          </form>
+        )
+      }
+
+      {
+        ativacao && (
+          <div class="auth-passos">
+            <h2 class="auth-secao">1. Leia o QR code no aplicativo</h2>
+            <p class="auth-dica">
+              Abra o aplicativo autenticador (Google Authenticator, Aegis, 1Password...) e adicione uma conta lendo este QR code. Ele só aparece agora.
+            </p>
+            {ativacao.imagem && (
+              <img class="auth-qr" src={ativacao.imagem} alt={`QR code para adicionar a conta ao aplicativo autenticador. Se não conseguir ler, use o código escrito abaixo.`} width="220" height="220" />
+            )}
+            <p class="auth-dica">Ou digite este código no aplicativo, no lugar do QR code:</p>
+            <code id="segredo" class="auth-segredo">{segredoEmGrupos(ativacao.segredo)}</code>
+            <p class="auth-dica auth-aviso-segredo">Este código vale como uma chave da sua conta. Não mostre nem envie para ninguém.</p>
+          </div>
+        )
+      }
+
+      {
+        emAtivacao && (
+          <>
+          <form method="post" class="auth-passos">
+            <h2 class="auth-secao">{ativacao ? '2. ' : ''}Digite o código do aplicativo</h2>
+            {!ativacao && (
+              <p class="auth-dica">
+                O QR code só aparece uma vez. Se você já adicionou a conta ao aplicativo, digite o código abaixo; se não, cancele e comece de novo.
+              </p>
+            )}
+            <input type="hidden" name="acao" value="confirmar" />
+            <div class="auth-campo">
+              <label for="codigo">Código de 6 números</label>
+              <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength={7} pattern="[0-9 ]*" required />
+            </div>
+            <button type="submit" class="auth-botao">Confirmar e ativar</button>
+          </form>
+          <form method="post" class="auth-cancelar">
+            <input type="hidden" name="acao" value="cancelar" />
+            <button type="submit" class="auth-botao-sec">Cancelar ativação</button>
+          </form>
+          </>
+        )
+      }
+
+      <p class="auth-dica auth-dica-solta">
+        Perdeu os aparelhos? Não há recuperação automática: peça ao administrador para desativar a verificação da sua conta.
+      </p>
+      <p class="auth-link"><a href="/">Voltar para o início</a></p>
+    </section>
+  </main>
+</Base>

@@ -36,6 +36,8 @@ describe('caminhoDeVoltaSeguro: aceita só caminho interno', () => {
     ['texto gigante', `/${'a'.repeat(5000)}`],
     ['volta para a própria tela de entrada (laço)', '/entrar'],
     ['volta para o logout', '/sair'],
+    ['volta para a tela do código do app autenticador (plano 03-06: depois de verificar, voltar para ela é laço)', '/entrar/verificar'],
+    ['a tela do código com parâmetros', '/entrar/verificar?volta=%2F'],
     ['@ para fingir outro host depois de um caminho de aparência interna', '/@evil.example'],
   ])('troca por "/" quando é %s', (_nome, entrada) => {
     expect(caminhoDeVoltaSeguro(entrada)).toBe('/');

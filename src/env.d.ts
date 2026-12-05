@@ -21,6 +21,8 @@ declare namespace App {
   interface Locals {
     /** Identidade conferida pelo middleware (assinatura do JWT verificada). Ausente = sem sessão. */
     usuario?: { id: string; email: string | null };
+    /** Nível de garantia da sessão (claim `aal` do JWT já conferido): aal1 = só senha; aal2 = senha + código do app autenticador (plano 03-06). */
+    nivel?: 'aal1' | 'aal2';
     /** Cliente do Supabase DESTA requisição (carrega o token da dona; o RLS enxerga quem ela é). */
     supabase: import('@supabase/supabase-js').SupabaseClient;
   }

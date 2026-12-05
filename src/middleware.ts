@@ -4,11 +4,14 @@
 //   2. identidade: o token da sessão é CONFERIDO (getClaims verifica a assinatura do JWT) e, se o access token venceu,
 //      renovado com o refresh token do cookie, sem pedir login (B4);
 //   3. porta: sem sessão, toda rota que não esteja na lista fechada de públicas manda para /entrar;
+//   3b. segundo fator (plano 03-06): quem ativou o app autenticador e ainda só digitou a senha (sessão aal1) só abre
+//      /entrar/verificar e /sair, até digitar o código;
 //   4. cabeçalhos de segurança em toda resposta, inclusive redirecionamentos e erros.
 import { defineMiddleware } from 'astro:middleware';
 import { cabecalhosDeSeguranca } from './lib/seguranca/cabecalhos';
 import { origemPermitida } from './lib/seguranca/origem';
 import { caminhoDeVoltaSeguro } from './lib/seguranca/volta';
+import { precisaDoSegundoFator } from './lib/supabase/mfa';
 import { criarClienteDeServidor } from './lib/supabase/servidor';
 
 // Lista FECHADA: só estas rotas abrem sem sessão. Rota nova nasce protegida; para torná-la pública, escreva-a aqui
@@ -16,6 +19,10 @@ import { criarClienteDeServidor } from './lib/supabase/servidor';
 // /auth/confirmar (o link do e-mail, que CRIA a sessão) abrem sem sessão por natureza. /redefinir-senha NÃO está aqui de
 // propósito: só abre com a sessão que o link criou.
 const ROTAS_PUBLICAS = new Set(['/entrar', '/esqueci-a-senha', '/auth/confirmar']);
+// Com TOTP ativado e a sessão ainda em aal1 (só a senha), estas são as ÚNICAS rotas com sessão que abrem: digitar o código e sair.
+// Lista fechada também: rota nova nasce BLOQUEADA para quem não completou o segundo fator. As rotas públicas (acima) não
+// guardam dado nenhum e seguem abertas.
+const ROTAS_COM_AAL1 = new Set(['/entrar/verificar', '/sair']);
 const METODOS_QUE_NAO_ALTERAM = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Tira a barra final: "/entrar/" e "/entrar" são a mesma página para o Astro, e têm que ser a mesma para a porta. */
@@ -72,6 +79,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const claims = data?.claims;
   if (claims && typeof claims.sub === 'string') {
     locals.usuario = { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : null };
+    // `aal` vem do JWT JÁ CONFERIDO (getClaims). Ausente ou estranho conta como aal1: o mesmo que o banco faz.
+    locals.nivel = claims.aal === 'aal2' ? 'aal2' : 'aal1';
   }
 
   // 3. porta
@@ -85,6 +94,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return redirecionar(volta === '/' ? '/entrar' : `/entrar?volta=${encodeURIComponent(volta)}`);
   }
   if (locals.usuario && caminho === '/entrar') return redirecionar('/');
+
+  // 3b. segundo fator. Esta checagem é de CONFORTO e de fluxo (leva a dona à tela do código); quem barra os dados é o banco, com a
+  // policy restritiva de aal2, e continua barrando se esta parte falhar ou for pulada.
+  if (locals.usuario && locals.nivel !== 'aal2' && !ROTAS_COM_AAL1.has(caminho) && !ROTAS_PUBLICAS.has(caminho)) {
+    if (await precisaDoSegundoFator(supabase)) {
+      const volta = caminhoDeVoltaSeguro(url.pathname + url.search);
+      return redirecionar(volta === '/' ? '/entrar/verificar' : `/entrar/verificar?volta=${encodeURIComponent(volta)}`);
+    }
+  }
 
   // 4. cabeçalhos
   return comCabecalhos(await next(), https, turnstile);
