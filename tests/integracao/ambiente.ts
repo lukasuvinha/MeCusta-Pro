@@ -17,19 +17,31 @@ export interface Ambiente {
 }
 
 let cache: Ambiente | undefined;
+let statusCache: Record<string, string> | undefined;
 
 export function urlEhLocal(url: string): boolean {
   const { hostname } = new URL(url);
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1' || hostname === '[::1]';
 }
 
-export function ambienteLocal(): Ambiente {
-  if (cache) return cache;
+/**
+ * Saída inteira do `supabase status` (URL, chaves, segredo do JWT). Existe para testes que procuram VAZAMENTO desses
+ * valores (ex.: no JavaScript enviado ao navegador): eles precisam saber todos, não só os três de ambienteLocal().
+ * Os valores nunca são impressos nem entram em mensagem de erro.
+ */
+export function statusLocal(): Record<string, string> {
+  if (statusCache) return statusCache;
   const saida = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'], // stderr traz avisos de versão do CLI; não interessa aqui
   });
-  const status = JSON.parse(saida) as Record<string, string>;
+  statusCache = JSON.parse(saida) as Record<string, string>;
+  return statusCache;
+}
+
+export function ambienteLocal(): Ambiente {
+  if (cache) return cache;
+  const status = statusLocal();
   const ambiente = {
     url: status.API_URL,
     anonKey: status.ANON_KEY,
