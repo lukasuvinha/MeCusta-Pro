@@ -198,7 +198,7 @@ select throws_ok($$ insert into interno.tentativa_login (chave_tipo, chave_hash)
 select throws_ok($$ insert into interno.tentativa_login (chave_tipo, chave_hash) values ('email', repeat('A', 64)) $$,
   '23514', null, 'CHECK da tabela: hash maiúsculo recusado');
 select throws_ok($$ insert into interno.tentativa_login (chave_tipo, chave_hash) values ('cpf', repeat('a', 64)) $$,
-  '23514', null, 'CHECK da tabela: chave_tipo fora de (email, ip) recusado');
+  '23514', null, 'CHECK da tabela: chave_tipo fora de (email, ip, mfa) recusado');
 select throws_ok($$ insert into interno.tentativa_login (chave_tipo, chave_hash) values (null, repeat('a', 64)) $$,
   '23502', null, 'NOT NULL: chave_tipo nulo recusado');
 select throws_ok($$ insert into interno.tentativa_login (chave_tipo, chave_hash, ocorrido_em) values ('email', repeat('a', 64), null) $$,
