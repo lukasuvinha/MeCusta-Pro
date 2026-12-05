@@ -54,7 +54,7 @@
 - [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
 - [x] **AUTH-05**: Ao atingir o limite, alerta imediato ao administrador (`ADMIN_ALERT_EMAIL`, conta mascarada, 1 por e-mail a cada 24 h) e aviso à dona no login certo seguinte ("houve N tentativas, foi você?", 1 por 24 h), sem nenhuma resposta ao visitante mudar com a existência da conta (texto ajustado à decisão do Lukas de 2026-12-05, DECISOES; antes: "Ao atingir o limite, e-mail de aviso à dona")
 - [x] **AUTH-06**: Login certo zera os contadores
-- [ ] **AUTH-08**: MFA TOTP opcional desde o 1º deploy (pedido do Lukas, 2026-12-04); quem ativa só acessa dados com `aal2`, exigido no banco por policy restritiva. Passkey opcional: fase 3.1 (Q10, decidida em 2026-12-04)
+- [x] **AUTH-08**: MFA TOTP opcional desde o 1º deploy (pedido do Lukas, 2026-12-04); quem ativa só acessa dados com `aal2`, exigido no banco por policy restritiva. Passkey opcional: fase 3.1 (Q10, decidida em 2026-12-04)
 - [ ] **AUTH-07**: Camadas extras: regra de rate limit da Cloudflare na rota de login + limites nativos do Auth (MFA TOTP opcional, depois). Repetir o teste de logins errados na nuvem só com pedido do Lukas
 
 ### Cadastros (Fase 4)

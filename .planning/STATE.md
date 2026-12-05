@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Esqueleto do app + 1º deploy
 status: executing
-stopped_at: Completed 03-05-PLAN.md
-last_updated: "2026-12-05T13:49:51.707Z"
+stopped_at: Completed 03-06-PLAN.md
+last_updated: "2026-12-05T14:43:32.656Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 03 execution started
-state_head: 80dd1a14ed4cc1696069f64aa5a2babbb1edf038
+state_head: 18734b37f133f641426ce129705e2a5b044c9669
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 24
-  completed_plans: 20
+  completed_plans: 21
   percent: 36
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
@@ -75,6 +75,7 @@ Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas;
 | Phase 02.1 P04 | n/c | 3 tasks | 16 files |
 | Phase 03 P04 | 40min | 2 tasks | 35 files |
 | Phase 03 P05 | 10h | 2 tasks | 40 files |
+| Phase 03 P06 | sessão longa (várias horas, com compactação de contexto) | 2 tasks | 40 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,7 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 03]: 03-04: widget do Turnstile implícito (div data-*), sem ilha Svelte nem hash na CSP; CSP com Turnstile só em /entrar
 - [Phase 03]: 03-04: rate limit do Worker 20 POSTs/min por IP; login falha fechada (503) se segredo, binding ou RPC do contador faltarem; token ausente e captcha_failed não contam como falha de senha
 - [Phase 03]: 03-05: aviso de login opção B (aviso à dona só após login certo; alerta ao administrador no teto, sem consultar existência da conta)
+- [Phase 03]: 03-06: aal2 exigido no banco por policy restritiva em toda tabela de dados; contador de códigos TOTP por auth.uid() sem parâmetro; sem Turnstile na tela do código; até 2 aparelhos; QR do Auth refeito como SVG próprio em <img>
 
 ### Pending Todos
 
@@ -131,8 +133,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-05T13:49:51.473Z
-Stopped at: Completed 03-05-PLAN.md
-Resume: executar o 03-06 (MFA TOTP opcional com aal2 exigido no banco por policy restritiva, AUTH-08). Do 03-05 ficam: AUTH-04 e AUTH-05 NÃO marcados (SMTP real é do 03-09; o texto de AUTH-05 diverge da decisão B, o Lukas decide); resíduos dos avisos no 03-05-SUMMARY
+Last session: 2026-12-05T14:43:32.411Z
+Stopped at: Completed 03-06-PLAN.md
+Resume: executar o 03-07 (nada do 03-09 antes de e-mail e domínio). Pendências herdadas: AUTH-04 e AUTH-05 NÃO marcados (SMTP real é do 03-09; o texto de AUTH-05 diverge da decisão B, o Lukas decide); resíduos dos avisos no 03-05-SUMMARY e do MFA no 03-06-SUMMARY (caminho direto à API do Auth não passa pelo contador; TOTP repetível na janela).
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

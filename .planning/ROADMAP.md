@@ -182,7 +182,7 @@ Plans:
   9. **(B2)** Recuperação de senha e SMTP funcionando (e-mail real só na nuvem; local pelo Mailpit, religado com motivo D14)
   10. **(B4)** `jwt_expiry = 900` com renovação da sessão no servidor; token de antes do logout para de valer em até 15 min
   11. **(pedido de 2026-12-04)** MFA TOTP opcional; quem ativa só lê e grava dados com sessão `aal2` (policy restritiva no banco)
-**Plans**: 5/9 plans executed (ondas 1–9, sequenciais) — plano aprovado pelo Lukas em 2026-12-04
+**Plans**: 6/9 plans executed (ondas 1–9, sequenciais) — plano aprovado pelo Lukas em 2026-12-04
 (`Claude-Outputs/017-fase3-plano.md`, decisões Q1–Q11)
 
 Plans:
@@ -191,7 +191,7 @@ Plans:
 - [x] 03-03-PLAN.md — migration tentativa_login (interno) + funções de contagem, com ataques e mutação (B2)
 - [x] 03-04-PLAN.md — login com contadores, Turnstile, espera e rate limit; CAPTCHA nativo do Auth (B2, Q1)
 - [x] 03-05-PLAN.md — esqueci a senha, redefinição pelo servidor, Mailpit e aviso à dona (B2)
-- [ ] 03-06-PLAN.md — MFA TOTP opcional com aal2 exigido no banco por policy restritiva (AUTH-08)
+- [x] 03-06-PLAN.md — MFA TOTP opcional com aal2 exigido no banco por policy restritiva (AUTH-08)
 - [ ] 03-07-PLAN.md — navegação de 4 destinos, tema, capturas 390/768/1366 claro e escuro, axe, XSS na saída (A13)
 - [ ] 03-08-PLAN.md — [BLOCKING] verificação local, relatório 018 e auditoria de atacante 019
 - [ ] 03-09-PLAN.md — checklist de deploy (C2, A11, grants, B1 na nuvem), deploy guiado e documentação
@@ -276,7 +276,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorv
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
 | 2.1. Correções da auditoria 010 (INSERTED) | 4/4 | Complete    | 2026-12-04 |
-| 3. Esqueleto do app + 1º deploy | 5/9 | In Progress | - |
+| 3. Esqueleto do app + 1º deploy | 6/9 | In Progress | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
 | 6. Vendas e painel | 0/TBD | Not started | - |
