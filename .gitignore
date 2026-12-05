@@ -40,3 +40,6 @@ coverage/
 # Saída do Playwright (relatório HTML e arquivos de execução): gerada a cada rodada
 playwright-report/
 test-results/
+
+# Capturas de tela geradas pelo e2e (tests/e2e/visual.spec.ts); as do relatório vão para Claude-Outputs/capturas/ com CAPTURAS_DIR.
+capturas-e2e/

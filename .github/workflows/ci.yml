@@ -152,6 +152,20 @@ jobs:
       - name: e2e (390/768/1366 px x claro/escuro)
         run: npm run e2e
 
+      # Capturas de tela de todas as páginas, nos 6 projetos (tests/e2e/visual.spec.ts grava em capturas-e2e/). Sobem mesmo
+      # se o e2e falhar (`if: always()`): é justamente quando se quer ver a tela. Retenção curta (7 dias): são imagens de
+      # dado fictício do seed, mas não há motivo para guardá-las por meses. A referência de pixel (toHaveScreenshot) é a
+      # gerada AQUI, contra o build no workerd (decisão do Lukas, DECISOES 2026-12-04); como ainda não há baseline
+      # commitada, hoje o job só captura. Ativar: ver "Pendente" do 03-07-SUMMARY.
+      - name: Capturas de tela (artefato)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-e2e
+          path: capturas-e2e/
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Parar o Supabase
         if: always()
         run: npx supabase stop
