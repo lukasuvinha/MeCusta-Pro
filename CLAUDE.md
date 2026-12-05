@@ -203,10 +203,9 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `ROTAS_PUBLICAS` de `src/middleware.ts` abre sem sessão.
 - **Limite do B4:** o logout revoga o refresh token, mas o access token já emitido segue aceito pelo `getClaims()` até vencer
   (`jwt_expiry = 900`, 15 min). Teste `LIMITE CONHECIDO` em `sessao.test.ts` documenta isso.
-- **CSP estrita (`script-src 'self'`, `style-src 'self'`) x ilhas Svelte:** o Astro emite `<script>` e `<style>` inline para
-  hidratar ilhas (`astro-island`), e a CSP os bloqueia em silêncio (a ilha não hidrata). Antes da 1ª ilha (03-07): usar
-  `security.csp` do Astro (hashes) ou acrescentar os hashes em `src/lib/seguranca/cabecalhos.ts`, com teste. O CSS vai sempre
-  em arquivo (`build.inlineStylesheets: 'never'`); nunca `style="..."` nem `<script>` inline.
+- **CSP estrita (`script-src 'self'`, `style-src 'self'`) x ilhas Svelte:** o Astro emite `<script>` e `<style>` inline para hidratar ilhas, e a CSP
+  os bloqueava em silêncio. Resolvido no 03-07 com hashes (ver "Ilha Svelte + CSP" mais abaixo). O CSS vai sempre em arquivo
+  (`build.inlineStylesheets: 'never'`); nunca `style="..."` nem `<script>` inline escritos à mão.
 - **Exceção nomeada da CSP: só `/entrar` e `/esqueci-a-senha` (03-05), e só o Turnstile** (Fase 3, 03-04): `politicaCsp({ turnstile: true })` acrescenta
   `https://challenges.cloudflare.com` em `script-src` e em `frame-src`, nada mais (sem `unsafe-inline`/`unsafe-eval`), e o
   middleware só a usa para esses dois caminhos (o Auth exige o token também em `/recover`). O widget é montado pelo script da Cloudflare a partir de uma `<div class="cf-turnstile"
@@ -311,6 +310,29 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `tests/integracao/totp.ts` (RFC 6238, Web Crypto); o segredo nunca vai a log nem a arquivo. O QR vai como `<img src="data:...">` refeito por
   `qr.ts` (nunca `{@html}`). Código TOTP só com 6 dígitos ASCII (espaço no meio é aceito, quebra de linha não): texto mal formado é 400 e não
   conta como tentativa. Mudou `[auth.mfa.totp]`: `supabase stop && start`.
+- **Ilha Svelte + CSP (Fase 3, 03-07):** uma ilha (`client:load`) faz o Astro escrever `<script>` e `<style>` inline, e a CSP estrita os bloqueava
+  (a ilha nunca hidratava). A saída é **hash, nunca `unsafe-inline`**: `security.csp: true` no `astro.config.mjs` faz o Astro calcular os
+  SHA-256 no build; o middleware lê do cabeçalho da resposta SÓ os hashes bem formados (`hashesDaCspDoAstro`) e os junta à política do app
+  (`politicaCsp`), que segue a única CSP da resposta. Ilha nova funciona sem mexer na CSP. **Não escreva `style="..."` nem `style:prop` em
+  componente** (o Svelte emite atributo `style` no HTML do servidor, que não tem hash e é bloqueado), nem `<script is:inline>`/`set:html`.
+  `tests/integracao/ilhas-csp-tema.test.ts` confere que CADA bloco inline do HTML tem o seu hash, e o `e2e/tema.spec.ts` que a ilha hidrata
+  sem violação de CSP no console. Quando o Astro mudar de versão, os hashes mudam sozinhos (são recalculados no build).
+- **Tema (03-07):** cookie `tema` (`sistema`/`claro`/`escuro`), lido em `Base.astro` e validado por allowlist (`src/lib/tema.ts`): valor fora da lista
+  vira `sistema` e o texto do cookie nunca é copiado para o HTML. O servidor escreve `data-theme` no `<html>` (sem piscar); `sistema` não escreve
+  o atributo. A ilha `SeletorTema` grava o cookie e troca o atributo na hora, com UMA View Transition por vez e nenhuma sob `prefers-reduced-motion`.
+- **Navegação (03-07):** os 4 destinos e os subitens de Cadastros moram em `src/components/navegacao/destinos.ts` (fonte única das 3 navegações; o
+  CSS mostra uma por largura, sem JavaScript). Os subitens do menu lateral são âncoras de `/cadastros` até as telas existirem. "Sair" e o atalho
+  da Segurança moram em `/configuracoes`. Página interna usa o layout `App.astro` (navegação + nome da confeitaria + `<h1>`); entrada e
+  recuperação de senha seguem no `Base.astro`. O `<h1>` é o título da página; o nome da confeitaria fica na barra do topo (`banner`).
+- **XSS na saída (03-07):** `tests/integracao/xss-saida.test.ts` roda no projeto Vitest **"astro"** (`vitest.astro.config.ts`, Container API do Astro;
+  componente .astro só se renderiza ali) e abre o HTML num Chromium sem CSP; também varre `src/` atrás de `set:html`, `{@html}`, `innerHTML`,
+  `insertAdjacentHTML`, `document.write`, `eval` e `new Function`. Teste novo que renderiza `.astro` entra no `include` desse arquivo de config.
+- **Visual no CI (03-07):** `tests/e2e/visual.spec.ts` sempre captura (deviceScaleFactor 2) em `capturas-e2e/` (ou `CAPTURAS_DIR`) e só compara pixel
+  com `toHaveScreenshot` quando `CI` está definido E a pasta `tests/e2e/visual.spec.ts-snapshots` existe. A referência é a gerada pelo job do CI
+  (`npx playwright test visual --update-snapshots` no runner), nunca a do servidor de dev. Diferença só de pixel local não é falha.
+- **Playwright e CSS:** logo depois de navegar, `locator(':visible')` pode ver as 3 navegações (o CSS ainda não valeu). Use `entrar()` de
+  `tests/e2e/sessao.ts` (espera `load`) e `expect(...).toHaveCount(1)` antes de agir. O widget do Turnstile vem da Cloudflare: sem rede, o e2e de
+  login falha por falta do token (já aconteceu 1 vez, não é bug do app).
 
 ## Visual
 

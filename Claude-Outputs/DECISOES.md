@@ -514,3 +514,25 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   mesmo código TOTP mais de uma vez dentro da janela (sem proteção contra repetição); (c) a dica barata do middleware (`nextLevel` no
   cookie) pode estar velha, mas é conferida ao vivo no Auth e, de qualquer modo, quem barra os dados é o banco; (d) se o Auth ficar
   fora do ar, o middleware não trava o app (o banco continua barrando os dados em aal1).
+- **Navegação, tema, ilhas e XSS na saída (03-07, execução), 2026-12-05.** Escolhas técnicas que o Lukas pode ajustar:
+  - **CSP das ilhas por hash, nunca `unsafe-inline`.** Uma ilha `client:load` faz o Astro escrever `<script>` e `<style>` inline (o alerta do 03-02
+    se confirmou). `security.csp: true` faz o Astro calcular, no build, o SHA-256 desses blocos; o middleware lê do cabeçalho da resposta só os hashes
+    bem formados (`'sha256-` + 43 caracteres base64 + `='`) e os junta à política do app. Fontes, URLs e `unsafe-*` que viessem naquele cabeçalho são
+    descartados. Efeito colateral aceito: o Astro devolve a MESMA lista de hashes em toda página (a dos 5 diretivos de cliente e da ilha), então uma
+    página sem ilha também aceita esses blocos conhecidos do Astro (não contêm dado nenhum). Regra nova: nada de `style="..."`/`style:prop` em componente.
+  - **Tema em cookie `tema`, validado por allowlist no servidor** (`sistema`/`claro`/`escuro`; qualquer outro valor vira `sistema`, e o texto do cookie
+    nunca vai ao HTML). `sistema` não escreve `data-theme`; o CSS segue `prefers-color-scheme`. A ilha grava o cookie (não é HttpOnly, é só aparência;
+    `SameSite=Lax`, 1 ano, `Secure` em HTTPS) e troca o atributo na hora com UMA View Transition por vez (nenhuma sob `prefers-reduced-motion`).
+  - **Ícones: `@lucide/svelte` 1.87.0** (o RESEARCH já registrava que o `lucide-svelte` do README do design system está congelado; o pacote mantido é este).
+    Importados um a um (`@lucide/svelte/icons/<nome>`) para o build levar só os 5 usados. Também entrou `@axe-core/playwright` 4.14.1 (MPL-2.0, só dev).
+  - **Navegação sem JavaScript:** os 3 componentes (barra inferior, trilho, menu lateral) existem no HTML e o CSS mostra um por largura; o item atual
+    sai marcado pelo servidor (`aria-current="page"`). Lista única em `destinos.ts`. Os subitens de Cadastros (menu lateral) são âncoras de `/cadastros`
+    até as telas existirem (decisão minha, para não linkar rota que daria 404).
+  - **"Sair" e o atalho "Segurança da conta" saíram do Início e foram para `/configuracoes`** (o design system põe conta em Configurações). Os e2e que
+    clicavam em "Sair" a partir do Início agora abrem `/configuracoes` antes. O `<h1>` do Início virou "Início"; o nome da confeitaria fica na barra do topo.
+  - **`/configuracoes/seguranca` (03-06) continua no layout de cartão centralizado, sem a navegação.** Passá-la para o `App.astro` pede refazer o
+    cartão e as capturas do 03-06; ficou para a limpeza visual. Tem o link "Voltar para o início".
+  - **Comparação visual:** `visual.spec.ts` sempre captura e só compara pixel no CI e com baseline commitada (pasta `tests/e2e/visual.spec.ts-snapshots`).
+    A baseline tem que nascer no runner do CI (`--update-snapshots`), nunca da máquina de dev (decisão de 2026-12-04). Hoje o CI só captura e sobe o artefato.
+  - **XSS na saída provado em 4 camadas** (API grava, Container API renderiza, Chromium sem CSP abre, varredura do código). Isso exigiu um 2º projeto no
+    Vitest (`vitest.astro.config.ts`, com `getViteConfig`) só para o arquivo que renderiza `.astro`.
