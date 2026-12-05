@@ -317,10 +317,10 @@ select ok(not has_table_privilege('authenticated', 'public.produto', 'UPDATE')
       and not has_table_privilege('authenticated', 'public.produto', 'INSERT')
       and not has_table_privilege('authenticated', 'public.custo_fixo', 'INSERT'),
   'A6 (catálogo): authenticated não tem INSERT nem UPDATE de tabela inteira em custo_fixo e produto');
-select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'custo_fixo'), 4,
-  'catálogo: custo_fixo tem 4 policies (select, insert, update, delete)');
-select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'produto'), 3,
-  'catálogo: produto tem 3 policies (select, insert, update; sem delete)');
+select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'custo_fixo' and permissive = 'PERMISSIVE'), 4,
+  'catálogo: custo_fixo tem 4 policies permissivas (select, insert, update, delete; a restritiva de aal2 é conferida no 72)');
+select is((select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'produto' and permissive = 'PERMISSIVE'), 3,
+  'catálogo: produto tem 3 policies permissivas (select, insert, update; sem delete)');
 
 select * from finish();
 rollback;

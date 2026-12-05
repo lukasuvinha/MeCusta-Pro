@@ -15,6 +15,7 @@
 --   * nenhum INSERT/UPDATE de tabela inteira: só por coluna;
 --   * id, criado_em e confeitaria_id nunca são atualizáveis; id e criado_em nunca são inseríveis;
 --   * DELETE só existe onde a D4 manda (receita_ingrediente e custo_fixo), com policy correspondente.
+--   * (plano 03-06, MFA) toda tabela tem a policy RESTRITIVA que exige aal2 de quem ativou o app autenticador.
 --
 -- Conceito: cada meta-teste é um `is_empty` sobre uma consulta que lista as VIOLAÇÕES. Se a regra
 -- for quebrada, o diagnóstico do pgTAP já imprime QUAL tabela/policy escapou.
@@ -27,7 +28,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(20);
 
 -- ---------------- controles: o universo olhado não está vazio ----------------
 select cmp_ok((select count(*)::int from pg_policies where schemaname = 'public'),
@@ -65,8 +66,8 @@ select is_empty(
 -- A forma única é uma policy por comando.
 select is_empty(
   $$ select p.tablename || '.' || p.policyname from pg_policies p
-     where p.schemaname = 'public' and p.cmd = 'ALL' $$,
-  'forma única: nenhuma policy "for all" (uma policy por comando)');
+     where p.schemaname = 'public' and p.cmd = 'ALL' and p.permissive = 'PERMISSIVE' $$,
+  'forma única: nenhuma policy PERMISSIVA "for all" (uma policy por comando; a restritiva do MFA é a exceção, conferida abaixo)');
 
 -- auth.uid() sem o `(select ...)` é reavaliada a cada linha (lento) e foge do padrão. A consulta troca
 -- o texto embrulhado por nada e vê se sobrou um `auth.uid()` solto; e exige o embrulhado em toda policy.
@@ -74,18 +75,49 @@ select is_empty(
   $$ select p.tablename || '.' || p.policyname
      from pg_policies p
      cross join lateral (select coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '') as expr) e
-     where p.schemaname = 'public'
+     where p.schemaname = 'public' and p.permissive = 'PERMISSIVE'
        and (e.expr not like '%( SELECT auth.uid() AS uid)%'
             or replace(e.expr, '( SELECT auth.uid() AS uid)', '') like '%auth.uid()%') $$,
-  'D1: toda policy usa (select auth.uid()) embrulhado e nenhuma usa auth.uid() solto');
+  'D1: toda policy permissiva usa (select auth.uid()) embrulhado e nenhuma usa auth.uid() solto');
 
 -- Fora a própria `membro` (que compara user_id com a usuária), toda policy confere o dono da linha
 -- consultando o vínculo em `membro`. Policy que não cita `membro` não está ligada a vínculo nenhum.
 select is_empty(
   $$ select p.tablename || '.' || p.policyname
-     from pg_policies p where p.schemaname = 'public' and p.tablename <> 'membro'
+     from pg_policies p where p.schemaname = 'public' and p.tablename <> 'membro' and p.permissive = 'PERMISSIVE'
        and (coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '')) not like '%membro%' $$,
-  'D1: toda policy fora de membro cita a tabela membro (dono conferido pelo vínculo)');
+  'D1: toda policy permissiva fora de membro cita a tabela membro (dono conferido pelo vínculo)');
+
+-- ---------------- MFA (plano 03-06): a policy RESTRITIVA de aal2 ----------------
+-- Quem ativou o app autenticador só usa os dados com sessão aal2, e isso mora no banco (migration *_mfa_exige_aal2).
+-- As policies restritivas somam por AND com as permissivas: nunca abrem nada, só estreitam. As três regras abaixo
+-- fecham a porta de uma tabela FUTURA nascer sem ela (e o ataque do 84 prova que, com ela, o aal1 não passa).
+--
+-- (a) TODA tabela de public tem uma policy RESTRITIVA `for all` para {authenticated} que cita a função do nível
+--     exigido e o valor 'aal2'. Se alguém criar a tabela de vendas e esquecer, ou escrever a policy como PERMISSIVA
+--     (que soma por OR e não barra nada), este teste reprova e diz qual tabela.
+select is_empty(
+  $$ select c.relname from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+       and not exists (select 1 from pg_policies p
+                       where p.schemaname = 'public' and p.tablename = c.relname
+                         and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL' and p.roles = '{authenticated}'
+                         and p.qual like '%interno.aal_exigido()%' and p.qual like '%aal2%'
+                         and p.qual like '%aal1%') $$,
+  'MFA: toda tabela de public tem a policy restritiva de aal2 (for all, {authenticated}, cita interno.aal_exigido())');
+
+-- (b) Toda restritiva do projeto é uma dessas: restritiva com outra forma (por exemplo `using (true)`, que não exige
+--     nada) é uma exceção que alguém tem de decidir de propósito, não passar batida.
+select is_empty(
+  $$ select p.tablename || '.' || p.policyname from pg_policies p
+     where p.schemaname = 'public' and p.permissive = 'RESTRICTIVE'
+       and not (p.cmd = 'ALL' and p.roles = '{authenticated}' and p.qual like '%interno.aal_exigido()%'
+                and p.qual like '%aal2%' and p.qual like '%aal1%') $$,
+  'MFA: nenhuma policy restritiva de public foge da forma "exige aal2 de quem tem fator verificado"');
+
+-- (c) Controle de que o universo não está vazio: hoje são 10 (uma por tabela). Só cresce.
+select cmp_ok((select count(*)::int from pg_policies where schemaname = 'public' and permissive = 'RESTRICTIVE'),
+  '>=', 10, 'controle: o meta-teste enxerga as 10 policies restritivas de aal2 (universo não vazio; só cresce)');
 
 -- ---------------- grants por coluna ----------------
 -- Privilégio de tabela inteira SOMA com os de coluna: um `grant update on public.x` anula todo o

@@ -25,7 +25,7 @@
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(26);
 
 -- ---------------- META: o universo olhado não está vazio (controle de que os meta-testes não são vácuo) ----------------
 -- Sem este controle, um filtro errado (schema trocado, relkind errado) faria todo meta-teste
@@ -136,10 +136,20 @@ select is_empty(
        and (not coalesce(array_to_string(p.proconfig, ',') like '%search_path=%', false)
             or (p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
                                                   'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
-                                                  'login_aviso_dona_devido(text)')
+                                                  'login_aviso_dona_devido(text)', 'interno.aal_exigido()')
                 and (has_function_privilege('anon', p.oid, 'EXECUTE')
-                     or has_function_privilege('authenticated', p.oid, 'EXECUTE')))) $$,
-  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 5 do login');
+                     or has_function_privilege('authenticated', p.oid, 'EXECUTE')))
+            -- 2ª EXCEÇÃO NOMEADA (plano 03-06, MFA): `interno.aal_exigido()` é executada pelas policies *_exige_aal2 com os
+            -- direitos de `authenticated`, então authenticated PRECISA do EXECUTE. Mas só ele: o visitante (anon) não.
+            or (p.oid::regprocedure::text = 'interno.aal_exigido()' and has_function_privilege('anon', p.oid, 'EXECUTE'))) $$,
+  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 5 do login e a interno.aal_exigido() (só authenticated)');
+
+-- Controle positivo da 2ª exceção: ela existe, é DEFINER, tem search_path fixo e é executável SÓ por authenticated.
+select ok((select p.prosecdef and array_to_string(p.proconfig, ',') like '%search_path=%'
+                  and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                  and not has_function_privilege('anon', p.oid, 'EXECUTE')
+             from pg_proc p where p.oid = to_regprocedure('interno.aal_exigido()')),
+  'controle: interno.aal_exigido() existe, é DEFINER com search_path fixo e só authenticated a executa');
 
 -- ---------------- ATAQUES: A1 (TRUNCATE) ----------------
 -- TRUNCATE apaga a tabela inteira e IGNORA o RLS (e os triggers de linha). Alvo: custo_fixo,

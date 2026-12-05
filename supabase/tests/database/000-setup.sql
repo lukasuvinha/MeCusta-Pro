@@ -54,6 +54,37 @@ begin
 end;
 $$;
 
+-- Versão com o NÍVEL DE GARANTIA da sessão (plano 03-06, MFA). O JWT que o Supabase Auth emite leva o claim `aal`
+-- ("authenticator assurance level"): `aal1` = entrou só com a senha; `aal2` = senha + código do app autenticador.
+-- Os testes de MFA fabricam o JWT com o nível que querem simular. `p_aal` nulo = JWT SEM o claim (um JWT antigo ou
+-- adulterado), que o banco tem de tratar como aal1. É uma sobrecarga: a versão de 1 argumento (JWT sem `aal`) segue igual.
+create or replace function tests.autenticar_como(p_id uuid, p_aal text)
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', p_id, 'role', 'authenticated', 'aal', p_aal)::text, true);
+  set local role authenticated;
+end;
+$$;
+
+-- Cria um fator de MFA (app autenticador) para a usuária, direto na tabela do Auth. `p_status` é 'verified' (a dona
+-- terminou de ativar: digitou o código de confirmação) ou 'unverified' (leu o QR code mas nunca confirmou). O segredo é
+-- um texto sem valor: ninguém gera código com ele (os testes que geram código de verdade usam o Auth, não este helper).
+create or replace function tests.criar_fator_totp(p_user uuid, p_status text default 'verified')
+returns uuid
+language plpgsql
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+begin
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+  values (v_id, p_user, 'fator-de-teste-' || v_id, 'totp', p_status::auth.factor_status, now(), now(), 'segredo-sem-valor');
+  return v_id;
+end;
+$$;
+
 -- Volta a ser o administrador (postgres) para conferir o resultado "por fora" do RLS.
 create or replace function tests.sair()
 returns void
