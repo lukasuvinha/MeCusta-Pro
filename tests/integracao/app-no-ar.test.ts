@@ -57,7 +57,11 @@ describe('app no ar (workerd)', () => {
   it('não há CSS nem JavaScript embutido na página (a CSP `style-src \'self\'` depende disso)', async () => {
     const html = await (await fetch(`${app.base}/entrar`)).text();
     expect(html).not.toMatch(/<style[\s>]/i);
-    expect(html).not.toMatch(/<script[\s>]/i);
+    // Script: o ÚNICO permitido é o arquivo EXTERNO do Turnstile (plano 03-04), que a CSP da tela de entrada libera.
+    // Nenhum <script> inline (sem src) nem de outra origem.
+    const scripts = html.match(/<script[\s>][^>]*>/gi) ?? [];
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]).toMatch(/^<script src="https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js"[^>]*>$/);
     expect(html).not.toMatch(/\sstyle="/i);
   });
 

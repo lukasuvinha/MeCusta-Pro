@@ -83,7 +83,12 @@ interface Opcoes {
 
 async function pedir(caminho: string, o: Opcoes = {}): Promise<Response> {
   const metodo = o.metodo ?? 'GET';
-  const cabecalhos: Record<string, string> = { ...o.cabecalhos };
+  // Cada pedido sai de um IPv6 de documentação diferente (CF-Connecting-IP): o app limita 20 POSTs por minuto por IP
+  // (plano 03-04) e conta falhas por IP; sem isto, os ~40 logins deste arquivo viriam todos "do mesmo IP".
+  const cabecalhos: Record<string, string> = {
+    'cf-connecting-ip': `2001:db8:${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}::1`,
+    ...o.cabecalhos,
+  };
   if (o.jarro && o.jarro.size > 0) cabecalhos.cookie = cabecalhoCookie(o.jarro);
   const origem = o.origem === undefined ? app.base : o.origem;
   if (metodo !== 'GET' && origem) cabecalhos.origin = origem;
@@ -454,9 +459,13 @@ describe('login errado', () => {
     const ataque = '"><script>alert(1)</script>';
     const html = await (await entrar('/entrar', { email: ataque, senha: 'senha-qualquer-12' })).r.text();
     // O texto fica DENTRO do atributo value="...": a aspa do ataque virou &quot; e não fecha o atributo, então o
-    // <script> é só texto. Tirando o conteúdo do atributo, não pode sobrar nenhum <script> na página.
+    // <script> é só texto. Tirando o conteúdo do atributo, o único <script> que sobra é o arquivo externo do Turnstile
+    // (plano 03-04): nenhum dos que o ataque tentou injetar.
     expect(html).toContain('value="&quot;');
-    expect(html.replace(/value="[^"]*"/g, 'value=""')).not.toMatch(/<script/i);
+    const semValores = html.replace(/value="[^"]*"/g, 'value=""');
+    expect(semValores.match(/<script/gi)).toHaveLength(1);
+    expect(semValores).toContain('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"');
+    expect(semValores).not.toContain('alert(1)');
     expect(html).not.toContain('senha-qualquer-12');
   });
 

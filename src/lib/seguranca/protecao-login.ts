@@ -1,0 +1,46 @@
+// Proteção de login no SERVIDOR (Fase 3, plano 03-04, achado B2): fala com as 3 RPCs do 03-03 e diz a espera em
+// português. Quem DECIDE é o banco (janela de 1 h, escada de espera, desafio); este arquivo só chama e valida o formato
+// da resposta. Nada aqui recebe e-mail ou IP em texto: só os hashes (hash.ts).
+//
+// Política de falha: se uma RPC falhar (banco fora, resposta em formato inesperado), devolvemos `null`/`false` e a tela
+// responde "indisponível" (503). Falhar FECHADO (não deixar entrar sem contar) é intencional: sem o banco o Auth, que
+// usa o mesmo Postgres, também não funciona, então não se perde nada de verdade.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export interface SituacaoDeLogin {
+  /** A partir de 4 falhas por e-mail ou 10 por IP (na última hora): o widget aparece e o envio sem token é recusado. */
+  desafio: boolean;
+  /** Segundos que FALTAM para poder tentar de novo (0 = pode agora). Não precisa de relógio no servidor. */
+  esperaSegundos: number;
+}
+
+/** Teto da escada de espera (600 s = 10 min). Nunca bloqueio permanente. */
+export const TETO_DA_ESPERA_SEGUNDOS = 600;
+
+/** "30 s" abaixo de 1 min; "N min" (arredondado PARA CIMA) daí em diante. Valor estranho vira "1 s" ou o teto. */
+export function textoDaEspera(segundos: number): string {
+  if (Number.isNaN(segundos)) return '1 s';
+  const s = Math.min(Math.max(Math.ceil(segundos), 1), TETO_DA_ESPERA_SEGUNDOS);
+  return s < 60 ? `${s} s` : `${Math.ceil(s / 60)} min`;
+}
+
+/** `login_situacao`: devolve UM objeto { desafio, espera_segundos }. Qualquer outra forma = falha (null). */
+export async function consultarSituacao(supabase: SupabaseClient, hashEmail: string, hashIp: string): Promise<SituacaoDeLogin | null> {
+  const { data, error } = await supabase.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp });
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const { desafio, espera_segundos: espera } = data as { desafio?: unknown; espera_segundos?: unknown };
+  if (typeof desafio !== 'boolean' || typeof espera !== 'number' || !Number.isFinite(espera) || espera < 0) return null;
+  return { desafio, esperaSegundos: espera };
+}
+
+/** `login_registrar_falha`: soma 1 ao e-mail e ao IP. Chamada ANTES de responder (senão a rajada passa na frente). */
+export async function registrarFalha(supabase: SupabaseClient, hashEmail: string, hashIp: string): Promise<boolean> {
+  const { error } = await supabase.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp });
+  return !error;
+}
+
+/** `login_registrar_sucesso`: zera o contador do e-mail. Exige sessão: use o cliente que ACABOU de fazer login. */
+export async function registrarSucesso(supabase: SupabaseClient, hashEmail: string): Promise<boolean> {
+  const { error } = await supabase.rpc('login_registrar_sucesso', { p_email_hash: hashEmail });
+  return !error;
+}

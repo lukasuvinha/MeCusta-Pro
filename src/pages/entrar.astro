@@ -1,22 +1,38 @@
 ---
-// Tela de entrada: formulário HTML puro (sem JavaScript) tratado no servidor. O navegador envia o POST para cá, o
-// servidor fala com o Supabase Auth e devolve o cookie da sessão (HttpOnly) ou a tela de novo com a mensagem de erro.
+// Tela de entrada: formulário HTML tratado no servidor. O navegador envia o POST para cá, o servidor fala com o Supabase
+// Auth e devolve o cookie da sessão (HttpOnly) ou a tela de novo com a mensagem. A única parte com JavaScript é o widget
+// do Turnstile (o CAPTCHA), que preenche o campo `cf-turnstile-response` do formulário.
 //
-// Regras de segurança desta tela:
-//   - mensagem única "E-mail ou senha incorretos", sem dizer qual dos dois errou (senão dá para descobrir quais
-//     e-mails têm conta);
+// Proteção de login (Fase 3, plano 03-04, achado B2). Ordem do POST, de propósito:
+//   1. rate limit do Worker por IP (estourou: 429, nem toca o banco);
+//   2. lê o formulário e confere tamanhos (nada de hashear texto gigante);
+//   3. consulta o contador no banco (`login_situacao`, só com hashes HMAC de e-mail e IP): se há ESPERA, responde 429
+//      sem chamar o Auth, e a conta não sobe sozinha enquanto a dona espera;
+//   4. exige o token do CAPTCHA (sem token: recusa sem chamar o Auth e sem contar como erro de senha);
+//   5. chama o Auth (que confere o token com a Cloudflare e a senha);
+//   6. falha de senha: REGISTRA a falha no banco ANTES de responder; sucesso: zera o contador do e-mail.
+// Regras da tela:
+//   - mensagem única "E-mail ou senha incorretos", sem dizer qual dos dois errou (senão dá para descobrir quais e-mails
+//     têm conta); o tempo de espera aparece igual para e-mail existente e inexistente;
 //   - ?volta= só aceita caminho interno (caminhoDeVoltaSeguro);
 //   - a senha nunca volta no HTML; o e-mail digitado volta, escapado pelo Astro (nada de set:html);
 //   - só aceita corpo de formulário; qualquer outro tipo de corpo é recusado.
-// Contadores de falha, Turnstile e espera progressiva entram nos planos 03-03 e 03-04.
+import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import { marca } from '../config/marca';
+import { hashDoEmail, hashDoIp } from '../lib/seguranca/hash';
+import { ipDaRequisicao } from '../lib/seguranca/ip';
+import { consultarSituacao, registrarFalha, registrarSucesso, textoDaEspera } from '../lib/seguranca/protecao-login';
+import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { caminhoDeVoltaSeguro } from '../lib/seguranca/volta';
+import { criarClienteAnonimo } from '../lib/supabase/servidor';
 
 const MENSAGENS = {
   incorreto: 'E-mail ou senha incorretos.',
   vazio: 'Informe o e-mail e a senha.',
   muitas: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+  rede: 'Muitas tentativas vindas desta rede. Aguarde 1 minuto e tente de novo.',
+  verificacao: 'Não foi possível confirmar a verificação de segurança. Aguarde alguns segundos e tente de novo.',
   indisponivel: 'Não foi possível entrar agora. Tente de novo em instantes.',
   formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
 } as const;
@@ -27,49 +43,131 @@ const MAX_SENHA_BYTES = 72;
 
 let erro: string | null = null;
 let emailDigitado = '';
+let desafio = false; // true: o widget aparece de verdade (a partir de 4 falhas por e-mail ou 10 por IP)
+let espera = 0; // segundos que faltam, quando o banco mandou esperar
+let aposFalha = false; // mostra o link "Esqueci minha senha"
 
-if (Astro.request.method === 'POST') {
-  let dados: FormData | null = null;
+const SEGREDO = env.LOGIN_HMAC_SEGREDO;
+const CHAVE_DO_SITE = env.TURNSTILE_SITE_KEY;
+// Sem o segredo do HMAC ou sem a chave do site, não há como proteger nem como entrar: falha FECHADA e visível.
+const configurado = typeof SEGREDO === 'string' && SEGREDO.length >= 32 && typeof CHAVE_DO_SITE === 'string' && CHAVE_DO_SITE !== '';
+
+function responder(status: number, mensagem: string) {
+  erro = mensagem;
+  Astro.response.status = status;
+}
+
+/** Aviso de espera em linguagem simples, mais o link de saída ("Esqueci minha senha" sempre funciona). */
+function responderComEspera(status: number, segundos: number) {
+  espera = segundos;
+  aposFalha = true;
+  Astro.response.headers.set('Retry-After', String(Math.ceil(segundos)));
+  responder(status, `Por segurança, tente de novo em ${textoDaEspera(segundos)}.`);
+}
+
+let enderecoDaConexao: string | undefined;
+try {
+  enderecoDaConexao = Astro.clientAddress;
+} catch {
+  enderecoDaConexao = undefined; // sem endereço de conexão (alguns ambientes locais): o contador usa o balde "desconhecido"
+}
+const ip = ipDaRequisicao(Astro.request.headers, enderecoDaConexao);
+
+if (!configurado) {
+  console.error('entrar: LOGIN_HMAC_SEGREDO (>= 32 caracteres) ou TURNSTILE_SITE_KEY ausente no ambiente do Worker.');
+  responder(503, MENSAGENS.indisponivel);
+} else if (Astro.request.method === 'POST') {
+  const hashIp = await hashDoIp(SEGREDO, ip);
+
+  // 1. Rate limit do Worker, por IP (wrangler.jsonc). O binding recebe só o hash: nem o IP passa por ele.
+  let dentroDoLimite: boolean | null = null;
   try {
-    dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+    dentroDoLimite = (await env.LIMITE_LOGIN.limit({ key: hashIp })).success;
   } catch {
-    dados = null;
+    dentroDoLimite = null; // binding ausente ou fora do ar: falha fechada (abaixo)
   }
-  if (!dados) {
-    erro = MENSAGENS.formato;
-    Astro.response.status = 400;
+  if (dentroDoLimite === null) {
+    console.error('entrar: binding LIMITE_LOGIN indisponível.');
+    responder(503, MENSAGENS.indisponivel);
+  } else if (!dentroDoLimite) {
+    Astro.response.headers.set('Retry-After', '60');
+    responder(429, MENSAGENS.rede);
   } else {
-    const email = String(dados.get('email') ?? '').trim();
-    const senha = String(dados.get('senha') ?? '');
-    // Token do CAPTCHA (Turnstile). O Auth do Supabase exige um em TODO login (Q1): o servidor só o repassa, nunca o
-    // confere sozinho (um token vale uma vez, e quem o confere é o Auth, com o segredo dele).
-    const captchaToken = String(dados.get('cf-turnstile-response') ?? '');
-    emailDigitado = email.slice(0, MAX_EMAIL);
-    if (email === '' || senha === '') {
-      erro = MENSAGENS.vazio;
-      Astro.response.status = 400;
-    } else if (email.length > MAX_EMAIL || new TextEncoder().encode(senha).length > MAX_SENHA_BYTES) {
-      erro = MENSAGENS.incorreto;
-      Astro.response.status = 401;
+    // 2. formulário
+    let dados: FormData | null = null;
+    try {
+      dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+    } catch {
+      dados = null;
+    }
+    if (!dados) {
+      responder(400, MENSAGENS.formato);
     } else {
-      const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
-      if (!error) {
-        // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
-        return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
-      }
-      const status = error.status ?? 0;
-      if (status === 429) {
-        erro = MENSAGENS.muitas;
-        Astro.response.status = 429;
-      } else if (status >= 500 || status === 0) {
-        erro = MENSAGENS.indisponivel;
-        Astro.response.status = 503;
+      const email = String(dados.get('email') ?? '').trim();
+      const senha = String(dados.get('senha') ?? '');
+      const captchaToken = String(dados.get(CAMPO_DO_TOKEN) ?? '');
+      emailDigitado = email.slice(0, MAX_EMAIL);
+      if (email === '' || senha === '') {
+        responder(400, MENSAGENS.vazio);
+      } else if (email.length > MAX_EMAIL || new TextEncoder().encode(senha).length > MAX_SENHA_BYTES) {
+        responder(401, MENSAGENS.incorreto);
       } else {
-        erro = MENSAGENS.incorreto;
-        Astro.response.status = 401;
+        const anonimo = criarClienteAnonimo();
+        const hashEmail = await hashDoEmail(SEGREDO, email);
+        // 3. contador no banco
+        const situacao = await consultarSituacao(anonimo, hashEmail, hashIp);
+        if (!situacao) {
+          responder(503, MENSAGENS.indisponivel);
+        } else if (situacao.esperaSegundos > 0) {
+          // Em espera: NÃO chama o Auth (nem para uma senha certa) e NÃO soma falha (a conta não sobe sozinha).
+          desafio = situacao.desafio;
+          responderComEspera(429, situacao.esperaSegundos);
+        } else if (!tokenDeCaptchaValido(captchaToken)) {
+          // 4. sem token (widget ainda não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth.
+          desafio = situacao.desafio;
+          responder(400, MENSAGENS.verificacao);
+        } else {
+          // 5. Auth
+          const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
+          if (!error) {
+            // 6a. sucesso: zera o contador do e-mail (precisa da sessão que acabou de nascer, por isso o cliente da requisição).
+            if (!(await registrarSucesso(Astro.locals.supabase, hashEmail))) {
+              console.error('entrar: login_registrar_sucesso falhou (o login em si deu certo).');
+            }
+            // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
+            return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
+          }
+          const status = error.status ?? 0;
+          if (error.code === 'captcha_failed') {
+            // Token vencido, já usado ou recusado pela Cloudflare: não é erro de senha, não conta. Página nova = widget novo.
+            desafio = situacao.desafio;
+            responder(400, MENSAGENS.verificacao);
+          } else if (status === 429) {
+            responder(429, MENSAGENS.muitas);
+          } else if (status >= 500 || status === 0) {
+            responder(503, MENSAGENS.indisponivel);
+          } else {
+            // 6b. senha (ou e-mail) errado: a falha é gravada ANTES de responder, senão uma rajada passaria na frente.
+            if (!(await registrarFalha(anonimo, hashEmail, hashIp))) {
+              responder(503, MENSAGENS.indisponivel);
+            } else {
+              const depois = await consultarSituacao(anonimo, hashEmail, hashIp);
+              desafio = depois?.desafio ?? true; // sem resposta do banco: o mais cauteloso é mostrar o desafio
+              aposFalha = true;
+              if (depois && depois.esperaSegundos > 0) responderComEspera(401, depois.esperaSegundos);
+              else responder(401, MENSAGENS.incorreto);
+              if (depois && depois.esperaSegundos > 0) erro = `${MENSAGENS.incorreto} ${erro}`;
+            }
+          }
+        }
       }
     }
   }
+} else {
+  // GET: ainda não sabemos o e-mail. O IP sozinho já pode pedir o desafio (10 falhas na última hora). O hash do e-mail
+  // vazio nunca recebe falhas (POST sem e-mail é recusado antes de contar), então só o contador por IP pesa aqui.
+  const situacao = await consultarSituacao(criarClienteAnonimo(), await hashDoEmail(SEGREDO, ''), await hashDoIp(SEGREDO, ip));
+  desafio = situacao?.desafio ?? true;
 }
 ---
 
@@ -108,8 +206,30 @@ if (Astro.request.method === 'POST') {
           <label for="senha">Senha</label>
           <input id="senha" name="senha" type="password" autocomplete="current-password" required />
         </div>
+        {
+          configurado && (
+            <div class="verificacao">
+              {desafio && <p class="verificacao-texto" id="verificacao-texto">Confirme que você não é um robô para continuar.</p>}
+              {/* O script da Cloudflare acha esta <div> e monta o widget (iframe) dentro dela; o token vai sozinho para o
+                  campo `cf-turnstile-response` do formulário. "interaction-only": o widget só aparece se a Cloudflare achar
+                  o acesso suspeito. A partir de 4 falhas o servidor força "always" (visível). */}
+              <div class="cf-turnstile" data-sitekey={CHAVE_DO_SITE} data-appearance={desafio ? 'always' : 'interaction-only'} data-theme="auto" data-language="pt-br"></div>
+            </div>
+          )
+        }
         <button type="submit" class="botao">Entrar</button>
+        {
+          aposFalha && (
+            <p class="esqueci">
+              <a href="/esqueci-a-senha">Esqueci minha senha</a>
+            </p>
+          )
+        }
+        <noscript>
+          <p class="aviso-js">Para entrar é preciso ativar o JavaScript: a verificação de segurança depende dele.</p>
+        </noscript>
       </form>
+      {configurado && <script is:inline src={SCRIPT_DO_TURNSTILE} async defer></script>}
     </section>
   </main>
 </Base>
@@ -167,6 +287,28 @@ if (Astro.request.method === 'POST') {
     background: var(--color-card);
     color: var(--color-on-sf);
     font: inherit;
+  }
+  .verificacao {
+    margin-bottom: var(--space-4);
+  }
+  .verificacao-texto {
+    margin: 0 0 var(--space-2);
+    font-weight: var(--type-label-lg-weight);
+  }
+  .esqueci {
+    margin: var(--space-4) 0 0;
+    text-align: center;
+  }
+  .esqueci a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px; /* alvo de toque (mínimo do design system) */
+    color: var(--color-cta-text);
+    font-weight: var(--type-label-lg-weight);
+  }
+  .aviso-js {
+    margin: var(--space-4) 0 0;
+    color: var(--color-on-sf-v);
   }
   .botao {
     width: 100%;

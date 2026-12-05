@@ -8,9 +8,9 @@
 // Compilar só quando o código mudou: o build leva alguns segundos e vários arquivos de teste sobem o app. Se nada em
 // src/, public/ ou nos arquivos de configuração é mais novo que dist/server/entry.mjs, o dist/ existente serve.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { gerarDevVars } from '../../scripts/gerar-dev-vars.mjs';
+import { gerarDevVars, lerVariavel } from '../../scripts/gerar-dev-vars.mjs';
 
 const ENTRADA_DO_BUILD = join('dist', 'server', 'entry.mjs');
 // O que, se mudar, exige compilar de novo.
@@ -33,6 +33,16 @@ function buildEstaAtual(): boolean {
 export function compilarSeNecessario(): void {
   if (buildEstaAtual()) return;
   execFileSync('npm', ['run', 'build'], { stdio: 'pipe', timeout: 180_000 });
+}
+
+/**
+ * Valor de uma variável do `.dev.vars` (o que o Worker enxerga). Existe para o teste calcular os MESMOS hashes que o
+ * servidor (precisa do LOGIN_HMAC_SEGREDO) e conferir a chave do site no HTML. Nunca imprima o valor.
+ */
+export function lerDevVar(nome: string): string {
+  const valor = lerVariavel(readFileSync('.dev.vars', 'utf8'), nome);
+  if (!valor) throw new Error(`${nome} ausente no .dev.vars (rode scripts/gerar-dev-vars.mjs; ver .env.example).`);
+  return valor;
 }
 
 export interface AppNoAr {

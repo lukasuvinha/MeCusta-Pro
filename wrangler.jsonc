@@ -10,5 +10,14 @@
   // garante que o app se comporte igual até alguém decidir atualizá-la de propósito.
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Rate limit do Worker (proteção de login, plano 03-04): no máximo 20 tentativas de POST em /entrar por minuto, por IP
+  // (a chave é o hash do IP, calculado no código). Estourou: 429 com página amigável, sem chamar o Auth nem o banco.
+  // Funciona em *.workers.dev e em domínio próprio, e também no `astro dev`/`astro preview` (simulado). O "namespace_id"
+  // é só um número que identifica este contador na conta Cloudflare; basta ser único entre os seus limitadores.
+  // A contagem é por local de execução da Cloudflare e aproximada: é uma camada, não a única (contador no banco e
+  // CAPTCHA continuam valendo).
+  "ratelimits": [
+    { "name": "LIMITE_LOGIN", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ]
 }

@@ -10,7 +10,7 @@
 //
 // Só a chave `anon` (pública por definição, protegida pelo RLS) entra aqui. A service_role NUNCA entra no app.
 import { createServerClient, parseCookieHeader } from '@supabase/ssr';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import { env } from 'cloudflare:workers';
 import { opcoesDoCookie } from './cookies';
@@ -34,5 +34,20 @@ export function criarClienteDeServidor(request: Request, cookies: AstroCookies):
         }
       },
     },
+  });
+}
+
+/**
+ * Cliente ANÔNIMO, sem cookies nem sessão: para as chamadas que acontecem ANTES do login (contador de falhas).
+ * Por que não usar o cliente da requisição: se a visitante chega com um cookie de sessão velho ou adulterado, o cliente
+ * tentaria usá-lo (ou renová-lo) e a chamada anônima falharia por um motivo que não tem nada a ver com o contador.
+ * Mesma chave `anon` (pública); quem protege é o `grant` da função no banco.
+ */
+export function criarClienteAnonimo(): SupabaseClient {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new Error('SUPABASE_URL/SUPABASE_ANON_KEY ausentes no ambiente do Worker (.dev.vars em desenvolvimento).');
+  }
+  return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
