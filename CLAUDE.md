@@ -32,7 +32,7 @@
 - Testes do banco: `npx supabase test db`
 - **Toda a suíte: `npm test`** (pgTAP + Vitest) · cobertura: `npm run test:cobertura` · licenças: `npm run licencas`
 - Front: `npm run dev -- --host` (para testar no celular pela LAN)
-- e2e (a partir da Fase 6): `npx playwright test`
+- e2e (a partir da Fase 3): `npm run e2e` (Playwright, 6 projetos: 390/768/1366 px x claro/escuro; compila e sobe o `astro preview`). Na 1ª vez: `npx playwright install chromium` (sem `--with-deps`, que pede sudo)
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
 - **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
@@ -106,7 +106,7 @@ Da base (muitos, rápidos) ao topo (poucos, lentos). Detalhes e motivos no relat
    Todo teste de ataque é **validado por mutação**: abrir o furo de propósito no banco local (policy permissiva,
    view sem `security_invoker`), ver o teste ficar vermelho e desfazer com `db reset`. Teste que não fica vermelho
    com o furo aberto não prova nada.
-5. **E2E** — navegador (Playwright), a partir da Fase 6.
+5. **E2E** — navegador (Playwright), a partir da Fase 3, em `tests/e2e/*.spec.ts`.
 
 - **Toda tarefa tem pelo menos 1 teste de integração** (banco ou API), além dos de unidade.
 - O CI (`.github/workflows/ci.yml`) roda tudo a cada push; vermelho no CI = a fase não fecha.
@@ -193,6 +193,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `bash infra/dev/compilador-astro-wasm.sh`, que troca o binário pela versão WebAssembly só no `node_modules` local. Antes,
   tirar o `overrides`, porque o script usa caminhos fixos na raiz de `node_modules` e o pino aninha o pacote em
   `node_modules/astro/node_modules`. Refazer depois de todo `npm install`/`npm ci`. Não vai para CI nem produção.
+- **`astro preview` roda em segundo plano sob agente de IA** (Astro 7 detecta e se desacopla do terminal): em teste e em
+  `webServer` do Playwright usar `--ignore-lock`, que mantém primeiro plano e dispensa o lock por projeto.
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
 - **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
   desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um

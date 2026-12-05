@@ -1,7 +1,8 @@
 # CI: roda a cada push (qualquer branch) e a cada pull request.
-# Dois jobs em paralelo, para o erro aparecer separado na aba Actions:
+# Três jobs, para o erro aparecer separado na aba Actions:
 #   - seguranca: segredos no histórico (gitleaks), vulnerabilidades (npm audit) e licenças das dependências.
 #   - testes:    sobe o Supabase local no runner, recria o banco e roda pgTAP + Vitest (npm test).
+#   - app:       só começa depois de `testes` ficar verde; compila o Worker e roda o Playwright (6 projetos).
 #
 # Regras de segurança do próprio workflow:
 #   - permissions: contents: read  → o token do workflow só LÊ o repositório. Um PR malicioso não consegue
@@ -95,3 +96,32 @@ jobs:
       - name: Parar o Supabase
         if: always()
         run: npx supabase stop
+
+  app:
+    name: App (build + e2e)
+    needs: testes # só gasta minutos com navegador se o banco e a suíte já passaram
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependências (exatamente as do lock)
+        run: npm ci
+
+      - name: Build do Worker (Astro + adaptador Cloudflare)
+        run: npm run build
+
+      # --with-deps instala as bibliotecas de sistema do Chromium (precisa de sudo, que o runner descartável tem;
+      # na máquina de desenvolvimento o comando é sem --with-deps). O runner é novo a cada execução, então sem cache.
+      - name: Instalar o Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: e2e (390/768/1366 px x claro/escuro)
+        run: npm run e2e

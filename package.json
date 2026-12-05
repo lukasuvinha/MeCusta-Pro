@@ -20,9 +20,11 @@
     "test": "npm run db:test && npm run test:js",
     "test:js": "vitest run",
     "test:cobertura": "vitest run --coverage",
-    "tokens": "node scripts/gerar-tokens.mjs"
+    "tokens": "node scripts/gerar-tokens.mjs",
+    "e2e": "playwright test --trace off"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@supabase/supabase-js": "2.120.0",
     "@vitest/coverage-v8": "5.1.2",
     "supabase": "3.2.0",

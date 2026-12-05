@@ -36,3 +36,7 @@ coverage/
 # cobre este nome, por isso a linha própria (RESEARCH da Fase 3). O modelo sem valores reais é o .env.example.
 .dev.vars
 .dev.vars.*
+
+# Saída do Playwright (relatório HTML e arquivos de execução): gerada a cada rodada
+playwright-report/
+test-results/
