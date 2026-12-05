@@ -6,7 +6,8 @@
 // As regras de servidor (CSRF, redirect aberto, revogação do refresh token) estão em tests/integracao/sessao.test.ts.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './base';
 import { marca } from '../../src/config/marca';
 import { statusLocal } from '../integracao/ambiente';
 
@@ -24,11 +25,25 @@ const email = () => process.env.E2E_EMAIL ?? '';
 const senha = () => process.env.E2E_SENHA ?? '';
 const confeitaria = () => process.env.E2E_CONFEITARIA ?? '';
 
+/**
+ * Espera o widget do Turnstile entregar o token (campo `cf-turnstile-response`). Com a chave de teste "sempre passa" ele
+ * chega sozinho em 1 ou 2 segundos; sem esperar, o envio sairia sem token e o servidor o recusaria (de propósito).
+ */
+async function esperarToken(page: Page) {
+  await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue('', { timeout: 20_000 });
+}
+
+/** Preenche e envia o formulário de entrada (esperando o token do CAPTCHA antes de clicar). */
+async function preencherEEnviar(page: Page, emailDigitado: string, senhaDigitada: string) {
+  await page.getByLabel('E-mail').fill(emailDigitado);
+  await page.getByLabel('Senha').fill(senhaDigitada);
+  await esperarToken(page);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+}
+
 async function entrar(page: Page) {
   await page.goto('/entrar');
-  await page.getByLabel('E-mail').fill(email());
-  await page.getByLabel('Senha').fill(senha());
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await preencherEEnviar(page, email(), senha());
   await expect(page).toHaveURL(/\/$/);
 }
 
@@ -95,9 +110,9 @@ test.describe('tela de entrada', () => {
 
   test('senha errada: mensagem genérica no lugar, nenhum cookie de sessão, senha não volta no campo', async ({ page, context }) => {
     await page.goto('/entrar');
-    await page.getByLabel('E-mail').fill(email());
-    await page.getByLabel('Senha').fill(`${senha()}x`);
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    // E-mail que não existe: os 6 projetos rodam juntos e dividem a conta do e2e; falhas na conta real somariam no mesmo
+    // contador de e-mail e travariam o login dos outros. A resposta é idêntica (sem enumeração), então o teste vale igual.
+    await preencherEEnviar(page, `ninguem-${Date.now()}-${Math.random().toString(36).slice(2)}@exemplo.test`, `${senha()}x`);
     await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.');
     await expect(page).toHaveURL(/\/entrar$/);
     await expect(page.getByLabel('Senha')).toHaveValue('');
@@ -109,9 +124,7 @@ test.describe('sessão', () => {
   test('sem sessão, uma página interna manda para /entrar e, depois do login, volta para ela', async ({ page }) => {
     await page.goto('/vendas');
     await expect(page).toHaveURL(/\/entrar\?volta=%2Fvendas$/);
-    await page.getByLabel('E-mail').fill(email());
-    await page.getByLabel('Senha').fill(senha());
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    await preencherEEnviar(page, email(), senha());
     await expect(page).toHaveURL(/\/vendas$/);
   });
 
@@ -149,7 +162,11 @@ test.describe('sessão', () => {
 
     expect(requisicoes.length).toBeGreaterThan(0);
     expect(requisicoes.filter((u) => u.startsWith(apiDoSupabase))).toEqual([]);
-    expect(requisicoes.filter((u) => new URL(u).origin !== origemDoApp), 'requisição para fora do app').toEqual([]);
+    // A ÚNICA origem externa permitida é a do CAPTCHA (tela de entrada, plano 03-04): a mesma que a CSP libera.
+    expect(
+      requisicoes.filter((u) => ![origemDoApp, 'https://challenges.cloudflare.com'].includes(new URL(u).origin)),
+      'requisição para fora do app e da Cloudflare',
+    ).toEqual([]);
   });
 
   test('logout: apaga o cookie e as páginas voltam a pedir login (inclusive pelo botão "voltar")', async ({ page, context }) => {
