@@ -84,6 +84,74 @@ export function loginDeTeste(cliente: SupabaseClient, email: string, senha: stri
   return cliente.auth.signInWithPassword({ email, password: senha, options: { captchaToken: TOKEN_CAPTCHA_DE_TESTE } });
 }
 
+// -------------------------------------------------------------------------------------------------------------------
+// Mailpit: a caixa de e-mail FALSA do Supabase local (`[local_smtp]` do config.toml, plano 03-05)
+// -------------------------------------------------------------------------------------------------------------------
+// O Auth (SMTP) e o app (API HTTP de envio, plano 03-05) entregam tudo ao Mailpit; nada sai de verdade. Os testes leem
+// o que chegou pela API HTTP dele (/api/v1). Como a caixa é compartilhada entre todos os testes (e dura entre execuções),
+// TODO teste usa um destinatário único (e-mail aleatório em @exemplo.test) e só olha as mensagens PARA ele: nunca conta
+// "todas as mensagens da caixa". Mesma trava do restante deste arquivo: só fala com o localhost.
+
+/** Endereço da API do Mailpit, lido do `supabase status` (MAILPIT_URL). Recusa o que não for localhost. */
+export function mailpitLocal(): string {
+  const url = statusLocal().MAILPIT_URL;
+  if (!url) {
+    throw new Error('`supabase status` não trouxe MAILPIT_URL: o [local_smtp] está ligado e o stack foi reiniciado (stop/start)?');
+  }
+  if (!urlEhLocal(url)) throw new Error('Recusado: o Mailpit dos testes só pode ser o do localhost.');
+  return url.replace(/\/$/, '');
+}
+
+export interface EmailRecebido {
+  id: string;
+  para: string[];
+  assunto: string;
+  texto: string;
+  html: string;
+}
+
+const consultaPara = (destinatario: string) => `to:"${destinatario.replace(/"/g, '')}"`;
+
+/** Mensagens que chegaram PARA este endereço (mais novas primeiro), já com texto e HTML. */
+export async function emailsPara(destinatario: string): Promise<EmailRecebido[]> {
+  const base = mailpitLocal();
+  const lista = await fetch(`${base}/api/v1/search?query=${encodeURIComponent(consultaPara(destinatario))}&limit=50`);
+  if (!lista.ok) throw new Error(`Mailpit: busca respondeu ${lista.status}`);
+  const { messages } = (await lista.json()) as { messages: { ID: string }[] };
+  const completos: EmailRecebido[] = [];
+  for (const { ID } of messages) {
+    const r = await fetch(`${base}/api/v1/message/${ID}`);
+    if (!r.ok) throw new Error(`Mailpit: mensagem respondeu ${r.status}`);
+    const m = (await r.json()) as { To: { Address: string }[]; Subject: string; Text: string; HTML: string };
+    completos.push({ id: ID, para: m.To.map((t) => t.Address), assunto: m.Subject, texto: m.Text, html: m.HTML });
+  }
+  return completos;
+}
+
+/** Espera chegarem pelo menos `quantidade` mensagens para o endereço (falha com mensagem clara se estourar o prazo). */
+export async function esperarEmailsPara(destinatario: string, { quantidade = 1, ateMs = 15_000 } = {}): Promise<EmailRecebido[]> {
+  const limite = Date.now() + ateMs;
+  for (;;) {
+    const recebidos = await emailsPara(destinatario);
+    if (recebidos.length >= quantidade) return recebidos;
+    if (Date.now() > limite) throw new Error(`Mailpit: esperava ${quantidade} e-mail(s) para o destinatário do teste e chegaram ${recebidos.length}.`);
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+}
+
+/** Apaga as mensagens PARA este endereço (limpeza do teste; não toca nas dos outros). */
+export async function apagarEmailsPara(destinatario: string): Promise<void> {
+  const r = await fetch(`${mailpitLocal()}/api/v1/search?query=${encodeURIComponent(consultaPara(destinatario))}`, { method: 'DELETE' });
+  if (!r.ok) throw new Error(`Mailpit: apagar respondeu ${r.status}`);
+}
+
+/** O 1º link do HTML do e-mail (href), com `&amp;` desfeito: o que a dona clicaria. */
+export function primeiroLinkDoEmail(email: EmailRecebido): string {
+  const href = /href="([^"]+)"/.exec(email.html)?.[1];
+  if (!href) throw new Error('O e-mail não tem nenhum link.');
+  return href.replace(/&amp;/g, '&');
+}
+
 /** Um passo de limpeza: o que ele apaga (para a mensagem de erro) e a chamada, que só roda na vez dela. */
 export type PassoDeLimpeza = [oQue: string, executar: () => PromiseLike<{ error: unknown }>];
 

@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ambienteLocal, clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
+import { ambienteLocal, clienteAdmin, clienteAnon, limpar, loginDeTeste, statusLocal, urlEhLocal } from './ambiente';
 
 const admin = clienteAdmin();
 const { url, anonKey } = ambienteLocal();
@@ -184,11 +184,38 @@ describe('config.toml: todo serviço ligado tem o motivo comentado (D14)', () =>
     expect(semMotivo.map(({ i }) => i + 1)).toEqual([]);
   });
 
-  it('local_smtp, storage.s3_protocol e storage.vector estão desligados', () => {
+  it('storage.s3_protocol e storage.vector seguem desligados', () => {
     const texto = readFileSync('supabase/config.toml', 'utf8');
-    for (const secao of ['local_smtp', 'storage.s3_protocol', 'storage.vector']) {
+    for (const secao of ['storage.s3_protocol', 'storage.vector']) {
       const padrao = new RegExp(`^\\[${secao.replace('.', '\\.')}\\]\\nenabled = false$`, 'm');
       expect(texto, `seção [${secao}]`).toMatch(padrao);
     }
+  });
+});
+
+describe('e-mail local e recuperação de senha (Fase 3, plano 03-05)', () => {
+  const texto = readFileSync('supabase/config.toml', 'utf8');
+  const secao = (nome: string) => texto.match(new RegExp(`^\\[${nome.replace(/\./g, '\\.')}\\]\n((?:(?!\\[).*\\n)*)`, 'm'))?.[1] ?? '';
+
+  it('o Mailpit ([local_smtp]) está LIGADO, com o motivo comentado, e a API dele responde', async () => {
+    expect(secao('local_smtp')).toMatch(/^# Ligado \(D14\):.+\nenabled = true$/m);
+    const { MAILPIT_URL } = statusLocal();
+    expect(MAILPIT_URL, '`supabase status` precisa listar MAILPIT_URL (stop/start depois de mudar o config.toml)').toBeTruthy();
+    const r = await fetch(`${MAILPIT_URL}/api/v1/info`);
+    expect(r.status).toBe(200);
+  });
+
+  it('site_url e additional_redirect_urls só apontam para o app LOCAL (nada de endereço de nuvem no arquivo versionado)', () => {
+    const auth = secao('auth');
+    const siteUrl = auth.match(/^site_url = "(.+)"$/m)?.[1] ?? '';
+    expect(urlEhLocal(siteUrl)).toBe(true);
+    const lista = auth.match(/^additional_redirect_urls = \[(.*)\]$/m)?.[1] ?? '';
+    const urls = [...lista.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const u of urls) expect(urlEhLocal(u), u).toBe(true);
+  });
+
+  it('o template de recuperação está configurado e o Auth o usa (o e-mail leva o nosso link, não o padrão)', () => {
+    expect(secao('auth.email.template.recovery')).toMatch(/^content_path = "\.\/supabase\/templates\/recuperacao\.html"$/m);
   });
 });

@@ -115,12 +115,16 @@ api_url = "http://127.0.0.1"
 # OpenAI API Key to use for Supabase AI in the Supabase Studio.
 openai_api_key = "env(OPENAI_API_KEY)"
 
-# Desligado (D14, decisão a confirmar 11): sem e-mail na Fase 2 (cadastro fechado, sem confirmação de e-mail).
-# Volta a ligar quando a Fase 3/5 precisar de convite ou recuperação de senha.
+# Fase 3, plano 03-05: "Esqueci minha senha" é a saída de emergência que o login nunca tranca (B2), e ela só existe se o
+# Auth conseguir mandar e-mail. Aqui nada sai de verdade: o Mailpit é uma caixa de e-mail FALSA que recebe tudo (SMTP
+# interno do Auth + API HTTP) e mostra no navegador (porta 54324) e na API (/api/v1). É dele que os testes leem o link e
+# o aviso. Na nuvem o Auth usa o SMTP de um provedor (decisão Q5, plano 03-09). A porta 54324 está na faixa 54320-54329
+# que o firewall do servidor de dev fecha (infra/dev/servidor/README.md): só se chega a ela por túnel SSH.
 # Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
 # are monitored, and you can view the emails that would have been sent from the web interface.
 [local_smtp]
-enabled = false
+# Ligado (D14): sem e-mail não há recuperação de senha, e o B2 depende dela como saída de emergência.
+enabled = true
 # Port to use for the email testing server web interface.
 port = 54324
 # Uncomment to expose additional ports for testing user applications that send emails.
@@ -177,11 +181,15 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "http://127.0.0.1:3000"
+# Fase 3 (03-05): o endereço do app em desenvolvimento (porta padrão do `astro dev`). O e-mail de recuperação monta o link
+# a partir dele ({{ .SiteURL }}/auth/confirmar?...); na nuvem vira o endereço final (plano 03-09). Só `localhost`/127.0.0.1.
+site_url = "http://127.0.0.1:4321"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+# Lista EXATA de endereços para onde o Auth aceita redirecionar. O fluxo de recuperação deste app não usa redirecionamento
+# do Auth (o link vai direto para /auth/confirmar com o token_hash), então só o endereço do próprio app local entra.
+additional_redirect_urls = ["http://127.0.0.1:4321"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 # B4 (Fase 3): 900 s = 15 min. O logout revoga o refresh token, mas o access token (JWT) já emitido continua válido até
 # expirar, porque quem o confere só olha a assinatura. Quanto menor a vida dele, menor a janela de um token roubado.
@@ -236,7 +244,10 @@ token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
 sign_in_sign_ups = 30
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 30
+# Fase 3 (03-05): 300 só no LOCAL. O link do e-mail de recuperação é conferido pelo SERVIDOR do app (verifyOtp), então o Auth
+# vê TODAS as conferências vindas de um endereço só (o do app) e o limite padrão de 30 por 5 min pararia a suíte de testes
+# (dezenas de links por execução). Na nuvem o limite é o do painel (Authentication > Rate Limits); conferir no 03-09 (AUTH-07).
+token_verifications = 300
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
@@ -289,6 +300,14 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# E-mail de recuperação de senha (Fase 3, plano 03-05). O link leva o `token_hash` para o NOSSO servidor conferir
+# (/auth/confirmar), em vez do link pronto do Auth, que entrega a sessão no "#" do endereço para JavaScript no navegador
+# (o navegador não fala com o Supabase: B1). O nome do produto aparece no assunto e no HTML porque o Auth não lê
+# src/config/marca.ts; um teste confere os dois contra marca.ts e o checklist de renomeação (ESCOPO, seção 8) os lista.
+[auth.email.template.recovery]
+subject = "Redefinir a senha do MeCusta Pro"
+content_path = "./supabase/templates/recuperacao.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

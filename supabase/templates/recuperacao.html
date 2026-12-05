@@ -1,0 +1,14 @@
+<!-- E-mail de "Esqueci minha senha" (Fase 3, plano 03-05). O Auth do Supabase troca as marcações de dupla chave pelos valores.
+     CUIDADO: o Auth lê ESTE arquivo inteiro como template, comentários inclusive. Marcação de dupla chave escrita aqui
+     dentro (mesmo só como exemplo) quebra o template, e o Auth cai calado no e-mail padrão dele (sem o nosso link).
+     Por que o link leva o token_hash e não o link pronto do Auth: o link pronto manda a pessoa ao Auth, que a devolve ao
+     app com a sessão na parte "#" do endereço, que só JavaScript no navegador lê (B1: o navegador não fala com o
+     Supabase). Com o token_hash, quem confere o token é o NOSSO SERVIDOR (rota /auth/confirmar).
+     Este arquivo não consegue ler src/config/marca.ts (o Auth o lê direto do disco): o nome do produto aparece aqui e no
+     assunto do config.toml, e um teste confere os dois contra marca.ts. Renomear o produto = atualizar os dois (ESCOPO,
+     seção 8). O e-mail nunca leva IP, localização nem o endereço da dona. -->
+<h2>Redefinir a senha do MeCusta Pro</h2>
+<p>Recebemos um pedido para criar uma nova senha para a sua conta no MeCusta Pro.</p>
+<p><a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=recovery">Escolher uma nova senha</a></p>
+<p>O link vale por 1 hora e só pode ser usado uma vez.</p>
+<p>Se não foi você que pediu, pode ignorar este e-mail: a sua senha continua a mesma.</p>
