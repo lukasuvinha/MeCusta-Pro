@@ -48,12 +48,12 @@
 
 ### Proteção de login (Fase 3, auditoria 010 B2 — decidido em 2026-12-03)
 
-- [ ] **AUTH-01**: Contadores de falha de login por e-mail E por IP, em janela deslizante, guardados no Postgres e controlados no servidor (SSR)
+- [x] **AUTH-01**: Contadores de falha de login por e-mail E por IP, em janela deslizante, guardados no Postgres e controlados no servidor (SSR)
 - [ ] **AUTH-02**: A partir de 4 falhas, CAPTCHA Turnstile obrigatório (chaves de teste da Cloudflare no local e no CI)
-- [ ] **AUTH-03**: Atraso progressivo por conta com teto de 10 min; nunca bloqueio permanente
+- [x] **AUTH-03**: Atraso progressivo por conta com teto de 10 min; nunca bloqueio permanente
 - [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
 - [ ] **AUTH-05**: Ao atingir o limite, e-mail de aviso à dona
-- [ ] **AUTH-06**: Login certo zera os contadores
+- [x] **AUTH-06**: Login certo zera os contadores
 - [ ] **AUTH-08**: MFA TOTP opcional desde o 1º deploy (pedido do Lukas, 2026-12-04); quem ativa só acessa dados com `aal2`, exigido no banco por policy restritiva. Passkey opcional: fase 3.1 (Q10, decidida em 2026-12-04)
 - [ ] **AUTH-07**: Camadas extras: regra de rate limit da Cloudflare na rota de login + limites nativos do Auth (MFA TOTP opcional, depois). Repetir o teste de logins errados na nuvem só com pedido do Lukas
 

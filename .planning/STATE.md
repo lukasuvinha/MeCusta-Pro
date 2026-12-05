@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Esqueleto do app + 1º deploy
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-12-05T02:04:51.821Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-12-05T02:46:25.040Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 03 execution started
-state_head: d0794f731ee723cf44ae2f68af11a4dc946a885c
+state_head: b9d52f015682df8e2ca28c0ebfbda7c8361302bf
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 24
-  completed_plans: 18
+  completed_plans: 19
   percent: 36
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
@@ -73,6 +73,7 @@ Progress: [████░░░░░░] 36% (Fases 0, 1, 2 e 2.1 concluídas;
 | Phase 02.1 P02 | 8min | 2 tasks | 4 files |
 | Phase 02.1 P03 | n/c | 2 tasks | 3 files |
 | Phase 02.1 P04 | n/c | 3 tasks | 16 files |
+| Phase 03 P04 | 40min | 2 tasks | 35 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,8 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 - [Phase 02.1]: N5: índice único de nome nas 5 tabelas sobre lower(translate(nome, U+2019 e U+2013 para apóstrofo e hífen)); o texto digitado é guardado sem troca
 - [Phase 02.1]: B5: infinito barrado por CHECK para todos os papeis; teto de 1 ano so para authenticated no trigger INVOKER (now() nao cabe em CHECK)
 - [Phase 02.1]: C1 (auditoria 013): arquivado_em com CHECK isfinite nas 4 tabelas que arquivam, para todos os papéis; sem teto de data (decisão de 2026-12-04)
+- [Phase 03]: 03-04: widget do Turnstile implícito (div data-*), sem ilha Svelte nem hash na CSP; CSP com Turnstile só em /entrar
+- [Phase 03]: 03-04: rate limit do Worker 20 POSTs/min por IP; login falha fechada (503) se segredo, binding ou RPC do contador faltarem; token ausente e captcha_failed não contam como falha de senha
 
 ### Pending Todos
 
@@ -126,8 +129,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-05T02:04:51.605Z
-Stopped at: Completed 03-03-PLAN.md
-Resume: executar o 03-04 (login com contadores, Turnstile, espera e rate limit), que consome as 3 RPCs `login_*` do 03-03 (contrato no 03-03-SUMMARY)
+Last session: 2026-12-05T02:46:24.823Z
+Stopped at: Completed 03-04-PLAN.md
+Resume: executar o 03-05 ("Esqueci minha senha", redefinição pelo servidor, Mailpit religado, aviso à dona); o link /esqueci-a-senha da tela de entrada já existe e hoje redireciona para /entrar (resíduos e pendências no 03-04-SUMMARY)
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None
