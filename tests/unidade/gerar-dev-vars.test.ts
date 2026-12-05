@@ -9,7 +9,7 @@ describe('urlEhLocal: o .dev.vars só aceita o stack local', () => {
   });
   it.each([
     'https://abcdefgh.supabase.co',
-    'http://192.168.0.10:54321', // outra máquina da rede: não é "local" para este gerador
+    'http://192.0.2.10:54321', // outra máquina da rede (192.0.2.0/24 é faixa de documentação, RFC 5737): não é "local"
     'http://127.0.0.1.exemplo.test:54321', // host que só COMEÇA parecido
     'não é url',
     '',
