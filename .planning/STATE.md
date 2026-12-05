@@ -115,6 +115,10 @@ Fonte da verdade: `Claude-Outputs/DECISOES.md`. Recentes que afetam o próximo t
 
 ### Pending Todos
 
+- 2026-12-05: Lukas valida a auditoria 019 (1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO). Cada achado aprovado ganha teste de ataque antes da correção, e as correções entram antes do 03-09
+- 03-09 (deploy) pendente de Q5 (provedor de e-mail), Q6 (domínio) e de pedido explícito para `db push` e `wrangler deploy`
+- Pino do compilador do Astro em 0.5.2 (`overrides`). Condição de saída: quando sair o `@astrojs/compiler-binding` 0.5.4, remover o pino, `npm install`, confirmar `scripts/verificar-compilador.mjs` com saída 0 no servidor, `npm run build`, comparar o `dist/` com `ASTRO_KEY` fixa e aposentar o script WASM (DECISOES, 2026-12-04)
+- Depois do 1º push (só com pedido): CI verde (fecha o AUTH-02) e baseline visual gerada no CI
 - 2026-12-04: auditoria 013 e revisão de código validadas pelo Lukas; plano 02.1-04 executado (C1: CHECK isfinite em arquivado_em nas 4 tabelas; WR-01, IN-01 a IN-03 corrigidos; C2 no checklist de deploy da Fase 3); verificação passed 12/12; Fase 2.1 fechada com `phase.complete`. validate/secure pulados por decisão (a 013 cobre)
 - Feito em 2026-12-03: auditoria 010 validada (DECISOES); `/gsd-map-codebase` (carimbo 46a13da); Phase 2 fechada no GSD
 - Phase 2 fechou com 2 avisos do GSD (sem `/gsd-validate-phase` e sem `/gsd-secure-phase`): pulados por decisão do Lukas em 2026-12-03 (a auditoria 010 cobriu)

@@ -42,6 +42,11 @@
   `backup/test-integracao-antes-fixup` já não existe e a remota `test/integracao` não aparece nas referências locais
   (em 2026-12-03; não conferido direto no GitHub).
 - **Pendentes do T0 (firewall):** restart do Docker **não testado**; Studio pelo túnel SSH **não testado**.
+- **Pendências da Fase 3:**
+  - validar a auditoria `019`;
+  - 03-09 depende de Q5 (provedor de e-mail), Q6 (domínio) e de pedido seu para `db push` e `wrangler deploy`;
+  - 1º CI verde, que fecha o AUTH-02, e baseline visual do CI: as duas dependem do push;
+  - **pino do compilador do Astro em 0.5.2**, que sai quando o `@astrojs/compiler-binding` 0.5.4 for publicado e o build nativo for conferido no servidor. Os passos estão no DECISOES e no achado de 2026-12-04, e para acompanhar: `npm view @astrojs/compiler-binding version`.
 - **Bloqueios:** nenhum. O Supabase local continua rodando.
 - **Repositório:** `lukasuvinha/MeCusta-Pro`, **público desde 2026-12-02**, AGPL-3.0-only; histórico limpo **enviado** por force push
   (logo depois só a `main` existia, `008`; hoje também há `fase-2/multi-confeitaria`, enviada até `6825ad3` e aberta na PR #2). Ligados no GitHub (conferido
