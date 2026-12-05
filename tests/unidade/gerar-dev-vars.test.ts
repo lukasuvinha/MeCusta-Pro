@@ -1,7 +1,7 @@
 // Unidade: as funções puras do gerador de `.dev.vars` (a leitura do `supabase status` é coberta pelos testes de integração,
 // que dependem dela para subir o app).
 import { describe, expect, it } from 'vitest';
-import { mesclarVariaveis, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
+import { lerVariavel, mesclarVariaveis, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
 
 describe('urlEhLocal: o .dev.vars só aceita o stack local', () => {
   it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321'])('aceita %s', (u) => {
@@ -32,5 +32,46 @@ describe('mesclarVariaveis: troca só as variáveis pedidas e preserva o resto',
   it('é idempotente', () => {
     const uma = mesclarVariaveis('X=1\n', { A: '2' });
     expect(mesclarVariaveis(uma, { A: '2' })).toBe(uma);
+  });
+});
+
+describe('lerVariavel', () => {
+  it('lê o valor de uma linha NOME=valor (e só dela)', () => {
+    expect(lerVariavel('AB=1\nA=2\n', 'A')).toBe('2');
+    expect(lerVariavel('A=x=y\n', 'A')).toBe('x=y');
+    expect(lerVariavel('B=1\n', 'A')).toBeUndefined();
+    expect(lerVariavel('', 'A')).toBeUndefined();
+  });
+});
+
+describe('variaveisDoLogin: segredo do HMAC e chave do site do Turnstile no .dev.vars (plano 03-04)', () => {
+  const longo = 'z'.repeat(40);
+
+  it('gera um segredo ALEATÓRIO de 64 hexadecimais quando não há nenhum (cada máquina o seu; nunca igual em dois lugares)', () => {
+    const a = variaveisDoLogin('', {});
+    const b = variaveisDoLogin('', {});
+    expect(a.LOGIN_HMAC_SEGREDO).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.LOGIN_HMAC_SEGREDO).not.toBe(b.LOGIN_HMAC_SEGREDO);
+  });
+
+  it('mantém o segredo que já está no arquivo (senão os contadores em andamento perderiam o dono a cada `npm run dev`)', () => {
+    expect(variaveisDoLogin(`LOGIN_HMAC_SEGREDO=${longo}\n`, {}).LOGIN_HMAC_SEGREDO).toBe(longo);
+  });
+
+  it('a variável de ambiente manda (é o que o CI usa), desde que tenha tamanho decente (>= 32)', () => {
+    expect(variaveisDoLogin(`LOGIN_HMAC_SEGREDO=${longo}\n`, { LOGIN_HMAC_SEGREDO: 'y'.repeat(32) }).LOGIN_HMAC_SEGREDO).toBe('y'.repeat(32));
+    // curto demais: ignora e não usa um segredo fraco
+    expect(variaveisDoLogin('', { LOGIN_HMAC_SEGREDO: 'curto' }).LOGIN_HMAC_SEGREDO).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('a chave do site vem do ambiente ou do arquivo; sem nenhuma das duas, não é inventada', () => {
+    expect(variaveisDoLogin('', { TURNSTILE_SITE_KEY: 'chave-de-exemplo' }).TURNSTILE_SITE_KEY).toBe('chave-de-exemplo');
+    expect(variaveisDoLogin('TURNSTILE_SITE_KEY=do-arquivo\n', {}).TURNSTILE_SITE_KEY).toBe('do-arquivo');
+    expect(variaveisDoLogin('', {}).TURNSTILE_SITE_KEY).toBeUndefined();
+  });
+
+  it('chave do site com espaço ou quebra de linha é recusada (quebraria o arquivo NOME=valor e deixaria injetar outra variável)', () => {
+    expect(variaveisDoLogin('', { TURNSTILE_SITE_KEY: 'a b' }).TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(variaveisDoLogin('', { TURNSTILE_SITE_KEY: 'a\nB=1' }).TURNSTILE_SITE_KEY).toBeUndefined();
   });
 });

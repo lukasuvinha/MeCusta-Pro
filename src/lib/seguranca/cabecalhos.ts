@@ -1,3 +1,5 @@
+import { ORIGEM_DO_TURNSTILE } from './turnstile';
+
 // Cabeçalhos de segurança de TODA resposta do app (aplicados no middleware).
 //
 // Content-Security-Policy (CSP): a lista do que a página pode carregar. Se um XSS conseguir injetar um <script>, o
@@ -12,11 +14,18 @@
 //   base-uri 'none'      <base href> não pode redirecionar os links relativos;
 //   object-src 'none'    sem <object>/<embed> (plugins);
 //   frame-ancestors 'none'  ninguém pode embutir o app num <iframe> (clickjacking: enganar a dona para clicar escondido).
-// Os próximos planos acrescentam o que precisarem (ex.: o desafio do Turnstile), sempre aqui, com o motivo.
-export function politicaCsp(): string {
+// Os próximos planos acrescentam o que precisarem, sempre aqui, com o motivo.
+//
+// Turnstile (plano 03-04): SÓ a tela de entrada carrega o CAPTCHA da Cloudflare, então só ela recebe duas permissões a
+// mais, ambas para um único domínio e sem 'unsafe-inline' nem 'unsafe-eval':
+//   script-src ... https://challenges.cloudflare.com   o script do widget (api.js), que é arquivo externo;
+//   frame-src  https://challenges.cloudflare.com       o desafio roda num <iframe> da Cloudflare.
+// O widget é montado pelo próprio script (atributos data-* numa <div>), sem ilha Svelte e sem <script> ou <style> inline
+// nossos: por isso não é preciso hash nem nonce. Toda outra página segue com a política estrita.
+export function politicaCsp({ turnstile = false }: { turnstile?: boolean } = {}): string {
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    turnstile ? `script-src 'self' ${ORIGEM_DO_TURNSTILE}` : "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
@@ -25,12 +34,13 @@ export function politicaCsp(): string {
     "base-uri 'none'",
     "object-src 'none'",
     "frame-ancestors 'none'",
+    ...(turnstile ? [`frame-src ${ORIGEM_DO_TURNSTILE}`] : []),
   ].join('; ');
 }
 
-export function cabecalhosDeSeguranca({ https }: { https: boolean }): Record<string, string> {
+export function cabecalhosDeSeguranca({ https, turnstile = false }: { https: boolean; turnstile?: boolean }): Record<string, string> {
   const cabecalhos: Record<string, string> = {
-    'Content-Security-Policy': politicaCsp(),
+    'Content-Security-Policy': politicaCsp({ turnstile }),
     // O navegador não "adivinha" o tipo do arquivo: um upload de texto não vira script.
     'X-Content-Type-Options': 'nosniff',
     // Ao seguir um link para outro site, manda só o domínio (sem caminho nem parâmetros) como "de onde vim".

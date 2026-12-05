@@ -8,8 +8,11 @@
 // Segurança:
 //   - só aceita URL local (127.0.0.1/localhost): um `supabase link` apontando para a nuvem nunca vira `.dev.vars`;
 //   - só a chave `anon` (pública por definição, protegida pelo RLS) entra. A service_role NUNCA vai para o app;
-//   - as outras linhas do `.dev.vars` (ex.: segredos de Turnstile dos próximos planos) são preservadas.
+//   - as outras linhas do `.dev.vars` são preservadas;
+//   - além do Supabase, o `.dev.vars` leva as duas variáveis da proteção de login (plano 03-04): LOGIN_HMAC_SEGREDO
+//     (gerado ALEATÓRIO na 1ª vez, depois mantido) e TURNSTILE_SITE_KEY (vem do ambiente; nunca inventada).
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +45,35 @@ export function mesclarVariaveis(conteudo, variaveis) {
   return `${resultado.join('\n')}\n`;
 }
 
+/** O valor de `NOME=valor` no conteúdo de um .dev.vars (tudo depois do 1º "="), ou undefined se a linha não existe. */
+export function lerVariavel(conteudo, nome) {
+  for (const linha of conteudo.split('\n')) {
+    const i = linha.indexOf('=');
+    if (i > 0 && linha.slice(0, i) === nome) return linha.slice(i + 1);
+  }
+  return undefined;
+}
+
+/**
+ * As variáveis da proteção de login que o `.dev.vars` precisa ter.
+ *  - LOGIN_HMAC_SEGREDO: ambiente (CI) > o que já está no arquivo > um aleatório novo (32 bytes em hexadecimal). Só o
+ *    tamanho mínimo (32 caracteres) é exigido: segredo curto é ignorado, nunca usado. Mantê-lo entre execuções evita
+ *    que cada `npm run dev` troque o segredo e deixe os contadores em andamento sem dono.
+ *  - TURNSTILE_SITE_KEY: ambiente > arquivo; se não houver, fica de fora (a tela de entrada avisa que falta) em vez de
+ *    cair num valor inventado. Aceita só caracteres de chave (sem espaço nem quebra de linha): o valor é gravado numa
+ *    linha NOME=valor, e um "\n" nele injetaria outra variável.
+ */
+export function variaveisDoLogin(conteudoAtual, ambiente = process.env) {
+  const segredoOk = (v) => typeof v === 'string' && v.length >= 32 && /^[^\s]+$/.test(v);
+  const chaveOk = (v) => typeof v === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(v);
+  const variaveis = {
+    LOGIN_HMAC_SEGREDO: [ambiente.LOGIN_HMAC_SEGREDO, lerVariavel(conteudoAtual, 'LOGIN_HMAC_SEGREDO')].find(segredoOk) ?? randomBytes(32).toString('hex'),
+  };
+  const chave = [ambiente.TURNSTILE_SITE_KEY, lerVariavel(conteudoAtual, 'TURNSTILE_SITE_KEY')].find(chaveOk);
+  if (chave) variaveis.TURNSTILE_SITE_KEY = chave;
+  return variaveis;
+}
+
 export function gerarDevVars(arquivo = ARQUIVO) {
   const saida = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
     encoding: 'utf8',
@@ -55,7 +87,11 @@ export function gerarDevVars(arquivo = ARQUIVO) {
     throw new Error('Recusado: o Supabase do `supabase status` não é local; o .dev.vars só aceita o stack local.');
   }
   const atual = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : '';
-  const novo = mesclarVariaveis(atual, { SUPABASE_URL: status.API_URL, SUPABASE_ANON_KEY: status.ANON_KEY });
+  const novo = mesclarVariaveis(atual, {
+    SUPABASE_URL: status.API_URL,
+    SUPABASE_ANON_KEY: status.ANON_KEY,
+    ...variaveisDoLogin(atual),
+  });
   if (novo !== atual) writeFileSync(arquivo, novo, { mode: 0o600 });
   return { url: status.API_URL };
 }
@@ -64,4 +100,7 @@ export function gerarDevVars(arquivo = ARQUIVO) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { url } = gerarDevVars();
   console.log(`.dev.vars atualizado para o Supabase local (${url}).`);
+  if (!lerVariavel(readFileSync(ARQUIVO, 'utf8'), 'TURNSTILE_SITE_KEY')) {
+    console.warn('AVISO: falta TURNSTILE_SITE_KEY (variável de ambiente ou linha no .dev.vars): sem ela ninguém consegue entrar. Ver .env.example.');
+  }
 }

@@ -21,14 +21,19 @@ function normalizar(caminho: string): string {
   return caminho.length > 1 ? caminho.replace(/\/+$/, '') || '/' : caminho;
 }
 
-function comCabecalhos(resposta: Response, https: boolean): Response {
+/** Só a tela de entrada carrega o CAPTCHA da Cloudflare, então só ela recebe a CSP com o domínio do Turnstile. */
+function recebeTurnstile(caminho: string): boolean {
+  return caminho === '/entrar';
+}
+
+function comCabecalhos(resposta: Response, https: boolean, turnstile: boolean): Response {
   let alvo = resposta;
   try {
     alvo.headers.set('X-Content-Type-Options', 'nosniff'); // sonda: lança se os cabeçalhos forem imutáveis
   } catch {
     alvo = new Response(resposta.body, resposta); // resposta vinda de fetch(): cópia com cabeçalhos editáveis
   }
-  for (const [nome, valor] of Object.entries(cabecalhosDeSeguranca({ https }))) alvo.headers.set(nome, valor);
+  for (const [nome, valor] of Object.entries(cabecalhosDeSeguranca({ https, turnstile }))) alvo.headers.set(nome, valor);
   // Página com dado da usuária não pode ficar no cache do navegador: depois do logout, o botão "voltar" mostraria a
   // página antiga. Só HTML; arquivos estáticos (CSS, fontes) seguem com o cache do build.
   if ((alvo.headers.get('content-type') ?? '').includes('text/html') && !alvo.headers.has('cache-control')) {
@@ -40,6 +45,7 @@ function comCabecalhos(resposta: Response, https: boolean): Response {
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, url, cookies, locals } = context;
   const https = url.protocol === 'https:';
+  const turnstile = recebeTurnstile(normalizar(url.pathname));
 
   // 1. CSRF
   if (!METODOS_QUE_NAO_ALTERAM.has(request.method) && !origemPermitida(request, url)) {
@@ -49,6 +55,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       }),
       https,
+      turnstile,
     );
   }
 
@@ -65,7 +72,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // 3. porta
   const caminho = normalizar(url.pathname);
   const leitura = request.method === 'GET' || request.method === 'HEAD';
-  const redirecionar = (destino: string) => comCabecalhos(context.redirect(destino, leitura ? 302 : 303), https);
+  const redirecionar = (destino: string) => comCabecalhos(context.redirect(destino, leitura ? 302 : 303), https, turnstile);
 
   if (!locals.usuario && !ROTAS_PUBLICAS.has(caminho)) {
     // Guarda para onde ela ia (só se for caminho interno seguro), para voltar depois do login.
@@ -75,5 +82,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (locals.usuario && caminho === '/entrar') return redirecionar('/');
 
   // 4. cabeçalhos
-  return comCabecalhos(await next(), https);
+  return comCabecalhos(await next(), https, turnstile);
 });

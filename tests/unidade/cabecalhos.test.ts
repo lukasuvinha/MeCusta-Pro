@@ -33,6 +33,45 @@ describe('politicaCsp', () => {
   });
 });
 
+describe('politicaCsp na tela de entrada (Turnstile, plano 03-04)', () => {
+  const analisar = (csp: string) =>
+    Object.fromEntries(
+      csp.split(';').map((d) => {
+        const [nome, ...valores] = d.trim().split(/\s+/);
+        return [nome, valores];
+      }),
+    );
+  const estrita = analisar(politicaCsp());
+  const entrada = analisar(politicaCsp({ turnstile: true }));
+
+  it('a política padrão (todas as outras páginas) NÃO conhece a Cloudflare: continua estrita', () => {
+    expect(politicaCsp()).not.toContain('cloudflare');
+    expect(estrita['frame-src']).toBeUndefined(); // sem frame-src, cai no default-src 'none': nenhum iframe
+  });
+
+  it('a da entrada acrescenta SÓ o domínio do Turnstile, em script-src e frame-src', () => {
+    expect(entrada['script-src']).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(entrada['frame-src']).toEqual(['https://challenges.cloudflare.com']);
+  });
+
+  it('e nada além disso: sem unsafe-inline, sem unsafe-eval, sem curinga, o resto idêntico à estrita', () => {
+    const csp = politicaCsp({ turnstile: true });
+    expect(csp).not.toContain("'unsafe-inline'");
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).not.toMatch(/\*/);
+    for (const nome of Object.keys(estrita)) {
+      if (nome === 'script-src') continue;
+      expect(entrada[nome], nome).toEqual(estrita[nome]);
+    }
+    expect(Object.keys(entrada).sort()).toEqual([...Object.keys(estrita), 'frame-src'].sort());
+  });
+
+  it('cabecalhosDeSeguranca usa a política da entrada só quando pedido', () => {
+    expect(cabecalhosDeSeguranca({ https: true })['Content-Security-Policy']).toBe(politicaCsp());
+    expect(cabecalhosDeSeguranca({ https: true, turnstile: true })['Content-Security-Policy']).toBe(politicaCsp({ turnstile: true }));
+  });
+});
+
 describe('cabecalhosDeSeguranca', () => {
   it('traz CSP, nosniff, Referrer-Policy, Permissions-Policy e proibição de moldura', () => {
     const h = cabecalhosDeSeguranca({ https: true });
