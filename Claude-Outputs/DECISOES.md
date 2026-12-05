@@ -412,3 +412,22 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   quem ativar. Passkey opcional: **fase 3.1** (Q10, decidida), depois de fixar o domínio (o `rp_id` do passkey é o domínio) — 2026-12-04
 - **Q11 — GPL e AGPL saem da allowlist de licenças de dependências** (GPL-2.0-or-later, GPL-3.0-only/-or-later, AGPL-3.0-only/-or-later),
   para proteger a dupla licença (AGPL + proprietária para cliente). Ficam permissivas, MPL-2.0, LGPL e OFL-1.1. Executado no 03-01 — 2026-12-04
+- **Compilador do Astro fixado em 0.5.2 por `overrides`, com o Astro mantido em 7.4.14** (inserido no 03-01). Motivo: o
+  `@astrojs/compiler-rs`/`compiler-binding` 0.5.3 traz instrução BMI2 compilada no mimalloc (issue withastro/compiler-rs#220;
+  correção no PR #223, ainda não publicada) e morre com SIGILL em CPU anterior a 2013, como a do servidor de dev. A 0.5.2 roda
+  nativa em todo lugar (local, CI e produção), sem diferença entre ambientes. O Astro fica em 7.4.14 porque é a versão que
+  corrige GHSA-3285-4h5r-3q5x, GHSA-r7x2-725f-h4m9 e GHSA-c335-jqf9-8wmc, que valem para um app SSR com login.
+  Diagnóstico completo: `achado-2026-12-04-cpu-sem-avx2-astro.md` — 2026-12-04
+  - **Check no `predev`/`prebuild`** (`scripts/verificar-compilador.mjs`): carrega o binding num processo filho e, se ele morrer
+    com SIGILL, explica a causa e sai com erro. Também avisa (sem nunca derrubar o build) quando a 0.5.4 já estiver publicada e o
+    pino continuar no `package.json`.
+  - **Contorno WASM** (`infra/dev/compilador-astro-wasm.sh`) fica só como **plano B de emergência**, fora de qualquer `npm run`
+    e nunca junto com o pino.
+  - **Condição de saída:** quando sair o `@astrojs/compiler-binding` 0.5.4 ou maior, remover o `overrides`, rodar `npm install`
+    e o check no servidor (saída 0, não 132), rodar `npm run build`, comparar o `dist/` com `ASTRO_KEY` fixa e aposentar o script
+    WASM e o aviso de versão.
+  - **Astro 6 descartado** como alternativa: sem atualização desde 17/06/2026 e com falhas graves (como o RCE
+    GHSA-26w7-cxv4-gfx2) corrigidas só no 7.
+  - **Comparação visual vale no CI:** a referência das capturas do Playwright é a do job do CI, rodando contra o build no workerd
+    (`astro preview`). No servidor os mesmos testes rodam, e diferença só de pixel no local não é falha.
+  - Os outros projetos (calculadora e cardápios) não entram agora.

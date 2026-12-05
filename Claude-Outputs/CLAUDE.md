@@ -185,6 +185,14 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   reinício, por isso o bloqueio fica na `raw`, antes deles (`infra/dev/servidor/README.md`).
 - **Senha: teto de 72 bytes** (limite do bcrypt no Supabase Auth). Conta bytes UTF-8, não letras: 37 "é" já passam do
   limite. A tela precisa avisar; testes que geram senha não podem passar disso.
+- **Compilador do Astro fixado em 0.5.2 (CPU sem BMI2, Fase 3):** o `@astrojs/compiler-rs`/`compiler-binding` 0.5.3 morre com
+  "Illegal instruction" (SIGILL, saída 132) em CPU anterior a 2013, como a do servidor de dev (achado de 2026-12-04, DECISOES). Por
+  isso o `package.json` tem `"overrides": { "@astrojs/compiler-rs": "0.5.2" }`, com o Astro em 7.4.14. **Não remover o pino** sem
+  a 0.5.4 publicada e o build nativo conferido no servidor. O `predev`/`prebuild` roda `scripts/verificar-compilador.mjs`, que
+  explica o SIGILL e avisa quando a 0.5.4 sair. **Plano B de emergência** (pino quebrado e sem tempo de investigar):
+  `bash infra/dev/compilador-astro-wasm.sh`, que troca o binário pela versão WebAssembly só no `node_modules` local. Antes,
+  tirar o `overrides`, porque o script usa caminhos fixos na raiz de `node_modules` e o pino aninha o pacote em
+  `node_modules/astro/node_modules`. Refazer depois de todo `npm install`/`npm ci`. Não vai para CI nem produção.
 - **Comandos `/gsd-*` e hooks só carregam numa sessão nova** do Claude Code aberta na pasta do projeto.
 - **Índice único parcial com arquivados** (`... where arquivado_em is null` em ingrediente, receita, produto e categoria — esta
   desde a Fase 2, D4): dois arquivados com o mesmo nome podem existir, mas **desarquivar** falha (23505) se já houver um
