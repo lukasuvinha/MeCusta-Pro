@@ -182,12 +182,12 @@ Plans:
   9. **(B2)** Recuperação de senha e SMTP funcionando (e-mail real só na nuvem; local pelo Mailpit, religado com motivo D14)
   10. **(B4)** `jwt_expiry = 900` com renovação da sessão no servidor; token de antes do logout para de valer em até 15 min
   11. **(pedido de 2026-12-04)** MFA TOTP opcional; quem ativa só lê e grava dados com sessão `aal2` (policy restritiva no banco)
-**Plans**: 1/9 plans executed (ondas 1–9, sequenciais) — plano aprovado pelo Lukas em 2026-12-04
+**Plans**: 2/9 plans executed (ondas 1–9, sequenciais) — plano aprovado pelo Lukas em 2026-12-04
 (`Claude-Outputs/017-fase3-plano.md`, decisões Q1–Q11)
 
 Plans:
 - [x] 03-01-PLAN.md — Astro 7 + Cloudflare + Svelte no workerd; marca.ts; tokens.css gerado com teste de contraste; fontes; Playwright no CI
-- [ ] 03-02-PLAN.md — sessão no servidor com cookie HttpOnly, middleware getClaims, /entrar e /sair, cabeçalhos, CSRF (B1, B4)
+- [x] 03-02-PLAN.md — sessão no servidor com cookie HttpOnly, middleware getClaims, /entrar e /sair, cabeçalhos, CSRF (B1, B4)
 - [ ] 03-03-PLAN.md — migration tentativa_login (interno) + funções de contagem, com ataques e mutação (B2)
 - [ ] 03-04-PLAN.md — login com contadores, Turnstile, espera e rate limit; CAPTCHA nativo do Auth (B2, Q1)
 - [ ] 03-05-PLAN.md — esqueci a senha, redefinição pelo servidor, Mailpit e aviso à dona (B2)
@@ -276,7 +276,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (1.1 absorv
 | 1.2. Licença, contribuição, integração, CI | 1/1 | Complete | 2026-12-02 (PR #1) |
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
 | 2.1. Correções da auditoria 010 (INSERTED) | 4/4 | Complete    | 2026-12-04 |
-| 3. Esqueleto do app + 1º deploy | 1/9 | In Progress | - |
+| 3. Esqueleto do app + 1º deploy | 2/9 | In Progress | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
 | 6. Vendas e painel | 0/TBD | Not started | - |

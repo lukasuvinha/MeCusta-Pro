@@ -4,15 +4,15 @@ current_phase: 03
 current_phase_name: Esqueleto do app + 1º deploy
 status: executing
 stopped_at: Phase 02.1 complete, ready to plan Phase 3
-last_updated: "2026-12-05T01:20:15.474Z"
+last_updated: "2026-12-05T01:46:20.290Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 03 execution started
-state_head: 9cf9a3ca822c035dfcb39d90c9f80e953ef8614c
+state_head: 5eb0e9e74419619d248b8eea1a19bb222901013e
 progress:
   total_phases: 11
   completed_phases: 4
   total_plans: 24
-  completed_plans: 16
+  completed_plans: 17
   percent: 36
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03 (Esqueleto do app + 1º deploy) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 Escopo desta execução: 03-01 a 03-08, sequencial, sem worktrees (um banco só). O 03-09 **não começa**: depende do provedor de e-mail (Q5) e do domínio (Q6), que o Lukas decide antes
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
