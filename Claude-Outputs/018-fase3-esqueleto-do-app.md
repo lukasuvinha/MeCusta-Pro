@@ -52,11 +52,17 @@ Registro: `Claude-Outputs/achado-2026-12-04-cpu-sem-avx2-astro.md` e `DECISOES.m
 | **03-06** MFA | TOTP opcional; policy **restritiva** `<tabela>_exige_aal2` nas 10 tabelas de dados, via `interno.aal_exigido()`; contador de códigos errados (`mfa_*`); telas `/entrar/verificar` e `/configuracoes/seguranca`; QR regenerado por nós como SVG | O Auth aceita o mesmo código TOTP mais de uma vez na janela e o caminho direto à API não passa pelo nosso contador (resíduos). Bug corrigido: 302 em GET, 303 só depois de POST |
 | **03-07** casca | Barra inferior (< 600 px), trilho (600 a 1199) e menu lateral (>= 1200) lendo uma lista única; páginas com estado vazio; tema claro/escuro/sistema por cookie escrito no servidor; 1ª ilha Svelte sob CSP estrita **com hashes** (`security.csp` do Astro, só os `sha256-` entram); axe, teclado, capturas; XSS na saída em 4 camadas | Pacote de ícones do RESEARCH (`@lucide/svelte`), não o do README. `/configuracoes/seguranca` ficou fora da navegação (resíduo). Baseline visual do CI só depois do 1º push (decisão sua) |
 
-Capturas (390 px, claro e escuro; todas as larguras estão nas pastas):
+Capturas do Início em 390 px (celular) e 1366 px (PC), nos dois temas. As outras telas e larguras estão nas pastas.
+
+| Início | Claro | Escuro |
+|---|---|---|
+| 390 px | ![Início, 390 claro](capturas/fase3/inicio-390-claro.png) | ![Início, 390 escuro](capturas/fase3/inicio-390-escuro.png) |
+| 1366 px | ![Início, 1366 claro](capturas/fase3/inicio-1366-claro.png) | ![Início, 1366 escuro](capturas/fase3/inicio-1366-escuro.png) |
+
+Outras telas, uma combinação de cada:
 
 | Tela | Claro, 390 px | Escuro, 1366 px |
 |---|---|---|
-| Início (casca) | ![Início, 390 claro](capturas/fase3/inicio-390-claro.png) | ![Início, 1366 escuro](capturas/fase3/inicio-1366-escuro.png) |
 | Configurações | ![Configurações, 390 claro](capturas/fase3/configuracoes-390-claro.png) | ![Configurações, 1366 escuro](capturas/fase3/configuracoes-1366-escuro.png) |
 | Entrar (03-04: desafio) | ![Entrar com desafio, 390 claro](capturas/03-04/entrada-desafio-390-claro.png) | ![Entrar com espera, 1366 escuro](capturas/03-04/entrada-espera-1366-escuro.png) |
 | Esqueci a senha (03-05) | ![Esqueci a senha, 390 claro](capturas/03-05/esqueci-formulario-390-claro.png) | ![Redefinir senha, 1366 escuro](capturas/03-05/redefinir-formulario-1366-escuro.png) |
