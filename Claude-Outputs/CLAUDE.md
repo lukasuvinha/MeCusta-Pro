@@ -207,9 +207,9 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   hidratar ilhas (`astro-island`), e a CSP os bloqueia em silêncio (a ilha não hidrata). Antes da 1ª ilha (03-07): usar
   `security.csp` do Astro (hashes) ou acrescentar os hashes em `src/lib/seguranca/cabecalhos.ts`, com teste. O CSS vai sempre
   em arquivo (`build.inlineStylesheets: 'never'`); nunca `style="..."` nem `<script>` inline.
-- **Exceção nomeada da CSP: só `/entrar` e só o Turnstile** (Fase 3, 03-04): `politicaCsp({ turnstile: true })` acrescenta
+- **Exceção nomeada da CSP: só `/entrar` e `/esqueci-a-senha` (03-05), e só o Turnstile** (Fase 3, 03-04): `politicaCsp({ turnstile: true })` acrescenta
   `https://challenges.cloudflare.com` em `script-src` e em `frame-src`, nada mais (sem `unsafe-inline`/`unsafe-eval`), e o
-  middleware só a usa para o caminho `/entrar`. O widget é montado pelo script da Cloudflare a partir de uma `<div class="cf-turnstile"
+  middleware só a usa para esses dois caminhos (o Auth exige o token também em `/recover`). O widget é montado pelo script da Cloudflare a partir de uma `<div class="cf-turnstile"
   data-*>` (sem ilha Svelte, então sem hash nem nonce). O iframe fica num shadow root fechado: o Playwright mede a `<div>`, não o iframe.
   Mexeu na CSP? Confira `tests/unidade/cabecalhos.test.ts`, o teste "OUTRAS páginas" de `protecao-login.test.ts` e o e2e (o navegador
   de verdade é quem diz se o widget carrega).
@@ -273,6 +273,18 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   pelo app manda um `CF-Connecting-IP` IPv6 aleatório (`2001:db8::/32`) por pedido (e o Playwright faz o mesmo por `tests/e2e/base.ts`);
   sem isso os testes viram "um só visitante" e disparam 429, desafio e espera. Os contadores de e-mail e IP vivem no banco entre
   execuções: e-mail e IP aleatórios por teste, e `afterAll` com `login_registrar_sucesso`.
+- **Recuperação de senha (Fase 3, 03-05):** o link do e-mail leva o `token_hash` a `/auth/confirmar` (o servidor chama `verifyOtp`, só
+  `type=recovery`, destino fixo, nunca o link pronto do Auth, que põe a sessão no `#` para JavaScript no navegador: B1). `/esqueci-a-senha`
+  dá a MESMA resposta (status e HTML) para conta com e sem cadastro: o Auth responde 429 ("peça de novo daqui a N s") **só para conta que
+  existe**, e a tela engole esse e qualquer 4xx. `/redefinir-senha` é protegida (não está em `ROTAS_PUBLICAS`) e ao trocar zera o contador
+  do e-mail e chama `signOut({ scope: 'others' })`. O Mailpit (`[local_smtp]`) é a caixa falsa do local: testes leem a API dele
+  (`mailpitLocal`, `esperarEmailsPara` em `ambiente.ts`) filtrando pelo destinatário ÚNICO do teste; a caixa é compartilhada e dura
+  entre execuções.
+- **O Auth lê o template de e-mail como template Go, comentário HTML inclusive** (03-05): marcação de dupla chave dentro de comentário
+  (`{{ ... }}`) quebra o template e o Auth cai, sem avisar, no e-mail padrão (sem o nosso link). `tests/unidade/email-marca.test.ts`
+  proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
+  assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
+  local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
 - **As 3 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03): o
   servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP

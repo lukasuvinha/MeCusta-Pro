@@ -449,3 +449,14 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   - **Chaves de teste públicas da Cloudflare** ("sempre passa") vão no `env:` do CI e no `supabase/.env` e `.dev.vars` locais,
     que ficam no `.gitignore`. A chave de produção vai só no painel do Supabase e da Cloudflare (03-09). A allowlist do
     gitleaks não foi tocada.
+- **Escolhas técnicas da execução do 03-05 (recuperação de senha), que o Lukas pode ajustar** — 2026-12-05:
+  - **Link do e-mail com `token_hash` para `/auth/confirmar`** (o servidor confere com `verifyOtp`), no lugar do link pronto do Auth. Motivo:
+    o link pronto devolve a sessão no `#` do endereço, lida por JavaScript no navegador, que contraria o B1.
+  - **A tela de "esqueci minha senha" engole o 429 do Auth e todo 4xx** e responde sempre igual. O Auth só devolve esse 429 para conta que
+    existe; repassá-lo seria um jeito de listar contas. Efeito colateral: se o limite global de e-mails do Auth estourar, a dona vê
+    "enviamos" sem e-mail algum (fica só no log do servidor). Rever no 03-09, com o provedor real.
+  - **`/esqueci-a-senha` também tem o widget do Turnstile e a CSP com a Cloudflare** (o Auth exige o token em `/recover`). Rate limit
+    reaproveita o binding do login, com chave própria.
+  - **Qualquer sessão abre `/redefinir-senha`**, não só a nascida do link: o Auth só exige "login recente" para trocar a senha. Uma tela
+    de "trocar senha" para quem já está dentro deve pedir a senha atual (fase futura).
+  - **`token_verifications = 300` só no local** (o Auth enxerga todas as conferências vindas do IP do app). Na nuvem vale o painel.

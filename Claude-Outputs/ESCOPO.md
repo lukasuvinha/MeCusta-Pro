@@ -270,7 +270,8 @@ cobra barato, e o Pro resolve. O nome pode mudar, então a arquitetura isola a m
 1. `src/config/marca.ts`
 2. `package.json` → `name`
 3. `wrangler.jsonc` → `name` do Worker (muda a URL `*.workers.dev`; o domínio próprio fica igual)
-4. `supabase/config.toml` → `project_id` (só identifica os containers locais)
+4. `supabase/config.toml` → `project_id` (só identifica os containers locais) e o `subject` do e-mail de recuperação;
+   `supabase/templates/recuperacao.html` (o Auth do Supabase não lê `marca.ts`; `tests/unidade/email-marca.test.ts` confere)
 5. `README.md`, `CLAUDE.md` e os títulos dos arquivos de `Claude-Outputs/`
 6. `public/` → favicon, ícones do PWA e logo
 7. Fora do código: nome do repositório no GitHub (o GitHub redireciona o antigo), nome do projeto
