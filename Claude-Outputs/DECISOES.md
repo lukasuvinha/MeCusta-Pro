@@ -486,3 +486,31 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
       24 h), sem teto global (não decidido, não inventado); (b) quem tem o hash de um e-mail consome o aviso dele, e uma dona logada lê o N de
       qualquer hash que conheça (o banco não sabe de quem é o hash; mesmo resíduo do 03-03); (c) o domínio do e-mail digitado aparece
       (sanitizado) no alerta, então um atacante escolhe até uns 250 caracteres de texto `[letras, números, ponto, hífen]` no corpo do alerta.
+- **MFA TOTP: como ficou (03-06, execução), 2026-12-05.** Escolhas técnicas que o Lukas pode ajustar:
+  - **O banco exige o aal2, por policy RESTRITIVA em toda tabela de dados** (`<tabela>_exige_aal2`, `as restrictive for all to authenticated`).
+    Restritiva = o AND das outras: não dá para uma policy permissiva futura "abrir" o que a restritiva fecha. Quem tem fator TOTP
+    **verificado** só acessa dado com o claim `aal = aal2`; quem não tem fator segue em aal1 (MFA é opcional). A função
+    `interno.aal_exigido()` (SECURITY DEFINER, `search_path` vazio, só EXECUTE) responde "esta usuária tem fator verificado?"; o
+    cliente nunca a vê. Um meta-teste (`72`) reprova tabela nova sem a policy.
+  - **Fator não confirmado não exige aal2** (senão quem lê o QR e abandona a ativação ficaria trancada fora dos próprios dados).
+  - **Contador de códigos errados no banco** (`interno.tentativa_login` com `chave_tipo = 'mfa'`), mesma escada do login (30 s na 6ª falha,
+    dobrando, teto 600 s, nunca bloqueio permanente). A chave é calculada **no banco** a partir de `auth.uid()`, e as 3 funções
+    `mfa_*` não têm parâmetro: não existe valor que o cliente informe para mexer no contador de outra pessoa (o resíduo do contador de
+    senha some por construção). Código mal formado (não são 6 dígitos ASCII) é recusado com 400 e **não conta**.
+  - **Sem Turnstile na tela do código:** o Auth só confere o token do CAPTCHA no login, e o Worker não tem o segredo do Turnstile para
+    conferir sozinho. O freio é a espera. **Limite conhecido:** quem fala direto com a API do Auth (`/factors/<id>/verify`) não passa
+    pelo nosso contador (só o rate limit do Auth, por IP); o único jeito de o banco decidir esse caminho é o "MFA verification hook"
+    (plano pago do Supabase), fora do escopo. O atacante precisa antes da senha e do CAPTCHA do login.
+  - **Até 2 aparelhos confirmados** ("Aparelho principal" e "Aparelho de reserva"). `max_enrolled_factors = 3` no `config.toml` inclui
+    1 fator em ativação. Sem recuperação automática: perdeu os aparelhos, o administrador remove o fator pelo Studio.
+  - **QR code como `<img src="data:image/svg+xml;base64,...">`, refeito por nós** (`src/lib/supabase/qr.ts`): o SVG do Auth é lido com
+    gramática estreita (só retângulos/caminhos numéricos, tamanho e lados limitados) e um SVG NOVO é gerado (fundo branco + um caminho
+    preto). Nada de `{@html}`/`set:html`; imagem em `<img>` não executa script. QR é preto sobre branco nos dois temas (leitor não lê
+    invertido). A CSP já tinha `img-src 'self' data:`; nenhuma exceção nova.
+  - **Redefinir senha de conta com TOTP exige o código antes de gravar a nova senha** (o link do e-mail cria só aal1; o Auth recusa
+    `insufficient_aal`, e o middleware leva ao código antes de abrir `/redefinir-senha`).
+  - **Auth local:** `[auth.mfa.totp] enroll_enabled = true` e `verify_enabled = true` (mudou o `config.toml`: `stop && start`).
+- **Resíduos do MFA para a auditoria (03-06):** (a) caminho direto à API do Auth não passa pelo contador (acima); (b) o Auth aceita o
+  mesmo código TOTP mais de uma vez dentro da janela (sem proteção contra repetição); (c) a dica barata do middleware (`nextLevel` no
+  cookie) pode estar velha, mas é conferida ao vivo no Auth e, de qualquer modo, quem barra os dados é o banco; (d) se o Auth ficar
+  fora do ar, o middleware não trava o app (o banco continua barrando os dados em aal1).

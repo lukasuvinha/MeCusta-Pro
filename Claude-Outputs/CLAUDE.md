@@ -285,7 +285,7 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
   assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
   local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
-- **As 5 RPCs `login_*` são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
+- **As 5 RPCs `login_*` (mais as 3 `mfa_*` do 03-06, só `authenticated`) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
   contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
   em **HMAC** chegam ao banco. Teste de ataque de RPC confere a **mensagem** do erro: "permission denied for function" (falta
@@ -301,6 +301,16 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   Quem envia é `src/lib/email/enviar.ts` (adaptador do Mailpit, só endereço local; o do provedor real é do 03-09). Teste novo que mexe em
   `entrar.astro` deve manter o teste "SEM ENUMERAÇÃO" de `tests/integracao/aviso-login.test.ts` (resposta idêntica com e sem conta).
   Pela tela só se chega à 11ª falha depois de 8 min de espera: o teste grava falhas direto em `login_registrar_falha` com os mesmos hashes.
+- **MFA TOTP (Fase 3, 03-06, AUTH-08):** quem tem fator TOTP **verificado** só acessa dado com `aal2`, e quem barra é o **banco**: uma policy
+  `<tabela>_exige_aal2` (`as restrictive`) em TODA tabela de dados, via `interno.aal_exigido()`. **Tabela nova de dados precisa da policy**
+  (o meta-teste `72` reprova); o middleware (`ROTAS_COM_AAL1`: só `/entrar/verificar` e `/sair` abrem em aal1) é conforto de fluxo. Como a
+  `membro` também tem a restritiva, um teste de ataque que só afrouxa a policy de UMA tabela de negócio não fica vermelho (a trava da `membro`
+  esconde): o pgTAP `84` derruba a da `membro` dentro da transação para provar cada tabela sozinha. Funções `mfa_*` (3, públicas, só
+  `authenticated`, **sem parâmetro**: a chave do contador vem de `auth.uid()`) são a exceção nomeada no meta-teste `71` junto das `login_*`.
+  Teste que cria fator TOTP o remove no `afterAll` com `limpar()` (`admin.auth.admin.mfa.deleteFactor`); o gerador de código dos testes é
+  `tests/integracao/totp.ts` (RFC 6238, Web Crypto); o segredo nunca vai a log nem a arquivo. O QR vai como `<img src="data:...">` refeito por
+  `qr.ts` (nunca `{@html}`). Código TOTP só com 6 dígitos ASCII (espaço no meio é aceito, quebra de linha não): texto mal formado é 400 e não
+  conta como tentativa. Mudou `[auth.mfa.totp]`: `supabase stop && start`.
 
 ## Visual
 
