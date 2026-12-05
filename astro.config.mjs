@@ -20,4 +20,18 @@ export default defineConfig({
   // Sessões do Astro guardam dados num KV da Cloudflare por padrão. Aqui a sessão da usuária é a do Supabase,
   // num cookie HttpOnly (Fase 3, plano 02): desligar evita criar um KV que ninguém usa.
   session: false,
+
+  // CSRF (Cross-Site Request Forgery): outro site faz o navegador da dona enviar um POST ao app. A conferência é do
+  // NOSSO middleware (src/middleware.ts, lib/seguranca/origem.ts): vale para qualquer content-type (a do Astro só olha
+  // formulários) e a recusa 403 também leva os cabeçalhos de segurança (a do Astro responde antes do middleware, sem eles).
+  // Por isso a embutida fica desligada: uma só conferência, testada em tests/integracao/sessao.test.ts.
+  security: {
+    checkOrigin: false,
+  },
+
+  build: {
+    // 'never': todo CSS vai para arquivo .css e nenhum <style> inline entra na página. É o que permite a CSP com
+    // `style-src 'self'` (sem 'unsafe-inline'): um <style> injetado por um XSS fica sem efeito.
+    inlineStylesheets: 'never',
+  },
 });

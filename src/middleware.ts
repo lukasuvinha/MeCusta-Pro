@@ -1,0 +1,79 @@
+// Middleware: roda ANTES de toda página e endpoint, a cada requisição. Aqui moram as quatro regras que valem para o app
+// inteiro, para nenhuma página precisar lembrar delas:
+//   1. CSRF: pedido que altera estado só vale se vier do próprio app (origem.ts);
+//   2. identidade: o token da sessão é CONFERIDO (getClaims verifica a assinatura do JWT) e, se o access token venceu,
+//      renovado com o refresh token do cookie, sem pedir login (B4);
+//   3. porta: sem sessão, toda rota que não esteja na lista fechada de públicas manda para /entrar;
+//   4. cabeçalhos de segurança em toda resposta, inclusive redirecionamentos e erros.
+import { defineMiddleware } from 'astro:middleware';
+import { cabecalhosDeSeguranca } from './lib/seguranca/cabecalhos';
+import { origemPermitida } from './lib/seguranca/origem';
+import { caminhoDeVoltaSeguro } from './lib/seguranca/volta';
+import { criarClienteDeServidor } from './lib/supabase/servidor';
+
+// Lista FECHADA: só estas rotas abrem sem sessão. Rota nova nasce protegida; para torná-la pública, escreva-a aqui
+// (e o teste de rotas protegidas mostra se alguma sobrou aberta). /esqueci-a-senha e /redefinir-senha entram no 03-05.
+const ROTAS_PUBLICAS = new Set(['/entrar']);
+const METODOS_QUE_NAO_ALTERAM = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Tira a barra final: "/entrar/" e "/entrar" são a mesma página para o Astro, e têm que ser a mesma para a porta. */
+function normalizar(caminho: string): string {
+  return caminho.length > 1 ? caminho.replace(/\/+$/, '') || '/' : caminho;
+}
+
+function comCabecalhos(resposta: Response, https: boolean): Response {
+  let alvo = resposta;
+  try {
+    alvo.headers.set('X-Content-Type-Options', 'nosniff'); // sonda: lança se os cabeçalhos forem imutáveis
+  } catch {
+    alvo = new Response(resposta.body, resposta); // resposta vinda de fetch(): cópia com cabeçalhos editáveis
+  }
+  for (const [nome, valor] of Object.entries(cabecalhosDeSeguranca({ https }))) alvo.headers.set(nome, valor);
+  // Página com dado da usuária não pode ficar no cache do navegador: depois do logout, o botão "voltar" mostraria a
+  // página antiga. Só HTML; arquivos estáticos (CSS, fontes) seguem com o cache do build.
+  if ((alvo.headers.get('content-type') ?? '').includes('text/html') && !alvo.headers.has('cache-control')) {
+    alvo.headers.set('Cache-Control', 'private, no-store');
+  }
+  return alvo;
+}
+
+export const onRequest = defineMiddleware(async (context, next) => {
+  const { request, url, cookies, locals } = context;
+  const https = url.protocol === 'https:';
+
+  // 1. CSRF
+  if (!METODOS_QUE_NAO_ALTERAM.has(request.method) && !origemPermitida(request, url)) {
+    return comCabecalhos(
+      new Response('Pedido recusado: a origem não é a deste app.', {
+        status: 403,
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      }),
+      https,
+    );
+  }
+
+  // 2. identidade. Um cliente por requisição; as páginas usam este mesmo (locals.supabase) com o token da dona.
+  const supabase = criarClienteDeServidor(request, cookies);
+  locals.supabase = supabase;
+  // getClaims() confere a ASSINATURA do JWT (getSession() só lê o cookie e NÃO prova nada: nunca autorizar com ele).
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (claims && typeof claims.sub === 'string') {
+    locals.usuario = { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : null };
+  }
+
+  // 3. porta
+  const caminho = normalizar(url.pathname);
+  const leitura = request.method === 'GET' || request.method === 'HEAD';
+  const redirecionar = (destino: string) => comCabecalhos(context.redirect(destino, leitura ? 302 : 303), https);
+
+  if (!locals.usuario && !ROTAS_PUBLICAS.has(caminho)) {
+    // Guarda para onde ela ia (só se for caminho interno seguro), para voltar depois do login.
+    const volta = caminhoDeVoltaSeguro(url.pathname + url.search);
+    return redirecionar(volta === '/' ? '/entrar' : `/entrar?volta=${encodeURIComponent(volta)}`);
+  }
+  if (locals.usuario && caminho === '/entrar') return redirecionar('/');
+
+  // 4. cabeçalhos
+  return comCabecalhos(await next(), https);
+});

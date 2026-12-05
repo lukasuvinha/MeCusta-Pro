@@ -1,0 +1,179 @@
+---
+// Tela de entrada: formulário HTML puro (sem JavaScript) tratado no servidor. O navegador envia o POST para cá, o
+// servidor fala com o Supabase Auth e devolve o cookie da sessão (HttpOnly) ou a tela de novo com a mensagem de erro.
+//
+// Regras de segurança desta tela:
+//   - mensagem única "E-mail ou senha incorretos", sem dizer qual dos dois errou (senão dá para descobrir quais
+//     e-mails têm conta);
+//   - ?volta= só aceita caminho interno (caminhoDeVoltaSeguro);
+//   - a senha nunca volta no HTML; o e-mail digitado volta, escapado pelo Astro (nada de set:html);
+//   - só aceita corpo de formulário; qualquer outro tipo de corpo é recusado.
+// Contadores de falha, Turnstile e espera progressiva entram nos planos 03-03 e 03-04.
+import Base from '../layouts/Base.astro';
+import { marca } from '../config/marca';
+import { caminhoDeVoltaSeguro } from '../lib/seguranca/volta';
+
+const MENSAGENS = {
+  incorreto: 'E-mail ou senha incorretos.',
+  vazio: 'Informe o e-mail e a senha.',
+  muitas: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+  indisponivel: 'Não foi possível entrar agora. Tente de novo em instantes.',
+  formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
+} as const;
+// Limites de tamanho: e-mail até 254 caracteres (limite do padrão de e-mail) e senha até 72 BYTES UTF-8 (limite do
+// bcrypt que o Supabase Auth usa). Acima disso não existe conta possível, então nem se chama o Auth.
+const MAX_EMAIL = 254;
+const MAX_SENHA_BYTES = 72;
+
+let erro: string | null = null;
+let emailDigitado = '';
+
+if (Astro.request.method === 'POST') {
+  let dados: FormData | null = null;
+  try {
+    dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)
+  } catch {
+    dados = null;
+  }
+  if (!dados) {
+    erro = MENSAGENS.formato;
+    Astro.response.status = 400;
+  } else {
+    const email = String(dados.get('email') ?? '').trim();
+    const senha = String(dados.get('senha') ?? '');
+    emailDigitado = email.slice(0, MAX_EMAIL);
+    if (email === '' || senha === '') {
+      erro = MENSAGENS.vazio;
+      Astro.response.status = 400;
+    } else if (email.length > MAX_EMAIL || new TextEncoder().encode(senha).length > MAX_SENHA_BYTES) {
+      erro = MENSAGENS.incorreto;
+      Astro.response.status = 401;
+    } else {
+      const { error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha });
+      if (!error) {
+        // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
+        return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
+      }
+      const status = error.status ?? 0;
+      if (status === 429) {
+        erro = MENSAGENS.muitas;
+        Astro.response.status = 429;
+      } else if (status >= 500 || status === 0) {
+        erro = MENSAGENS.indisponivel;
+        Astro.response.status = 503;
+      } else {
+        erro = MENSAGENS.incorreto;
+        Astro.response.status = 401;
+      }
+    }
+  }
+}
+---
+
+<Base titulo="Entrar">
+  <main class="pagina">
+    <section class="cartao" aria-labelledby="titulo-entrar">
+      <h1 id="titulo-entrar" class="marca">{marca.nome}</h1>
+      <p class="subtitulo">Entre para ver a sua confeitaria.</p>
+
+      {
+        erro && (
+          <p class="erro" role="alert">
+            {erro}
+          </p>
+        )
+      }
+
+      <!-- Sem "action": o POST vai para a mesma URL, mantendo o ?volta= da query. -->
+      <form method="post" novalidate>
+        <div class="campo">
+          <label for="email">E-mail</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            inputmode="email"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength={MAX_EMAIL}
+            required
+            value={emailDigitado}
+          />
+        </div>
+        <div class="campo">
+          <label for="senha">Senha</label>
+          <input id="senha" name="senha" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="botao">Entrar</button>
+      </form>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .pagina {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+  }
+  .cartao {
+    width: 100%;
+    max-width: 420px;
+    padding: var(--space-6);
+    background: var(--color-card);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+  .marca {
+    margin: 0;
+    font-family: var(--type-headline-family);
+    font-size: var(--type-headline-size);
+    line-height: var(--type-headline-line);
+    font-weight: var(--type-headline-weight);
+  }
+  .subtitulo {
+    margin: var(--space-1) 0 var(--space-5);
+    color: var(--color-on-sf-v);
+  }
+  .erro {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-chip);
+    background: var(--color-err-c);
+    color: var(--color-on-err-c);
+    font-weight: var(--type-label-lg-weight);
+  }
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: var(--space-4);
+  }
+  label {
+    font-size: var(--type-label-lg-size);
+    line-height: var(--type-label-lg-line);
+    font-weight: var(--type-label-lg-weight);
+  }
+  input {
+    min-height: 48px; /* alvo de toque confortável (mínimo do design system: 44px) */
+    padding: 0 var(--space-4);
+    border: 1px solid var(--color-ol); /* contorno de controle: 3:1 sobre o cartão nos dois temas */
+    border-radius: var(--radius-field);
+    background: var(--color-card);
+    color: var(--color-on-sf);
+    font: inherit;
+  }
+  .botao {
+    width: 100%;
+    min-height: 48px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-cta);
+    color: var(--color-on-cta);
+    font: inherit;
+    font-weight: var(--type-label-lg-weight);
+    cursor: pointer;
+  }
+</style>

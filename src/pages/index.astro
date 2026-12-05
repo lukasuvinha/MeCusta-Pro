@@ -1,42 +1,30 @@
 ---
-// Página de AMOSTRA do esqueleto: mostra os tokens em uso (tipografia, ação, destaque, status, zebra) para as capturas
-// de tela claro/escuro e para o Playwright. Vira o Início de verdade nos planos seguintes.
+// Início (mínimo, por enquanto): prova a ponta a ponta da sessão. O nome da confeitaria é lido PELA API com o token da
+// dona (o RLS só devolve a confeitaria dela) e é o primeiro dado da usuária na tela: o Astro escapa o texto, e nunca se
+// usa set:html com ele. A navegação de 4 destinos entra no 03-07.
 import Base from '../layouts/Base.astro';
 import { marca } from '../config/marca';
+
+const { data, error } = await Astro.locals.supabase.from('confeitaria').select('nome').order('nome').limit(1);
+const nome = data?.[0]?.nome ?? null;
 ---
 
-<Base>
+<Base titulo="Início">
   <main class="pagina">
-    <h1 class="titulo">{marca.nome}</h1>
-    <p class="secundario">{marca.slogan}</p>
-
-    <section class="cartao-hero" aria-labelledby="t-lucro">
-      <h2 id="t-lucro" class="rotulo">Amostra de destaque</h2>
-      <p class="numero tabular">R$ 1.234,56</p>
-    </section>
-
-    <section class="status" aria-label="Amostra de status">
-      <span class="chip chip-ok">Dentro da meta</span>
-      <span class="chip chip-aviso">Abaixo da meta</span>
-      <span class="chip chip-erro">Prejuízo</span>
-    </section>
-
-    <p>
-      <a class="botao" href="#amostra">Ação principal</a>
-      <a class="link" href="#amostra">Link de texto</a>
-    </p>
-
-    <table class="zebra" id="amostra">
-      <caption class="so-leitor">Amostra de tabela com linhas alternadas</caption>
-      <thead>
-        <tr><th scope="col">Item</th><th scope="col" class="direita">Valor</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Brigadeiro</td><td class="direita tabular">R$ 4,15</td></tr>
-        <tr><td>Beijinho</td><td class="direita tabular">R$ 4,40</td></tr>
-        <tr><td>Kit festa</td><td class="direita tabular">R$ 189,00</td></tr>
-      </tbody>
-    </table>
+    <p class="rotulo">{marca.nome}</p>
+    {
+      error ? (
+        <h1 class="titulo">Não foi possível carregar a sua confeitaria agora.</h1>
+      ) : nome ? (
+        <h1 class="titulo">{nome}</h1>
+      ) : (
+        <h1 class="titulo">Sua conta ainda não está ligada a uma confeitaria.</h1>
+      )
+    }
+    <!-- POST (e não link): sair altera estado. O middleware confere a origem. -->
+    <form method="post" action="/sair">
+      <button type="submit" class="botao">Sair</button>
+    </form>
   </main>
 </Base>
 
@@ -51,80 +39,29 @@ import { marca } from '../config/marca';
       padding: var(--space-8);
     }
   }
-  .titulo {
+  .rotulo {
     margin: 0;
+    color: var(--color-on-sf-v);
+    font-size: var(--type-label-lg-size);
+    line-height: var(--type-label-lg-line);
+    font-weight: var(--type-label-lg-weight);
+  }
+  .titulo {
+    margin: var(--space-1) 0 var(--space-5);
     font-family: var(--type-headline-family);
     font-size: var(--type-headline-size);
     line-height: var(--type-headline-line);
     font-weight: var(--type-headline-weight);
   }
-  .secundario {
-    color: var(--color-on-sf-v);
-  }
-  .cartao-hero {
-    margin-block: var(--space-4);
-    padding: var(--space-5);
-    background: var(--color-hero);
-    color: var(--color-on-hero);
-    border-radius: var(--radius-block);
-    box-shadow: var(--shadow-card);
-  }
-  .rotulo {
-    margin: 0;
-    font-size: var(--type-label-lg-size);
-    line-height: var(--type-label-lg-line);
-    font-weight: var(--type-label-lg-weight);
-  }
-  .numero {
-    margin: var(--space-1) 0 0;
-    font-family: var(--type-display-num-family);
-    font-size: var(--type-display-num-size);
-    line-height: var(--type-display-num-line);
-    font-weight: var(--type-display-num-weight);
-  }
-  .status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-block: var(--space-4);
-  }
-  .chip {
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-chip);
-    font-size: var(--type-label-sm-size);
-    line-height: var(--type-label-sm-line);
-    font-weight: var(--type-label-sm-weight);
-  }
-  .chip-ok { background: var(--color-ok-c); color: var(--color-ok-text); }
-  .chip-aviso { background: var(--color-t-c); color: var(--color-on-t-c); }
-  .chip-erro { background: var(--color-err-c); color: var(--color-on-err-c); }
   .botao {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px; /* alvo de toque mínimo do design system */
+    min-height: 48px;
     padding: 0 var(--space-6);
+    border: 0;
     border-radius: var(--radius-pill);
     background: var(--color-cta);
     color: var(--color-on-cta);
+    font: inherit;
     font-weight: var(--type-label-lg-weight);
-    text-decoration: none;
+    cursor: pointer;
   }
-  .link {
-    margin-inline-start: var(--space-4);
-    color: var(--color-cta-text);
-  }
-  .zebra {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: var(--space-4);
-  }
-  .zebra th,
-  .zebra td {
-    padding: var(--space-3) var(--space-4);
-    text-align: start;
-  }
-  .zebra thead th { background: var(--color-sf-high); }
-  .zebra tbody tr:nth-child(odd) { background: var(--color-card); }
-  .zebra tbody tr:nth-child(even) { background: var(--color-sf-low); }
-  .zebra .direita { text-align: end; }
 </style>
