@@ -64,3 +64,30 @@ export async function avisoDonaDevido(supabase: SupabaseClient, hashEmail: strin
   const { data, error } = await supabase.rpc('login_aviso_dona_devido', { p_email_hash: hashEmail });
   return !error && typeof data === 'number' && Number.isInteger(data) && data > 0 ? data : 0;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Contador de CÓDIGOS TOTP errados (plano 03-06, AUTH-08). Mesma escada do login por e-mail, mas as 3 funções do banco NÃO
+// recebem hash: a chave é a usuária da SESSÃO (auth.uid() dentro do banco). Por isso estas chamadas exigem o cliente da
+// requisição (com o token da dona, mesmo que ainda aal1): com o cliente anônimo o banco recusa.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** `mfa_situacao`: { desafio, espera_segundos } dos códigos errados desta usuária. Outra forma de resposta = falha (null). */
+export async function consultarSituacaoMfa(supabase: SupabaseClient): Promise<SituacaoDeLogin | null> {
+  const { data, error } = await supabase.rpc('mfa_situacao');
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const { desafio, espera_segundos: espera } = data as { desafio?: unknown; espera_segundos?: unknown };
+  if (typeof desafio !== 'boolean' || typeof espera !== 'number' || !Number.isFinite(espera) || espera < 0) return null;
+  return { desafio, esperaSegundos: espera };
+}
+
+/** `mfa_registrar_falha`: soma um código errado. Chamada ANTES de responder (senão a rajada passa na frente). */
+export async function registrarFalhaMfa(supabase: SupabaseClient): Promise<boolean> {
+  const { error } = await supabase.rpc('mfa_registrar_falha');
+  return !error;
+}
+
+/** `mfa_registrar_sucesso`: código certo zera os códigos errados desta usuária. */
+export async function registrarSucessoMfa(supabase: SupabaseClient): Promise<boolean> {
+  const { error } = await supabase.rpc('mfa_registrar_sucesso');
+  return !error;
+}

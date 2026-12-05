@@ -2,7 +2,14 @@
 // segundos que FALTAM); aqui só se confere como isso é dito à dona, em linguagem simples.
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { alertaAdminDevido, avisoDonaDevido, textoDaEspera } from '../../src/lib/seguranca/protecao-login';
+import {
+  alertaAdminDevido,
+  avisoDonaDevido,
+  consultarSituacaoMfa,
+  registrarFalhaMfa,
+  registrarSucessoMfa,
+  textoDaEspera,
+} from '../../src/lib/seguranca/protecao-login';
 
 describe('textoDaEspera', () => {
   it('menos de um minuto: em segundos', () => {
@@ -68,5 +75,33 @@ describe('avisoDonaDevido', () => {
       expect(await avisoDonaDevido(clienteQueResponde({ data, error: null }).cliente, HASH), String(data)).toBe(0);
     }
     expect(await avisoDonaDevido(clienteQueResponde({ data: 3, error: { message: 'x' } }).cliente, HASH)).toBe(0);
+  });
+});
+
+// As 3 RPCs do contador de CÓDIGO TOTP (plano 03-06): sem parâmetro (a chave é a usuária da sessão, calculada no banco).
+
+describe('contador de código TOTP', () => {
+  it('consultarSituacaoMfa chama mfa_situacao SEM argumento e devolve {desafio, esperaSegundos}', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: { desafio: true, espera_segundos: 60 }, error: null });
+    expect(await consultarSituacaoMfa(cliente)).toEqual({ desafio: true, esperaSegundos: 60 });
+    expect(chamadas).toEqual([{ nome: 'mfa_situacao', args: undefined }]);
+  });
+  it('resposta fora do formato (ou erro) vira null: a tela responde "indisponível" (falha fechada)', async () => {
+    for (const data of [null, [], 'x', { desafio: 'sim', espera_segundos: 0 }, { desafio: false, espera_segundos: -1 }, { desafio: false, espera_segundos: Number.NaN }]) {
+      expect(await consultarSituacaoMfa(clienteQueResponde({ data, error: null }).cliente), JSON.stringify(data)).toBeNull();
+    }
+    expect(await consultarSituacaoMfa(clienteQueResponde({ data: { desafio: false, espera_segundos: 0 }, error: { message: 'x' } }).cliente)).toBeNull();
+  });
+  it('registrarFalhaMfa e registrarSucessoMfa chamam as RPCs sem argumento e dizem se deu certo', async () => {
+    const a = clienteQueResponde({ data: null, error: null });
+    expect(await registrarFalhaMfa(a.cliente)).toBe(true);
+    expect(await registrarSucessoMfa(a.cliente)).toBe(true);
+    expect(a.chamadas).toEqual([
+      { nome: 'mfa_registrar_falha', args: undefined },
+      { nome: 'mfa_registrar_sucesso', args: undefined },
+    ]);
+    const b = clienteQueResponde({ data: null, error: { message: 'x' } });
+    expect(await registrarFalhaMfa(b.cliente)).toBe(false);
+    expect(await registrarSucessoMfa(b.cliente)).toBe(false);
   });
 });
