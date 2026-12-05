@@ -7,7 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "predev": "node scripts/verificar-compilador.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/verificar-compilador.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "db:start": "supabase start",
