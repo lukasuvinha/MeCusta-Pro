@@ -56,6 +56,13 @@ body {
   border: 0;
 }
 
+/* Troca de tema: a View Transition do navegador esmaece de um tema para o outro com a curva padrão do MeCusta. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 /* Quem pede menos movimento no sistema não vê animação nem transição (regra de movimento do design system). */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -65,5 +72,11 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* As pseudo-camadas da View Transition não são alcançadas pelo `*` acima. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

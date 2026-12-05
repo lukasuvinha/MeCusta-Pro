@@ -27,6 +27,10 @@ export default defineConfig({
   // Por isso a embutida fica desligada: uma só conferência, testada em tests/integracao/sessao.test.ts.
   security: {
     checkOrigin: false,
+    // CSP com hash para as ilhas Svelte (plano 03-07): o Astro calcula, no build, o SHA-256 dos <script> e <style> inline
+    // que ele mesmo escreve para hidratar uma ilha e os devolve no cabeçalho Content-Security-Policy. O middleware lê só
+    // esses hashes e os junta à política do app (src/lib/seguranca/cabecalhos.ts), que segue sem 'unsafe-inline'.
+    csp: true,
   },
 
   build: {

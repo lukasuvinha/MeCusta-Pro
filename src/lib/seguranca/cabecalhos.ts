@@ -22,11 +22,51 @@ import { ORIGEM_DO_TURNSTILE } from './turnstile';
 //   frame-src  https://challenges.cloudflare.com       o desafio roda num <iframe> da Cloudflare.
 // O widget é montado pelo próprio script (atributos data-* numa <div>), sem ilha Svelte e sem <script> ou <style> inline
 // nossos: por isso não é preciso hash nem nonce. Toda outra página segue com a política estrita.
-export function politicaCsp({ turnstile = false }: { turnstile?: boolean } = {}): string {
+//
+// Ilhas Svelte (plano 03-07): uma ilha `client:load` faz o Astro escrever na página um <script> (o elemento <astro-island> e
+// o carregador da ilha) e um <style> inline. Com `script-src 'self'` e `style-src 'self'` o navegador os bloqueia e a ilha
+// nunca "acorda". A saída é o HASH: a impressão digital (SHA-256) do conteúdo EXATO de cada bloco. O navegador só executa o
+// bloco inline cujo hash está na lista; um <script> injetado por um XSS tem outro conteúdo, outro hash, e continua
+// bloqueado. 'unsafe-inline' liberaria qualquer bloco (inclusive o do atacante) e por isso NUNCA entra.
+// Quem calcula os hashes é o próprio Astro no build (`security.csp` no astro.config.mjs); o middleware os lê do cabeçalho que
+// o Astro devolve (hashesDaCspDoAstro) e os acrescenta a ESTA política, que segue sendo a única fonte da CSP do app.
+export interface HashesCsp {
+  script: readonly string[];
+  style: readonly string[];
+}
+
+// Um hash de CSP bem formado: sha256, 43 caracteres base64 e um "=" (32 bytes), entre aspas simples.
+const HASH_SHA256 = /^'sha256-[A-Za-z0-9+/]{43}='$/;
+
+/** Fica só com o que é hash bem formado e tira os repetidos: nada mais passa por aqui (nem 'unsafe-inline', nem URL). */
+function soHashes(valores: readonly string[]): string[] {
+  return [...new Set(valores.map((v) => (v.startsWith("'") ? v : `'${v}'`)).filter((v) => HASH_SHA256.test(v)))];
+}
+
+/**
+ * Lê a CSP que o Astro montou (cabeçalho Content-Security-Policy da resposta da página) e devolve SÓ os hashes de
+ * `script-src` e `style-src`. Fontes (`'self'`, URLs, `'unsafe-*'`) e qualquer outra diretiva são ignoradas de propósito:
+ * o Astro decide os hashes, o app decide o resto.
+ */
+export function hashesDaCspDoAstro(cabecalho: string | null | undefined): { script: string[]; style: string[] } {
+  const resultado = { script: [] as string[], style: [] as string[] };
+  for (const diretiva of (cabecalho ?? '').split(';')) {
+    const [nome, ...valores] = diretiva.trim().split(/\s+/);
+    if (nome === 'script-src') resultado.script.push(...soHashes(valores));
+    else if (nome === 'style-src') resultado.style.push(...soHashes(valores));
+  }
+  // Devolve sem as aspas (é o formato do `hashes` de politicaCsp, que as recoloca).
+  const semAspas = (hs: string[]) => soHashes(hs).map((h) => h.slice(1, -1));
+  return { script: semAspas(resultado.script), style: semAspas(resultado.style) };
+}
+
+export function politicaCsp({ turnstile = false, hashes }: { turnstile?: boolean; hashes?: HashesCsp } = {}): string {
+  const hashesScript = soHashes(hashes?.script ?? []);
+  const hashesEstilo = soHashes(hashes?.style ?? []);
   return [
     "default-src 'none'",
-    turnstile ? `script-src 'self' ${ORIGEM_DO_TURNSTILE}` : "script-src 'self'",
-    "style-src 'self'",
+    ['script-src', "'self'", ...(turnstile ? [ORIGEM_DO_TURNSTILE] : []), ...hashesScript].join(' '),
+    ['style-src', "'self'", ...hashesEstilo].join(' '),
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
@@ -38,9 +78,17 @@ export function politicaCsp({ turnstile = false }: { turnstile?: boolean } = {})
   ].join('; ');
 }
 
-export function cabecalhosDeSeguranca({ https, turnstile = false }: { https: boolean; turnstile?: boolean }): Record<string, string> {
+export function cabecalhosDeSeguranca({
+  https,
+  turnstile = false,
+  hashes,
+}: {
+  https: boolean;
+  turnstile?: boolean;
+  hashes?: HashesCsp;
+}): Record<string, string> {
   const cabecalhos: Record<string, string> = {
-    'Content-Security-Policy': politicaCsp({ turnstile }),
+    'Content-Security-Policy': politicaCsp({ turnstile, hashes }),
     // O navegador não "adivinha" o tipo do arquivo: um upload de texto não vira script.
     'X-Content-Type-Options': 'nosniff',
     // Ao seguir um link para outro site, manda só o domínio (sem caminho nem parâmetros) como "de onde vim".

@@ -1,10 +1,19 @@
 ---
-// Configurações e conta: segurança da conta (verificação em duas etapas) e saída.
+// Configurações e conta: aparência (tema, a primeira ilha Svelte do app), segurança da conta (verificação em duas etapas) e saída.
 // "Sair" é um formulário POST (e não um link): sair altera estado, e o middleware confere a origem do pedido.
 import App from '../layouts/App.astro';
+import SeletorTema from '../components/SeletorTema.svelte';
+import { NOME_DO_COOKIE, preferenciaDoCookie } from '../lib/tema';
+
+// A opção marcada nasce certa no HTML do servidor (cookie validado por allowlist), antes de a ilha acordar.
+const preferencia = preferenciaDoCookie(Astro.cookies.get(NOME_DO_COOKIE)?.value);
 ---
 
 <App titulo="Configurações">
+  <section class="bloco" aria-labelledby="t-aparencia">
+    <h2 id="t-aparencia" class="titulo-bloco">Aparência</h2>
+    <SeletorTema client:load inicial={preferencia} />
+  </section>
   <section class="bloco" aria-labelledby="t-conta">
     <h2 id="t-conta" class="titulo-bloco">Conta</h2>
     <a class="item" href="/configuracoes/seguranca">

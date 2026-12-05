@@ -157,7 +157,9 @@ describe('a tela de entrada monta o widget do Turnstile', () => {
 
   it('a CSP da tela de entrada abre SÓ script-src e frame-src para a Cloudflare, sem unsafe-inline nem unsafe-eval', async () => {
     const csp = (await pedirEntrar({ metodo: 'GET' })).cabecalhos.get('content-security-policy') ?? '';
-    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;");
+    // Desde o 03-07 as ilhas trazem hashes (sha256) em script-src: as FONTES (fora os hashes) continuam 'self' + Cloudflare.
+    const fontesDeScript = (csp.split(';').map((d) => d.trim().split(/\s+/)).find(([n]) => n === 'script-src') ?? []).slice(1);
+    expect(fontesDeScript.filter((v) => !v.startsWith("'sha256-"))).toEqual(["'self'", 'https://challenges.cloudflare.com']);
     expect(csp).toContain('frame-src https://challenges.cloudflare.com');
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');

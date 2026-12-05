@@ -3,6 +3,7 @@
 import '../styles/tokens.css';
 import '../styles/base.css';
 import { marca } from '../config/marca';
+import { NOME_DO_COOKIE, dataThemeDe, preferenciaDoCookie } from '../lib/tema';
 
 interface Props {
   titulo?: string;
@@ -10,10 +11,13 @@ interface Props {
 const { titulo } = Astro.props;
 // "Início · Marca" nas páginas internas; só a marca na página de entrada.
 const tituloCompleto = titulo ? `${titulo} · ${marca.nome}` : marca.nome;
+// Tema: o cookie `tema` (validado por allowlist em lib/tema.ts) vira o atributo data-theme do <html> JÁ NO SERVIDOR, para a
+// página nascer no tema certo, sem piscar. "Sistema" não escreve o atributo: vale o prefers-color-scheme do aparelho.
+const tema = dataThemeDe(preferenciaDoCookie(Astro.cookies.get(NOME_DO_COOKIE)?.value));
 ---
 
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme={tema}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

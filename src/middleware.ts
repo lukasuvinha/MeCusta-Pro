@@ -8,7 +8,7 @@
 //      /entrar/verificar e /sair, até digitar o código;
 //   4. cabeçalhos de segurança em toda resposta, inclusive redirecionamentos e erros.
 import { defineMiddleware } from 'astro:middleware';
-import { cabecalhosDeSeguranca } from './lib/seguranca/cabecalhos';
+import { cabecalhosDeSeguranca, hashesDaCspDoAstro } from './lib/seguranca/cabecalhos';
 import { origemPermitida } from './lib/seguranca/origem';
 import { caminhoDeVoltaSeguro } from './lib/seguranca/volta';
 import { precisaDoSegundoFator } from './lib/supabase/mfa';
@@ -39,13 +39,18 @@ function recebeTurnstile(caminho: string): boolean {
 }
 
 function comCabecalhos(resposta: Response, https: boolean, turnstile: boolean): Response {
+  // Ilhas Svelte (03-07): com `security.csp` ligado, o Astro devolve a CSP dele com os HASHES dos <script>/<style> inline que
+  // ele mesmo escreve na página (hidratação da ilha). Só os hashes bem formados passam para a NOSSA política abaixo, que
+  // continua a única CSP da resposta, sem 'unsafe-inline'. Respostas que não vêm do Astro (redirecionamento, 403) não têm
+  // cabeçalho e ficam com a política estrita de sempre.
+  const hashes = hashesDaCspDoAstro(resposta.headers.get('content-security-policy'));
   let alvo = resposta;
   try {
     alvo.headers.set('X-Content-Type-Options', 'nosniff'); // sonda: lança se os cabeçalhos forem imutáveis
   } catch {
     alvo = new Response(resposta.body, resposta); // resposta vinda de fetch(): cópia com cabeçalhos editáveis
   }
-  for (const [nome, valor] of Object.entries(cabecalhosDeSeguranca({ https, turnstile }))) alvo.headers.set(nome, valor);
+  for (const [nome, valor] of Object.entries(cabecalhosDeSeguranca({ https, turnstile, hashes }))) alvo.headers.set(nome, valor);
   // Página com dado da usuária não pode ficar no cache do navegador: depois do logout, o botão "voltar" mostraria a
   // página antiga. Só HTML; arquivos estáticos (CSS, fontes) seguem com o cache do build.
   if ((alvo.headers.get('content-type') ?? '').includes('text/html') && !alvo.headers.has('cache-control')) {
