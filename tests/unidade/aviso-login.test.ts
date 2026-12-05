@@ -43,7 +43,7 @@ describe('mascararEmail', () => {
   it('unicode: letra acentuada aparece; emoji, símbolo e caractere invisível como 1º caractere não', () => {
     expect(mascararEmail('éclair@doces.example')).toBe('é***@doces.example');
     expect(mascararEmail('😀ana@doces.example')).toBe('***@doces.example');
-    expect(mascararEmail('​ana@doces.example')).toBe('***@doces.example');
+    expect(mascararEmail('\u200Bana@doces.example')).toBe('***@doces.example');
     expect(mascararEmail('.ana@doces.example')).toBe('***@doces.example');
     expect(mascararEmail('日本語@doces.example')).toBe('日***@doces.example');
   });
