@@ -32,8 +32,8 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03.1 (Correções da auditoria 019) — EXECUTING. A Phase 03 fica em 8/9 (03-09 depois da 3.1)
-Plan: 0 of 6 (plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
-Status: Executando 03.1-01
+Plan: 1 of 6 (03.1-01 concluído em `cd12102`; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
+Status: Pausado ao fim do 03.1-01 para o Lukas conferir o uso (opção 1: parar ao fim de cada plano). Retomar pelo 03.1-02
 Escopo desta execução: 03.1-01 a 03.1-06, sequencial, commits locais, parando na auditoria 021. Limite de uso do dia: parar perto de 78% do consumo semanal
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-05 — auditoria 019 validada; Phase 3.1 planejada e aprovada
@@ -139,6 +139,6 @@ None yet.
 
 Last session: 2026-12-05T15:36:51.631Z
 Stopped at: Completed 03-07-PLAN.md
-Resume: o 03-08 entregou `03-VERIFICATION.md` (status partial: critérios 4 e 5 adiados ao 03-09), o relatório `018` e a auditoria `019` (1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO; nada corrigido). Falta o Lukas validar a 019 e decidir quais achados viram correção (teste que reproduz o ataque primeiro) antes de fechar o 03-08; só então o 03-09 (depende de Q5 e Q6 e de pedido explícito para `db push` e `wrangler deploy`). Pendências herdadas: AUTH-04 e AUTH-05 NÃO marcados (SMTP real é do 03-09; o texto de AUTH-05 diverge da decisão B, o Lukas decide); resíduos dos avisos no 03-05-SUMMARY e do MFA no 03-06-SUMMARY (caminho direto à API do Auth não passa pelo contador; TOTP repetível na janela).
+Resume: Fase 3.1, retomar pelo 03.1-02 (F2 reserva com lock + F3 chave ASCII). O 03.1-01 (F1) está commitado (`cd12102`) com a suíte verde (pgTAP 1066, Vitest 899, e2e 372). O Lukas pediu para parar ao fim de cada plano e conferir o uso semanal antes do próximo (limite: 80% no dia, parar perto de 78%). Rodar com o Node 24 (`export PATH="$HOME/.nvm/versions/node/v24.23.0/bin:$PATH"`).
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None
