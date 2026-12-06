@@ -8,6 +8,11 @@ declare namespace Cloudflare {
     TURNSTILE_SITE_KEY: string;
     /** Segredo do HMAC de e-mail e IP do contador de login. Só o servidor; nunca no banco nem no navegador. */
     LOGIN_HMAC_SEGREDO: string;
+    /**
+     * Prova de origem das RPCs login_* (Fase 3.1, F1 da auditoria 019): o banco só atende quem apresenta este segredo, que ele
+     * confere contra o Vault (`login_prova_worker`). O MESMO valor nos dois lados. Só o servidor; nunca no navegador nem em log.
+     */
+    LOGIN_PROVA_SEGREDO: string;
     /** Para onde vai o alerta imediato de conta no teto de tentativas (plano 03-05). SEGREDO: só variável de ambiente, nunca em arquivo versionado. */
     ADMIN_ALERT_EMAIL?: string;
     /** Caixa de e-mail de DESENVOLVIMENTO (Mailpit, só local). Ausente na nuvem: o enviador do provedor real entra no 03-09. */

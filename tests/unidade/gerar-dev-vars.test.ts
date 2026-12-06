@@ -1,7 +1,7 @@
 // Unidade: as funções puras do gerador de `.dev.vars` (a leitura do `supabase status` é coberta pelos testes de integração,
 // que dependem dela para subir o app).
 import { describe, expect, it } from 'vitest';
-import { lerVariavel, mesclarVariaveis, variaveisDoAviso, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
+import { lerVariavel, mesclarVariaveis, provaConfere, provaOk, sqlDaProva, variaveisDoAviso, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
 
 describe('urlEhLocal: o .dev.vars só aceita o stack local', () => {
   it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321'])('aceita %s', (u) => {
@@ -95,5 +95,51 @@ describe('variaveisDoAviso: MAILPIT_URL e ADMIN_ALERT_EMAIL no .dev.vars (plano 
     for (const ruim of ['a b@example.com', 'a@example.com\nX=1', 'sem-arroba', '@example.com', 'a@', '']) {
       expect(variaveisDoAviso('', status, { ADMIN_ALERT_EMAIL: ruim }).ADMIN_ALERT_EMAIL).toMatch(/@example\.com$/);
     }
+  });
+});
+
+// Fase 3.1, F1: a prova de origem das RPCs login_* (o mesmo valor no .dev.vars e no Vault do banco local).
+describe('LOGIN_PROVA_SEGREDO: prova de origem (Fase 3.1, F1)', () => {
+  const prova = 'ab'.repeat(32);
+
+  it('gera 64 hexadecimais aleatórios quando não há valor, e mantém o do arquivo nas próximas vezes', () => {
+    const a = variaveisDoLogin('', {}).LOGIN_PROVA_SEGREDO;
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(variaveisDoLogin('', {}).LOGIN_PROVA_SEGREDO).not.toBe(a);
+    expect(variaveisDoLogin(`LOGIN_PROVA_SEGREDO=${prova}\n`, {}).LOGIN_PROVA_SEGREDO).toBe(prova);
+    expect(variaveisDoLogin(`LOGIN_PROVA_SEGREDO=${prova}\n`, { LOGIN_PROVA_SEGREDO: 'cd'.repeat(32) }).LOGIN_PROVA_SEGREDO).toBe('cd'.repeat(32));
+  });
+
+  it('valor fora do formato (maiúsculo, curto, com aspa, com quebra de linha) é ignorado, nunca usado', () => {
+    for (const ruim of ['AB'.repeat(32), 'ab'.repeat(31), `${'a'.repeat(63)}'`, `${'a'.repeat(63)}\n`, "x'; drop table x; --"]) {
+      expect(provaOk(ruim), JSON.stringify(ruim)).toBe(false);
+      const gerado = variaveisDoLogin('', { LOGIN_PROVA_SEGREDO: ruim }).LOGIN_PROVA_SEGREDO;
+      expect(gerado).not.toBe(ruim);
+      expect(gerado).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it('o SQL do Vault só aceita prova no formato (não há como fechar a aspa) e usa o nome que o banco lê', () => {
+    const sql = sqlDaProva(prova);
+    expect(sql).toContain(`'${prova}'`);
+    expect(sql).toContain("'login_prova_worker'");
+    expect(sql).toMatch(/vault\.create_secret/);
+    expect(sql).toMatch(/vault\.update_secret/);
+    expect(() => sqlDaProva("a'); select 1; --")).toThrow(/formato/);
+    expect(() => sqlDaProva('')).toThrow(/formato/);
+  });
+
+  it('provaConfere pergunta a login_situacao com a prova e hashes aleatórios, e só 2xx conta como "confere"', async () => {
+    const pedidos: { url: string; corpo: Record<string, string> }[] = [];
+    const responde = (status: number) => async (url: string, init: { body: string }) => {
+      pedidos.push({ url, corpo: JSON.parse(init.body) });
+      return new Response(null, { status });
+    };
+    expect(await provaConfere('http://127.0.0.1:54321', 'chave', prova, responde(200) as never)).toBe(true);
+    expect(await provaConfere('http://127.0.0.1:54321', 'chave', prova, responde(401) as never)).toBe(false);
+    expect(pedidos[0].url).toBe('http://127.0.0.1:54321/rest/v1/rpc/login_situacao');
+    expect(pedidos[0].corpo.p_prova).toBe(prova);
+    expect(pedidos[0].corpo.p_email_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(pedidos[0].corpo.p_email_hash).not.toBe(pedidos[1].corpo.p_email_hash);
   });
 });

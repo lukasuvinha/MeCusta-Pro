@@ -21,6 +21,13 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(45);
 
+-- F1 (019, Fase 3.1): as funções login_* chamadas por anon exigem a prova do Worker. Segredo aleatório de teste no Vault,
+-- só nesta transação (o rollback devolve o do ambiente de dev, que este teste nunca lê).
+delete from vault.secrets where name = 'login_prova_worker';
+create temp table prova as select encode(extensions.gen_random_bytes(32), 'hex') as p;
+select vault.create_secret((select p from prova), 'login_prova_worker', 'teste pgTAP');
+grant select on prova to anon, authenticated;
+
 -- Ponto de partida conhecido (vale só dentro desta transação; o rollback devolve tudo).
 delete from interno.tentativa_login;
 
@@ -123,12 +130,12 @@ select is_empty($$ select 1 from interno.tentativa_login where chave_hash like '
 -- ---------------- AS DUAS ESCADAS NÃO SE MISTURAM ----------------
 -- 11 falhas de código da Ana não pedem desafio nem espera no LOGIN (senha) de nenhum e-mail, e vice-versa.
 select tests.autenticar_como('aaaaaaaa-0000-0000-0000-000000000001', 'aal1');
-select is(to_jsonb(public.login_situacao(encode(sha256('email-x'::bytea), 'hex'), encode(sha256('ip-x'::bytea), 'hex'))),
+select is(to_jsonb(public.login_situacao(encode(sha256('email-x'::bytea), 'hex'), encode(sha256('ip-x'::bytea), 'hex'), (select p from prova))),
   '{"desafio": false, "espera_segundos": 0}'::jsonb, 'as falhas de CÓDIGO não contam como falhas de SENHA');
 select tests.sair();
 select tests.autenticar_como('bbbbbbbb-0000-0000-0000-000000000001', 'aal1');
-select public.login_registrar_falha(encode(sha256('email-y'::bytea), 'hex'), encode(sha256('ip-y'::bytea), 'hex'));
-select public.login_registrar_falha(encode(sha256('email-y'::bytea), 'hex'), encode(sha256('ip-y'::bytea), 'hex'));
+select public.login_registrar_falha(encode(sha256('email-y'::bytea), 'hex'), encode(sha256('ip-y'::bytea), 'hex'), (select p from prova));
+select public.login_registrar_falha(encode(sha256('email-y'::bytea), 'hex'), encode(sha256('ip-y'::bytea), 'hex'), (select p from prova));
 select is(to_jsonb(public.mfa_situacao()), '{"desafio": false, "espera_segundos": 0}'::jsonb, 'e as falhas de SENHA não contam como falhas de CÓDIGO');
 select tests.sair();
 

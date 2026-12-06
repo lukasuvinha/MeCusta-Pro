@@ -2,6 +2,10 @@
 // português. Quem DECIDE é o banco (janela de 1 h, escada de espera, desafio); este arquivo só chama e valida o formato
 // da resposta. Nada aqui recebe e-mail ou IP em texto: só os hashes (hash.ts).
 //
+// Prova de origem (Fase 3.1, F1 da auditoria 019): as 3 funções que o servidor chama SEM sessão (situação, falha e alerta)
+// exigem `p_prova`, o segredo LOGIN_PROVA_SEGREDO do Worker, que o banco confere contra o Vault. A chave `anon` é pública;
+// sem a prova, quem chama a API direto não grava nem lê nada. A prova nunca entra em mensagem de erro nem em log.
+//
 // Política de falha: se uma RPC falhar (banco fora, resposta em formato inesperado), devolvemos `null`/`false` e a tela
 // responde "indisponível" (503). Falhar FECHADO (não deixar entrar sem contar) é intencional: sem o banco o Auth, que
 // usa o mesmo Postgres, também não funciona, então não se perde nada de verdade.
@@ -25,18 +29,26 @@ export function textoDaEspera(segundos: number): string {
 }
 
 /** `login_situacao`: devolve UM objeto { desafio, espera_segundos }. Qualquer outra forma = falha (null). */
-export async function consultarSituacao(supabase: SupabaseClient, hashEmail: string, hashIp: string): Promise<SituacaoDeLogin | null> {
-  const { data, error } = await supabase.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp });
+export async function consultarSituacao(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<SituacaoDeLogin | null> {
+  const { data, error } = await supabase.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const { desafio, espera_segundos: espera } = data as { desafio?: unknown; espera_segundos?: unknown };
   if (typeof desafio !== 'boolean' || typeof espera !== 'number' || !Number.isFinite(espera) || espera < 0) return null;
   return { desafio, esperaSegundos: espera };
 }
 
-/** `login_registrar_falha`: soma 1 ao e-mail e ao IP. Chamada ANTES de responder (senão a rajada passa na frente). */
-export async function registrarFalha(supabase: SupabaseClient, hashEmail: string, hashIp: string): Promise<boolean> {
-  const { error } = await supabase.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp });
-  return !error;
+/** Resultado de gravar uma falha: gravou, o banco está no TETO GLOBAL (F1: 20 000 linhas na última hora) ou outra falha. */
+export type ResultadoDaFalha = 'ok' | 'teto' | 'falha';
+
+/**
+ * `login_registrar_falha`: soma 1 ao e-mail e ao IP. Chamada ANTES de responder (senão a rajada passa na frente).
+ * O teto global volta como erro próprio (54000, mensagem fixa "teto global"): quem chama responde 503 e avisa o
+ * administrador. Os dois campos precisam bater, para que outro erro qualquer com 54000 não seja lido como teto.
+ */
+export async function registrarFalha(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<ResultadoDaFalha> {
+  const { error } = await supabase.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
+  if (!error) return 'ok';
+  return error.code === '54000' && error.message === 'teto global' ? 'teto' : 'falha';
 }
 
 /** `login_registrar_sucesso`: zera o contador do e-mail. Exige sessão: use o cliente que ACABOU de fazer login. */
@@ -50,8 +62,8 @@ export async function registrarSucesso(supabase: SupabaseClient, hashEmail: stri
  * tentativas. A marca é gravada JUNTO, antes do envio. Só um `true` de verdade vale; erro ou outra forma = não avisa.
  * A função não olha se a conta existe: não há como usá-la para descobrir contas.
  */
-export async function alertaAdminDevido(supabase: SupabaseClient, hashEmail: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('login_alerta_admin_devido', { p_email_hash: hashEmail });
+export async function alertaAdminDevido(supabase: SupabaseClient, hashEmail: string, prova: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('login_alerta_admin_devido', { p_email_hash: hashEmail, p_prova: prova });
   return !error && data === true;
 }
 

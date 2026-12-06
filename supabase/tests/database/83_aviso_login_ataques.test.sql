@@ -13,6 +13,13 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(26);
 
+-- F1 (019, Fase 3.1): as funções login_* chamadas por anon exigem a prova do Worker. Segredo aleatório de teste no Vault,
+-- só nesta transação (o rollback devolve o do ambiente de dev, que este teste nunca lê).
+delete from vault.secrets where name = 'login_prova_worker';
+create temp table prova as select encode(extensions.gen_random_bytes(32), 'hex') as p;
+select vault.create_secret((select p from prova), 'login_prova_worker', 'teste pgTAP');
+grant select on prova to anon, authenticated;
+
 delete from interno.tentativa_login;
 delete from interno.aviso_login;
 
@@ -22,8 +29,8 @@ grant select on h to anon, authenticated;
 select tests.criar_usuaria('dona-teste@exemplo.test', 'dddddddd-0000-0000-0000-000000000003');
 
 -- alvo: um e-mail com 11 falhas (teto) e uma marca de admin já gravada
-select public.login_registrar_falha((select ea from h), (select i1 from h)) from generate_series(1, 11);
-select public.login_alerta_admin_devido((select ea from h));
+select public.login_registrar_falha((select ea from h), (select i1 from h), (select p from prova)) from generate_series(1, 11);
+select public.login_alerta_admin_devido((select ea from h), (select p from prova));
 
 -- ---------------- 1) a tabela ----------------
 select ok(not has_schema_privilege('anon', 'interno', 'USAGE') and not has_schema_privilege('authenticated', 'interno', 'USAGE'),
@@ -69,7 +76,7 @@ do $$
 declare r record; obtido text;
 begin
   for r in select rotulo, valor from ruins loop
-    begin perform public.login_alerta_admin_devido(r.valor); insert into escapou values ('alerta/' || r.rotulo);
+    begin perform public.login_alerta_admin_devido(r.valor, (select p from prova)); insert into escapou values ('alerta/' || r.rotulo);
     exception when others then get stacked diagnostics obtido = returned_sqlstate;
       if obtido <> '22023' then insert into escapou values ('alerta/' || r.rotulo || '/' || obtido); end if;
     end;
@@ -91,7 +98,7 @@ end $$;
 select tests.sair();
 select is_empty($$ select onde from escapou $$, 'aviso à dona: hash fora do formato é sempre 22023');
 set local role anon;
-select throws_ok($$ select public.login_alerta_admin_devido(repeat('a', 10000)) $$, '22023', 'hash em formato inválido',
+select throws_ok($$ select public.login_alerta_admin_devido(repeat('a', 10000), (select p from prova)) $$, '22023', 'hash em formato inválido',
   'a mensagem é fixa: não ecoa o valor recebido (10 000 caracteres)');
 reset role;
 select is((select count(*)::int from interno.aviso_login), 1, 'nenhuma chamada recusada gravou marca');
@@ -99,18 +106,18 @@ select is((select count(*)::int from interno.aviso_login), 1, 'nenhuma chamada r
 -- ---------------- 4) enumeração: nada aqui consulta a existência de contas ----------------
 select is_empty(
   $$ select p.proname from pg_proc p
-     where p.oid in ('public.login_alerta_admin_devido(text)'::regprocedure, 'public.login_aviso_dona_devido(text)'::regprocedure)
+     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text)'::regprocedure)
        and (pg_get_functiondef(p.oid) ilike '%auth.users%' or pg_get_functiondef(p.oid) ilike '%auth.identities%') $$,
   'enumeração: nenhuma das 2 funções lê auth.users nem auth.identities (não dizem se uma conta existe)');
-select is((select pronargs::int from pg_proc where oid = 'public.login_alerta_admin_devido(text)'::regprocedure), 1,
-  'enumeração: o alerta ao admin recebe UM parâmetro (o hash); não há como passar e-mail em texto');
+select is((select pronargs::int from pg_proc where oid = 'public.login_alerta_admin_devido(text,text)'::regprocedure), 2,
+  'enumeração: o alerta ao admin recebe o hash e a prova do Worker (F1); não há como passar e-mail em texto');
 select is((select pronargs::int from pg_proc where oid = 'public.login_aviso_dona_devido(text)'::regprocedure), 1,
   'enumeração: o aviso à dona também recebe só o hash');
 
 -- Um atacante que não conhece o hash de um e-mail real não consegue fazer o alerta dele disparar: hash aleatório sem falhas
 -- registradas devolve false e NÃO grava nada. (Quem consegue 11 falhas para um hash inventado só gera alerta para esse hash.)
 set local role anon;
-select is(public.login_alerta_admin_devido(encode(sha256('inventado'::bytea), 'hex')), false,
+select is(public.login_alerta_admin_devido(encode(sha256('inventado'::bytea), 'hex'), (select p from prova)), false,
   'hash inventado, sem falhas: false (e o alerta não revela nada sobre contas)');
 reset role;
 select is((select count(*)::int from interno.aviso_login), 1, 'e não gravou marca');
@@ -120,25 +127,25 @@ select is((select count(*)::int from interno.aviso_login), 1, 'e não gravou mar
 --     o admin deixa de receber aquele alerta (só aquele e-mail). Para ter o hash é preciso o segredo do HMAC do servidor, ou
 --     inflar um hash inventado (e aí só se cala o alerta do próprio hash inventado).
 -- (b) Uma dona logada que conheça o hash de outro e-mail pode consumir o aviso dele ou ver quantas falhas ele tem (N).
-select public.login_registrar_falha(encode(sha256('alvo-2'::bytea), 'hex'), (select i1 from h)) from generate_series(1, 11);
+select public.login_registrar_falha(encode(sha256('alvo-2'::bytea), 'hex'), (select i1 from h), (select p from prova)) from generate_series(1, 11);
 set local role anon;
-select is(public.login_alerta_admin_devido(encode(sha256('alvo-2'::bytea), 'hex')), true,
+select is(public.login_alerta_admin_devido(encode(sha256('alvo-2'::bytea), 'hex'), (select p from prova)), true,
   'RESÍDUO: quem conhece o hash consome o alerta daquele e-mail (o banco não sabe de quem é o hash)');
 reset role;
 select is((select count(*)::int from interno.aviso_login where tipo = 'admin'), 2, 'RESÍDUO: a marca do alvo-2 foi gravada');
 
-select public.login_registrar_falha(encode(sha256('alvo-3'::bytea), 'hex'), (select i1 from h)) from generate_series(1, 7);
+select public.login_registrar_falha(encode(sha256('alvo-3'::bytea), 'hex'), (select i1 from h), (select p from prova)) from generate_series(1, 7);
 select tests.autenticar_como('dddddddd-0000-0000-0000-000000000003');
 select is(public.login_aviso_dona_devido(encode(sha256('alvo-3'::bytea), 'hex')), 7,
   'RESÍDUO: authenticated com sessão lê o N de qualquer hash que conheça (e consome o aviso dele)');
 select tests.sair();
 
 -- ---------------- anon x authenticated no alerta: os dois podem, e dá o mesmo resultado ----------------
-select public.login_registrar_falha(encode(sha256('alvo-4'::bytea), 'hex'), (select i1 from h)) from generate_series(1, 11);
+select public.login_registrar_falha(encode(sha256('alvo-4'::bytea), 'hex'), (select i1 from h), (select p from prova)) from generate_series(1, 11);
 select tests.autenticar_como('dddddddd-0000-0000-0000-000000000003');
-select is(public.login_alerta_admin_devido(encode(sha256('alvo-4'::bytea), 'hex')), true, 'authenticated também chama o alerta (e recebe true)');
+select is(public.login_alerta_admin_devido(encode(sha256('alvo-4'::bytea), 'hex'), (select p from prova)), true, 'authenticated também chama o alerta (e recebe true)');
 select tests.sair();
-select is(public.login_alerta_admin_devido(encode(sha256('alvo-4'::bytea), 'hex')), false, 'e a marca vale para qualquer papel: a 2ª chamada é false');
+select is(public.login_alerta_admin_devido(encode(sha256('alvo-4'::bytea), 'hex'), (select p from prova)), false, 'e a marca vale para qualquer papel: a 2ª chamada é false');
 
 select * from finish();
 rollback;

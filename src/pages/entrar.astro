@@ -65,8 +65,13 @@ let aposFalha = false; // mostra o link "Esqueci minha senha"
 
 const SEGREDO = env.LOGIN_HMAC_SEGREDO;
 const CHAVE_DO_SITE = env.TURNSTILE_SITE_KEY;
-// Sem o segredo do HMAC ou sem a chave do site, não há como proteger nem como entrar: falha FECHADA e visível.
-const configurado = typeof SEGREDO === 'string' && SEGREDO.length >= 32 && typeof CHAVE_DO_SITE === 'string' && CHAVE_DO_SITE !== '';
+// Prova de origem das RPCs login_* (Fase 3.1, F1): o banco só atende o Worker que apresenta este segredo (conferido no Vault).
+const PROVA = env.LOGIN_PROVA_SEGREDO;
+// Sem o segredo do HMAC, sem a prova ou sem a chave do site, não há como proteger nem como entrar: falha FECHADA e visível.
+const configurado =
+  typeof SEGREDO === 'string' && SEGREDO.length >= 32 &&
+  typeof PROVA === 'string' && PROVA.length >= 32 &&
+  typeof CHAVE_DO_SITE === 'string' && CHAVE_DO_SITE !== '';
 
 function responder(status: number, mensagem: string) {
   erro = mensagem;
@@ -93,7 +98,7 @@ async function responderComEspera(status: number, segundos: number, cliente: Sup
     console.error('entrar: alerta ao administrador não enviado (ADMIN_ALERT_EMAIL ou enviador de e-mail ausente).');
     return;
   }
-  if (await alertaAdminDevido(cliente, hashEmail)) {
+  if (await alertaAdminDevido(cliente, hashEmail, PROVA)) {
     await tentarEnviar(enviador, mensagemAlertaAdmin(destino, mascararEmail(email)), 'alerta ao administrador');
   }
 }
@@ -107,7 +112,7 @@ try {
 const ip = ipDaRequisicao(Astro.request.headers, enderecoDaConexao);
 
 if (!configurado) {
-  console.error('entrar: LOGIN_HMAC_SEGREDO (>= 32 caracteres) ou TURNSTILE_SITE_KEY ausente no ambiente do Worker.');
+  console.error('entrar: LOGIN_HMAC_SEGREDO ou LOGIN_PROVA_SEGREDO (>= 32 caracteres) ou TURNSTILE_SITE_KEY ausente no ambiente do Worker.');
   responder(503, MENSAGENS.indisponivel);
 } else if (Astro.request.method === 'POST') {
   const hashIp = await hashDoIp(SEGREDO, ip);
@@ -148,7 +153,7 @@ if (!configurado) {
         const anonimo = criarClienteAnonimo();
         const hashEmail = await hashDoEmail(SEGREDO, email);
         // 3. contador no banco
-        const situacao = await consultarSituacao(anonimo, hashEmail, hashIp);
+        const situacao = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
         if (!situacao) {
           responder(503, MENSAGENS.indisponivel);
         } else if (situacao.esperaSegundos > 0) {
@@ -193,10 +198,13 @@ if (!configurado) {
             responder(503, MENSAGENS.indisponivel);
           } else {
             // 6b. senha (ou e-mail) errado: a falha é gravada ANTES de responder, senão uma rajada passaria na frente.
-            if (!(await registrarFalha(anonimo, hashEmail, hashIp))) {
+            const gravada = await registrarFalha(anonimo, hashEmail, hashIp, PROVA);
+            if (gravada !== 'ok') {
+              // Teto global (F1): o banco recusou gravar para não encher. O alerta ao administrador entra no plano 03.1-03.
+              if (gravada === 'teto') console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
               responder(503, MENSAGENS.indisponivel);
             } else {
-              const depois = await consultarSituacao(anonimo, hashEmail, hashIp);
+              const depois = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
               desafio = depois?.desafio ?? true; // sem resposta do banco: o mais cauteloso é mostrar o desafio
               aposFalha = true;
               if (depois && depois.esperaSegundos > 0) await responderComEspera(401, depois.esperaSegundos, anonimo, hashEmail, email);
@@ -211,7 +219,7 @@ if (!configurado) {
 } else {
   // GET: ainda não sabemos o e-mail. O IP sozinho já pode pedir o desafio (10 falhas na última hora). O hash do e-mail
   // vazio nunca recebe falhas (POST sem e-mail é recusado antes de contar), então só o contador por IP pesa aqui.
-  const situacao = await consultarSituacao(criarClienteAnonimo(), await hashDoEmail(SEGREDO, ''), await hashDoIp(SEGREDO, ip));
+  const situacao = await consultarSituacao(criarClienteAnonimo(), await hashDoEmail(SEGREDO, ''), await hashDoIp(SEGREDO, ip), PROVA);
   desafio = situacao?.desafio ?? true;
 }
 ---

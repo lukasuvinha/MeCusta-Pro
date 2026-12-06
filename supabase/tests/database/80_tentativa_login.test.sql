@@ -23,6 +23,13 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(34);
 
+-- F1 (019, Fase 3.1): as funções login_* chamadas por anon exigem a prova do Worker. Segredo aleatório de teste no Vault,
+-- só nesta transação (o rollback devolve o do ambiente de dev, que este teste nunca lê).
+delete from vault.secrets where name = 'login_prova_worker';
+create temp table prova as select encode(extensions.gen_random_bytes(32), 'hex') as p;
+select vault.create_secret((select p from prova), 'login_prova_worker', 'teste pgTAP');
+grant select on prova to anon, authenticated;
+
 -- Ponto de partida conhecido: os testes de integração (Vitest) gravam linhas reais pela API, que só somem em 24 h ou no
 -- `db reset`. As contagens abaixo partem de uma tabela vazia; este DELETE vale só dentro desta transação (rollback no fim),
 -- então nada fora do teste é apagado de verdade.
@@ -52,14 +59,14 @@ select columns_are('interno', 'tentativa_login', array['id', 'chave_tipo', 'chav
 select ok((select indexdef from pg_indexes where schemaname = 'interno' and tablename = 'tentativa_login'
              and indexname = 'tentativa_login_chave_idx') like '%(chave_tipo, chave_hash, ocorrido_em DESC)',
   'índice composto (chave_tipo, chave_hash, ocorrido_em desc) serve à janela deslizante');
-select has_function('public', 'login_situacao', array['text', 'text'], 'public.login_situacao(email_hash, ip_hash) existe');
-select has_function('public', 'login_registrar_falha', array['text', 'text'], 'public.login_registrar_falha(email_hash, ip_hash) existe');
+select has_function('public', 'login_situacao', array['text', 'text', 'text'], 'public.login_situacao(email_hash, ip_hash, prova) existe');
+select has_function('public', 'login_registrar_falha', array['text', 'text', 'text'], 'public.login_registrar_falha(email_hash, ip_hash, prova) existe');
 select has_function('public', 'login_registrar_sucesso', array['text'], 'public.login_registrar_sucesso(email_hash) existe');
 
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p
-     where p.oid in ('public.login_situacao(text,text)'::regprocedure,
-                     'public.login_registrar_falha(text,text)'::regprocedure,
+     where p.oid in ('public.login_situacao(text,text,text)'::regprocedure,
+                     'public.login_registrar_falha(text,text,text)'::regprocedure,
                      'public.login_registrar_sucesso(text)'::regprocedure)
        and (not p.prosecdef or coalesce(array_to_string(p.proconfig, ',') not like '%search_path=""%', true)) $$,
   'as 3 funções são SECURITY DEFINER com search_path vazio');
@@ -67,12 +74,12 @@ select is_empty(
 -- Matriz de EXECUTE: anon só situação e falha; authenticated as 3. PUBLIC (grantee 0) em nenhuma.
 select is(
   (select array_agg(f order by f) from (values
-     ('public.login_situacao(text,text)'), ('public.login_registrar_falha(text,text)'), ('public.login_registrar_sucesso(text)')) v(f)
+     ('public.login_situacao(text,text,text)'), ('public.login_registrar_falha(text,text,text)'), ('public.login_registrar_sucesso(text)')) v(f)
    where has_function_privilege('anon', f, 'EXECUTE')),
-  array['public.login_registrar_falha(text,text)', 'public.login_situacao(text,text)'],
+  array['public.login_registrar_falha(text,text,text)', 'public.login_situacao(text,text,text)'],
   'anon executa só login_situacao e login_registrar_falha (nunca o sucesso)');
 select is(
-  (select count(*)::int from unnest(array['public.login_situacao(text,text)', 'public.login_registrar_falha(text,text)', 'public.login_registrar_sucesso(text)']) f
+  (select count(*)::int from unnest(array['public.login_situacao(text,text,text)', 'public.login_registrar_falha(text,text,text)', 'public.login_registrar_sucesso(text)']) f
    where has_function_privilege('authenticated', f, 'EXECUTE')),
   3, 'authenticated executa as 3 funções');
 select is_empty(
@@ -83,7 +90,7 @@ select is_empty(
 
 -- ---------------- REGRA: situação inicial e escada de atraso ----------------
 select results_eq(
-  $$ select * from public.login_situacao((select ea from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ea from h), (select inova from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'sem nenhuma falha: sem desafio e sem espera');
 
@@ -96,8 +103,8 @@ declare
   r record;
 begin
   for n in 1..12 loop
-    perform public.login_registrar_falha((select ea from h), encode(sha256(convert_to('ip-seq-' || n, 'UTF8')), 'hex'));
-    select * into r from public.login_situacao((select ea from h), (select inova from h));
+    perform public.login_registrar_falha((select ea from h), encode(sha256(convert_to('ip-seq-' || n, 'UTF8')), 'hex'), (select p from prova));
+    select * into r from public.login_situacao((select ea from h), (select inova from h), (select p from prova));
     insert into observado values (n, r.desafio, r.espera_segundos);
   end loop;
 end $$;
@@ -120,17 +127,17 @@ select is(
 insert into interno.tentativa_login (chave_tipo, chave_hash)
   select 'email', (select eb from h) from generate_series(1, 5000);
 select results_eq(
-  $$ select * from public.login_situacao((select eb from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select eb from h), (select inova from h), (select p from prova)) $$,
   $$ values (true, 600) $$,
   'teto de 600 s mesmo com 5000 falhas (sem estouro de conta)');
 
 -- ---------------- REGRA: janela deslizante ----------------
 -- ec: 11 falhas (espera 600). Recuo para 61 min atrás = fora da janela: tudo zera, sem bloqueio permanente.
-select public.login_registrar_falha((select ec from h), (select i1 from h)) from generate_series(1, 11);
+select public.login_registrar_falha((select ec from h), (select i1 from h), (select p from prova)) from generate_series(1, 11);
 update interno.tentativa_login set ocorrido_em = now() - interval '61 minutes'
   where chave_hash in ((select ec from h), (select i1 from h));
 select results_eq(
-  $$ select * from public.login_situacao((select ec from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ec from h), (select inova from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'janela: falhas de 61 min atrás já não contam (nunca bloqueio permanente)');
 -- Mesmo e-mail com falhas de 59 min atrás: ainda dentro da janela. O desafio continua, mas a espera já
@@ -138,52 +145,52 @@ select results_eq(
 update interno.tentativa_login set ocorrido_em = now() - interval '59 minutes'
   where chave_hash in ((select ec from h), (select i1 from h));
 select results_eq(
-  $$ select * from public.login_situacao((select ec from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ec from h), (select inova from h), (select p from prova)) $$,
   $$ values (true, 0) $$,
   'janela: falhas de 59 min atrás ainda contam (desafio), mas a espera já acabou');
 
 -- Janela DESLIZANTE de verdade: 6 falhas, 3 delas antigas saem da janela e sobram 3 (< 4): sem desafio, sem espera.
 -- Um contador "por hora cheia" não faria isso: ele só zeraria todas juntas na virada.
-select public.login_registrar_falha((select ed from h), (select i2 from h)) from generate_series(1, 6);
+select public.login_registrar_falha((select ed from h), (select i2 from h), (select p from prova)) from generate_series(1, 6);
 update interno.tentativa_login set ocorrido_em = now() - interval '2 hours'
   where id in (select id from interno.tentativa_login where chave_tipo = 'email' and chave_hash = (select ed from h)
                order by id limit 3);
 select results_eq(
-  $$ select * from public.login_situacao((select ed from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ed from h), (select inova from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'janela deslizante: das 6 falhas, as 3 mais velhas saem e sobram 3 (sem desafio)');
 
 -- A espera é o que FALTA: 6 falhas, a última há 10 s, atraso de 30 s: faltam 20 s.
-select public.login_registrar_falha((select ee from h), (select i2 from h)) from generate_series(1, 6);
+select public.login_registrar_falha((select ee from h), (select i2 from h), (select p from prova)) from generate_series(1, 6);
 update interno.tentativa_login set ocorrido_em = now() - interval '10 seconds' where chave_hash = (select ee from h);
 select results_eq(
-  $$ select * from public.login_situacao((select ee from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ee from h), (select inova from h), (select p from prova)) $$,
   $$ values (true, 20) $$,
   'a espera diminui com o tempo: atraso 30 s, última falha há 10 s, faltam 20 s');
 
 -- ---------------- REGRA: contador por IP ----------------
 -- 9 falhas do IP i3, cada uma com um e-mail DIFERENTE (robô testando uma lista de contas): nenhum e-mail chega
 -- a 4, mas o IP sim. 9 ainda não é desafio; a 10ª é.
-select public.login_registrar_falha(encode(sha256(convert_to('mail-' || n, 'UTF8')), 'hex'), (select i3 from h))
+select public.login_registrar_falha(encode(sha256(convert_to('mail-' || n, 'UTF8')), 'hex'), (select i3 from h), (select p from prova))
   from generate_series(1, 9) n;
 select results_eq(
-  $$ select * from public.login_situacao((select ef from h), (select i3 from h)) $$,
+  $$ select * from public.login_situacao((select ef from h), (select i3 from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'IP: 9 falhas ainda não pedem desafio');
-select public.login_registrar_falha(encode(sha256('mail-10'::bytea), 'hex'), (select i3 from h));
+select public.login_registrar_falha(encode(sha256('mail-10'::bytea), 'hex'), (select i3 from h), (select p from prova));
 select results_eq(
-  $$ select * from public.login_situacao((select ef from h), (select i3 from h)) $$,
+  $$ select * from public.login_situacao((select ef from h), (select i3 from h), (select p from prova)) $$,
   $$ values (true, 0) $$,
   'IP: a 10ª falha pede desafio para qualquer e-mail vindo dele (e-mail novo, sem falhas, sem espera)');
 select results_eq(
-  $$ select * from public.login_situacao((select ef from h), (select i4 from h)) $$,
+  $$ select * from public.login_situacao((select ef from h), (select i4 from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'o mesmo e-mail vindo de OUTRO IP não herda o desafio do primeiro');
 
 -- ---------------- REGRA: sucesso zera só o e-mail ----------------
 -- eg com 5 falhas pelo IP i4 e eh com 5 falhas pelo mesmo IP i4.
-select public.login_registrar_falha((select eg from h), (select i4 from h)) from generate_series(1, 5);
-select public.login_registrar_falha((select eh from h), (select i4 from h)) from generate_series(1, 5);
+select public.login_registrar_falha((select eg from h), (select i4 from h), (select p from prova)) from generate_series(1, 5);
+select public.login_registrar_falha((select eh from h), (select i4 from h), (select p from prova)) from generate_series(1, 5);
 select tests.criar_usuaria('dona-teste@exemplo.test', 'dddddddd-0000-0000-0000-000000000001');
 select tests.autenticar_como('dddddddd-0000-0000-0000-000000000001');
 select lives_ok($$ select public.login_registrar_sucesso((select eg from h)) $$,
@@ -208,7 +215,7 @@ insert into interno.tentativa_login (chave_tipo, chave_hash, ocorrido_em) values
   ('email', encode(sha256('velha'::bytea), 'hex'), now() - interval '25 hours'),
   ('ip',    encode(sha256('velha'::bytea), 'hex'), now() - interval '25 hours'),
   ('email', encode(sha256('recente'::bytea), 'hex'), now() - interval '23 hours');
-select public.login_registrar_falha(encode(sha256('qualquer'::bytea), 'hex'), (select inova from h));
+select public.login_registrar_falha(encode(sha256('qualquer'::bytea), 'hex'), (select inova from h), (select p from prova));
 select is(
   (select count(*)::int from interno.tentativa_login where chave_hash = encode(sha256('velha'::bytea), 'hex')), 0,
   'limpeza: linhas de mais de 24 h somem na próxima falha registrada');
@@ -220,10 +227,10 @@ select is(
 -- O 81 prova que anon NÃO consegue ler a tabela nem zerar contador; sem este controle, esses "não" poderiam
 -- vir de a coisa toda estar quebrada para anon.
 set local role anon;
-select lives_ok($$ select public.login_registrar_falha((select ef from h), (select inova from h)) $$,
+select lives_ok($$ select public.login_registrar_falha((select ef from h), (select inova from h), (select p from prova)) $$,
   'controle: anon registra falha (é o que o servidor faz antes do login)');
 select results_eq(
-  $$ select * from public.login_situacao((select ef from h), (select inova from h)) $$,
+  $$ select * from public.login_situacao((select ef from h), (select inova from h), (select p from prova)) $$,
   $$ values (false, 0) $$,
   'controle: anon lê a situação (1 falha do e-mail, sem desafio)');
 reset role;

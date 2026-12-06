@@ -12,7 +12,10 @@
 //   - além do Supabase, o `.dev.vars` leva as duas variáveis da proteção de login (plano 03-04): LOGIN_HMAC_SEGREDO
 //     (gerado ALEATÓRIO na 1ª vez, depois mantido) e TURNSTILE_SITE_KEY (vem do ambiente; nunca inventada);
 //   - e as dos avisos de login (plano 03-05): MAILPIT_URL (do `supabase status`, só local) e ADMIN_ALERT_EMAIL (fictício
-//     por padrão; o real só por variável de ambiente).
+//     por padrão; o real só por variável de ambiente);
+//   - e a PROVA DE ORIGEM das RPCs login_* (Fase 3.1, F1 da auditoria 019): LOGIN_PROVA_SEGREDO, gerada aleatória e mantida
+//     como o segredo do HMAC. O banco precisa do MESMO valor no Vault: `sincronizarProvaNoBanco()` confere e, se preciso,
+//     grava no banco LOCAL (o `db reset` apaga o Vault, então isso se repete sozinho).
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,10 +73,74 @@ export function variaveisDoLogin(conteudoAtual, ambiente = process.env) {
   const chaveOk = (v) => typeof v === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(v);
   const variaveis = {
     LOGIN_HMAC_SEGREDO: [ambiente.LOGIN_HMAC_SEGREDO, lerVariavel(conteudoAtual, 'LOGIN_HMAC_SEGREDO')].find(segredoOk) ?? randomBytes(32).toString('hex'),
+    LOGIN_PROVA_SEGREDO: [ambiente.LOGIN_PROVA_SEGREDO, lerVariavel(conteudoAtual, 'LOGIN_PROVA_SEGREDO')].find(provaOk) ?? randomBytes(32).toString('hex'),
   };
   const chave = [ambiente.TURNSTILE_SITE_KEY, lerVariavel(conteudoAtual, 'TURNSTILE_SITE_KEY')].find(chaveOk);
   if (chave) variaveis.TURNSTILE_SITE_KEY = chave;
   return variaveis;
+}
+
+/**
+ * A prova é EXATAMENTE 64 hexadecimais minúsculos. Formato fechado por dois motivos: (1) o valor vai dentro de um comando SQL
+ * (sqlDaProva), e um formato só de [0-9a-f] não tem como fechar a aspa e injetar SQL; (2) a linha NOME=valor do .dev.vars não
+ * aceita quebra de linha. Valor fora do formato é ignorado (gera-se outro), nunca "consertado".
+ */
+export function provaOk(v) {
+  return typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+}
+
+/** Nome do segredo no Vault (o mesmo que as funções do banco leem). */
+export const NOME_DA_PROVA_NO_VAULT = 'login_prova_worker';
+
+/**
+ * SQL que cria (ou atualiza) o segredo da prova no Vault. `vault.create_secret`/`update_secret` criptografam o valor em
+ * disco. O formato da prova é conferido ANTES de montar o texto (ver provaOk): não há como injetar nada.
+ */
+export function sqlDaProva(prova) {
+  if (!provaOk(prova)) throw new Error('prova fora do formato (64 hexadecimais minúsculos)');
+  const nome = NOME_DA_PROVA_NO_VAULT;
+  return `do $$
+begin
+  if exists (select 1 from vault.secrets where name = '${nome}') then
+    perform vault.update_secret((select id from vault.secrets where name = '${nome}'), '${prova}');
+  else
+    perform vault.create_secret('${prova}', '${nome}', 'Prova de origem do Worker (F1, auditoria 019). Gerada por scripts/gerar-dev-vars.mjs (só local).');
+  end if;
+end $$;`;
+}
+
+/**
+ * O banco aceita esta prova? Pergunta à própria função pública (`login_situacao`) com hashes aleatórios: 200 = aceita;
+ * 401/403 (42501 "origem não comprovada") = não. Só lê, não grava nada.
+ */
+export async function provaConfere(url, chaveAnon, prova, fetchImpl = fetch) {
+  const hex = () => randomBytes(32).toString('hex');
+  const r = await fetchImpl(`${url}/rest/v1/rpc/login_situacao`, {
+    method: 'POST',
+    headers: { apikey: chaveAnon, authorization: `Bearer ${chaveAnon}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_email_hash: hex(), p_ip_hash: hex(), p_prova: prova }),
+  });
+  return r.ok;
+}
+
+/**
+ * Garante que o Vault do banco LOCAL tem a mesma prova do `.dev.vars`. Se já confere, não faz nada (uma ida HTTP). Senão,
+ * grava pelo `supabase db query` (alvo LOCAL por padrão; este script nunca passa `--remote`) com o SQL pela entrada padrão,
+ * para o valor não aparecer na lista de processos. A saída do comando é descartada. Recusa URL que não seja local.
+ */
+export async function sincronizarProvaNoBanco(arquivo = ARQUIVO, fetchImpl = fetch) {
+  const status = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  if (!status.API_URL || !status.ANON_KEY || !urlEhLocal(status.API_URL)) {
+    throw new Error('Recusado: a prova só é gravada no Supabase LOCAL (o `supabase status` não trouxe um stack local).');
+  }
+  const prova = lerVariavel(existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : '', 'LOGIN_PROVA_SEGREDO');
+  if (!provaOk(prova)) throw new Error('LOGIN_PROVA_SEGREDO ausente ou fora do formato no .dev.vars (rode gerarDevVars antes).');
+  if (await provaConfere(status.API_URL, status.ANON_KEY, prova, fetchImpl)) return 'ja-conferia';
+  execFileSync('npx', ['supabase', 'db', 'query'], { input: sqlDaProva(prova), stdio: ['pipe', 'ignore', 'ignore'], timeout: 60_000 });
+  if (!(await provaConfere(status.API_URL, status.ANON_KEY, prova, fetchImpl))) {
+    throw new Error('A prova foi gravada no Vault local, mas o banco ainda a recusa. As migrations estão aplicadas (`supabase db reset`)?');
+  }
+  return 'gravada';
 }
 
 /** Destinatário FICTÍCIO do alerta ao administrador no desenvolvimento local (domínio reservado para exemplos, RFC 2606). */
@@ -124,6 +191,8 @@ export function gerarDevVars(arquivo = ARQUIVO) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { url } = gerarDevVars();
   console.log(`.dev.vars atualizado para o Supabase local (${url}).`);
+  const prova = await sincronizarProvaNoBanco();
+  console.log(prova === 'gravada' ? 'Prova de origem gravada no Vault do banco local.' : 'Prova de origem já conferia com o Vault do banco local.');
   if (!lerVariavel(readFileSync(ARQUIVO, 'utf8'), 'TURNSTILE_SITE_KEY')) {
     console.warn('AVISO: falta TURNSTILE_SITE_KEY (variável de ambiente ou linha no .dev.vars): sem ela ninguém consegue entrar. Ver .env.example.');
   }

@@ -32,7 +32,10 @@ import {
   primeiroLinkDoEmail,
   statusLocal,
 } from './ambiente';
-import { lerDevVar, subirApp, type AppNoAr } from './app';
+import { lerDevVar, subirApp, type AppNoAr, provaDoLogin } from './app';
+
+// Prova de origem das RPCs login_* (Fase 3.1, F1): o teste chama as funções como o Worker, com o segredo do .dev.vars.
+const PROVA = await provaDoLogin();
 
 const PORTA = 4395; // 4399 app-no-ar, 4398 sessao, 4397 sem-supabase-no-navegador, 4396 protecao-login, 4400 Playwright
 const admin = clienteAdmin();
@@ -276,10 +279,10 @@ describe('/esqueci-a-senha: o pedido', () => {
     const hashEmail = await hashDoEmail(segredo, email);
     const hashIp = await hashDoIp(segredo, ipNovo());
     for (let i = 0; i < 6; i++) {
-      const r = await anon.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp });
+      const r = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp });
       expect(r.error).toBeNull();
     }
-    const antes = await anon.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp });
+    const antes = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp });
     expect((antes.data as { espera_segundos: number }).espera_segundos).toBeGreaterThan(0);
     // Controle: o login (mesmo com a senha CERTA) está em espera, 429.
     const login = await pedir('/entrar', { metodo: 'POST', corpo: { email, senha, [CAMPO_TOKEN]: TOKEN_CAPTCHA_DE_TESTE } });
@@ -477,15 +480,15 @@ describe('/redefinir-senha: trocar a senha', () => {
     const { email } = await criarUsuaria();
     const hashEmail = await hashDoEmail(segredo, email);
     const hashIp = await hashDoIp(segredo, ipNovo());
-    for (let i = 0; i < 6; i++) await anon.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp });
-    const antes = (await anon.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp })).data as { espera_segundos: number; desafio: boolean };
+    for (let i = 0; i < 6; i++) await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp });
+    const antes = (await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp })).data as { espera_segundos: number; desafio: boolean };
     expect(antes.espera_segundos).toBeGreaterThan(0);
     expect(antes.desafio).toBe(true);
     const { jarro } = await entrarPeloLink(await linkDeRecuperacao(email));
     const nova = novaSenha();
     const r = await pedir('/redefinir-senha', { metodo: 'POST', jarro, corpo: { senha: nova, confirmacao: nova } });
     expect(r.status).toBe(200);
-    const depois = (await anon.rpc('login_situacao', { p_email_hash: hashEmail, p_ip_hash: hashIp })).data as { espera_segundos: number; desafio: boolean };
+    const depois = (await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp })).data as { espera_segundos: number; desafio: boolean };
     expect(depois).toEqual({ espera_segundos: 0, desafio: false }); // sem espera e sem desafio por e-mail (o IP tem só 6 falhas, longe das 10)
     // E a dona entra de verdade com a nova senha (antes da redefinição o login estava em espera).
     const entrada = await pedir('/entrar', { metodo: 'POST', corpo: { email, senha: nova, [CAMPO_TOKEN]: TOKEN_CAPTCHA_DE_TESTE } });

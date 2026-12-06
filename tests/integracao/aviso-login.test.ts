@@ -36,7 +36,10 @@ import {
   mailpitLocal,
   type EmailRecebido,
 } from './ambiente';
-import { lerDevVar, subirApp, type AppNoAr } from './app';
+import { lerDevVar, subirApp, type AppNoAr, provaDoLogin } from './app';
+
+// Prova de origem das RPCs login_* (Fase 3.1, F1): o teste chama as funções como o Worker, com o segredo do .dev.vars.
+const PROVA = await provaDoLogin();
 
 const PORTA = 4394; // 4395 recuperação, 4396 proteção de login, 4397..4399 outros, 4400 Playwright
 const admin = clienteAdmin();
@@ -82,7 +85,7 @@ async function gravarFalhas(email: string, n: number): Promise<void> {
   const emailHash = await hashDoEmail(segredo, email);
   const ipHash = await hashDoIp(segredo, ipNovo());
   for (let i = 0; i < n; i++) {
-    const r = await anon.rpc('login_registrar_falha', { p_email_hash: emailHash, p_ip_hash: ipHash });
+    const r = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: emailHash, p_ip_hash: ipHash });
     expect(r.error).toBeNull();
   }
 }
@@ -382,7 +385,7 @@ describe('aviso à dona: "houve N tentativas falhas, foi você?" depois de um lo
     await esperarEmailsPara(dona.email);
     expect(await alertasDe(dona.dominio)).toHaveLength(0);
     // contador zerado pelo sucesso: sem desafio e sem espera
-    const r = await anon.rpc('login_situacao', { p_email_hash: await hashDoEmail(segredo, dona.email), p_ip_hash: await hashDoIp(segredo, ipNovo()) });
+    const r = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: await hashDoEmail(segredo, dona.email), p_ip_hash: await hashDoIp(segredo, ipNovo()) });
     expect(r.data).toEqual({ desafio: false, espera_segundos: 0 });
   });
 });

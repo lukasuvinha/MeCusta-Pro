@@ -9,7 +9,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
+import { ambienteLocal, clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
+import { provaDoLogin } from './app';
+
+// Prova de origem das RPCs login_* (Fase 3.1, F1): o teste chama as funções como o Worker, com o segredo do .dev.vars.
+const PROVA = await provaDoLogin();
 
 const admin = clienteAdmin();
 const hashNovo = () => randomBytes(32).toString('hex'); // 64 hex minúsculos, no formato de um HMAC-SHA-256
@@ -46,7 +50,7 @@ afterAll(async () => {
 
 describe('o caminho do servidor (visitante com a chave anon)', () => {
   it('lê a situação de um e-mail sem falhas: um OBJETO { desafio, espera_segundos }, não uma lista', async () => {
-    const r = await clienteAnon().rpc('login_situacao', { p_email_hash: emailNovo(), p_ip_hash: hashNovo() });
+    const r = await clienteAnon().rpc('login_situacao', { p_prova: PROVA, p_email_hash: emailNovo(), p_ip_hash: hashNovo() });
     expect(r.error).toBeNull();
     expect(r.data).toEqual({ desafio: false, espera_segundos: 0 });
   });
@@ -55,10 +59,10 @@ describe('o caminho do servidor (visitante com a chave anon)', () => {
     const anon = clienteAnon();
     const email = emailNovo();
     const ip = hashNovo();
-    const situacao = async () => (await anon.rpc('login_situacao', { p_email_hash: email, p_ip_hash: ip })).data;
+    const situacao = async () => (await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip })).data;
 
     for (let n = 1; n <= 6; n++) {
-      const f = await anon.rpc('login_registrar_falha', { p_email_hash: email, p_ip_hash: ip });
+      const f = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip });
       expect(f.error).toBeNull();
       const s = await situacao();
       if (n <= 3) expect(s).toEqual({ desafio: false, espera_segundos: 0 });
@@ -76,10 +80,10 @@ describe('o caminho do servidor (visitante com a chave anon)', () => {
     const anon = clienteAnon();
     const ip = hashNovo();
     for (let n = 1; n <= 10; n++) {
-      const f = await anon.rpc('login_registrar_falha', { p_email_hash: emailNovo(), p_ip_hash: ip });
+      const f = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: emailNovo(), p_ip_hash: ip });
       expect(f.error).toBeNull();
     }
-    const r = await anon.rpc('login_situacao', { p_email_hash: emailNovo(), p_ip_hash: ip });
+    const r = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: emailNovo(), p_ip_hash: ip });
     expect(r.data).toEqual({ desafio: true, espera_segundos: 0 });
   });
 
@@ -87,13 +91,13 @@ describe('o caminho do servidor (visitante com a chave anon)', () => {
     const anon = clienteAnon();
     const email = emailNovo();
     const ip = hashNovo();
-    for (let n = 1; n <= 5; n++) await anon.rpc('login_registrar_falha', { p_email_hash: email, p_ip_hash: ip });
-    const antes = await anon.rpc('login_situacao', { p_email_hash: email, p_ip_hash: ip });
+    for (let n = 1; n <= 5; n++) await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip });
+    const antes = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip });
     expect(antes.data.desafio).toBe(true); // controle: havia o que zerar
 
     const z = await logada.rpc('login_registrar_sucesso', { p_email_hash: email });
     expect(z.error).toBeNull();
-    const depois = await anon.rpc('login_situacao', { p_email_hash: email, p_ip_hash: hashNovo() });
+    const depois = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: hashNovo() });
     expect(depois.data).toEqual({ desafio: false, espera_segundos: 0 });
   });
 });
@@ -103,7 +107,7 @@ describe('ataques pela API', () => {
     const anon = clienteAnon();
     const email = emailNovo();
     const ip = hashNovo();
-    for (let n = 1; n <= 4; n++) await anon.rpc('login_registrar_falha', { p_email_hash: email, p_ip_hash: ip });
+    for (let n = 1; n <= 4; n++) await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip });
 
     const z = await anon.rpc('login_registrar_sucesso', { p_email_hash: email });
     expect(z.error?.code).toBe('42501');
@@ -113,7 +117,7 @@ describe('ataques pela API', () => {
     // código e o mesmo HTTP 401; sem olhar a mensagem, o furo na 1ª camada passaria despercebido.
     expect(z.error?.message).toContain('permission denied for function login_registrar_sucesso');
     // O alvo continua com as 4 falhas (o ataque não teve efeito).
-    const s = await anon.rpc('login_situacao', { p_email_hash: email, p_ip_hash: hashNovo() });
+    const s = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: hashNovo() });
     expect(s.data.desafio).toBe(true);
   });
 
@@ -153,26 +157,79 @@ describe('ataques pela API', () => {
   ])('hash inválido (%s) é recusado com 22023 e nada é gravado', async (_rotulo, ruim) => {
     const anon = clienteAnon();
     const ip = hashNovo();
-    const f = await anon.rpc('login_registrar_falha', { p_email_hash: ruim, p_ip_hash: ip });
+    const f = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: ruim, p_ip_hash: ip });
     expect(f.error?.code).toBe('22023');
     expect(f.status).toBe(400);
     // A mensagem é fixa: nunca devolve o valor recebido de volta (um texto gigante viraria eco gigante).
     expect(JSON.stringify(f.error)).not.toContain(ruim.length > 20 ? ruim.slice(0, 20) : 'ana@');
 
-    const s = await anon.rpc('login_situacao', { p_email_hash: ruim, p_ip_hash: ip });
+    const s = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: ruim, p_ip_hash: ip });
     expect(s.error?.code).toBe('22023');
     // Nada foi gravado para o IP bom: continua sem falhas.
-    const limpo = await anon.rpc('login_situacao', { p_email_hash: hashNovo(), p_ip_hash: ip });
+    const limpo = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: hashNovo(), p_ip_hash: ip });
     expect(limpo.data).toEqual({ desafio: false, espera_segundos: 0 });
   });
 
   it('parâmetro ausente ou extra é recusado pela API (não chega a gravar)', async () => {
     const anon = clienteAnon();
-    const semIp = await anon.rpc('login_registrar_falha', { p_email_hash: hashNovo() });
+    const semIp = await anon.rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: hashNovo() });
     expect(semIp.error).not.toBeNull();
-    const comExtra = await anon.rpc('login_registrar_falha', {
+    const comExtra = await anon.rpc('login_registrar_falha', { p_prova: PROVA,
       p_email_hash: hashNovo(), p_ip_hash: hashNovo(), p_confeitaria_id: randomUUID(),
     } as never);
     expect(comExtra.error).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// F1 da auditoria 019 (Fase 3.1, plano 01): o comando de ataque da auditoria, pela API real. A chave `anon` é pública; sem a
+// prova do Worker, nada é gravado nem lido. O ataque original gravava 2000 de 2000 chamadas (579/s).
+// ---------------------------------------------------------------------------------------------------------------------
+describe('F1: chamada direta à API sem a prova do Worker', () => {
+  it('o comando da 019 (fetch cru, só a chave anon) é recusado e não grava nada', async () => {
+    const { url, anonKey } = ambienteLocal();
+    const email = emailNovo();
+    const ip = hashNovo();
+    // O ataque: 30 chamadas em paralelo, sem prova, com o mesmo e-mail (bastaria uma passar para a conta subir).
+    const respostas = await Promise.all(
+      Array.from({ length: 30 }, () =>
+        fetch(`${url}/rest/v1/rpc/login_registrar_falha`, {
+          method: 'POST',
+          headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ p_email_hash: email, p_ip_hash: ip }),
+        }),
+      ),
+    );
+    // Sem o parâmetro p_prova a assinatura nem existe (o PostgREST não acha a função): nada é executado.
+    expect(respostas.every((r) => !r.ok)).toBe(true);
+
+    // Com o parâmetro, mas um valor qualquer: 42501 "origem não comprovada".
+    for (const prova of ['', 'chute', 'a'.repeat(64), PROVA.toUpperCase(), PROVA.slice(0, 63)]) {
+      const r = await clienteAnon().rpc('login_registrar_falha', { p_prova: prova, p_email_hash: email, p_ip_hash: ip });
+      expect(r.error?.code, `prova de ${prova.length} caracteres`).toBe('42501');
+      expect(r.error?.message).toBe('origem não comprovada');
+      // A mensagem é fixa: nem a prova recebida nem a esperada aparecem no erro.
+      expect(JSON.stringify(r.error)).not.toContain(PROVA);
+    }
+    for (const nome of ['login_situacao', 'login_alerta_admin_devido'] as const) {
+      const args = nome === 'login_situacao' ? { p_email_hash: email, p_ip_hash: ip, p_prova: 'chute' } : { p_email_hash: email, p_prova: 'chute' };
+      const r = await clienteAnon().rpc(nome, args);
+      expect(r.error?.code, nome).toBe('42501');
+    }
+
+    // Nada foi gravado: o e-mail continua sem falha nenhuma (com 30 + 5 falhas, estaria em espera de 600 s).
+    const s = await clienteAnon().rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: hashNovo() });
+    expect(s.data).toEqual({ desafio: false, espera_segundos: 0 });
+  });
+
+  it('com a prova certa, a mesma chamada grava (o Worker continua funcionando)', async () => {
+    const email = emailNovo();
+    const ip = hashNovo();
+    for (let n = 1; n <= 4; n++) {
+      const r = await clienteAnon().rpc('login_registrar_falha', { p_prova: PROVA, p_email_hash: email, p_ip_hash: ip });
+      expect(r.error).toBeNull();
+    }
+    const s = await clienteAnon().rpc('login_situacao', { p_prova: PROVA, p_email_hash: email, p_ip_hash: hashNovo() });
+    expect(s.data).toEqual({ desafio: true, espera_segundos: 0 });
   });
 });

@@ -5,7 +5,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   alertaAdminDevido,
   avisoDonaDevido,
+  consultarSituacao,
   consultarSituacaoMfa,
+  registrarFalha,
   registrarFalhaMfa,
   registrarSucessoMfa,
   textoDaEspera,
@@ -47,19 +49,47 @@ function clienteQueResponde(resposta: { data: unknown; error: unknown }) {
   return { cliente, chamadas };
 }
 const HASH = 'a'.repeat(64);
+const PROVA = 'b'.repeat(64);
 
 describe('alertaAdminDevido', () => {
-  it('chama login_alerta_admin_devido só com o hash e devolve true quando o banco diz true', async () => {
+  it('chama login_alerta_admin_devido só com o hash e a prova do Worker e devolve true quando o banco diz true', async () => {
     const { cliente, chamadas } = clienteQueResponde({ data: true, error: null });
-    expect(await alertaAdminDevido(cliente, HASH)).toBe(true);
-    expect(chamadas).toEqual([{ nome: 'login_alerta_admin_devido', args: { p_email_hash: HASH } }]);
+    expect(await alertaAdminDevido(cliente, HASH, PROVA)).toBe(true);
+    expect(chamadas).toEqual([{ nome: 'login_alerta_admin_devido', args: { p_email_hash: HASH, p_prova: PROVA } }]);
   });
 
   it('só um true de verdade vale: false, erro, null, texto e número viram "não avisa"', async () => {
     for (const data of [false, null, 'true', 1, {}, []]) {
-      expect(await alertaAdminDevido(clienteQueResponde({ data, error: null }).cliente, HASH), String(data)).toBe(false);
+      expect(await alertaAdminDevido(clienteQueResponde({ data, error: null }).cliente, HASH, PROVA), String(data)).toBe(false);
     }
-    expect(await alertaAdminDevido(clienteQueResponde({ data: true, error: { message: 'x' } }).cliente, HASH)).toBe(false);
+    expect(await alertaAdminDevido(clienteQueResponde({ data: true, error: { message: 'x' } }).cliente, HASH, PROVA)).toBe(false);
+  });
+});
+
+// F1 (Fase 3.1): a falha leva a prova do Worker, e o teto global volta como resultado próprio ('teto'), para o Worker
+// responder 503 e avisar o administrador. Só o par exato (54000 + "teto global") é teto: outro erro qualquer é 'falha'.
+describe('registrarFalha', () => {
+  it('manda os dois hashes e a prova; sem erro é "ok"', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: null, error: null });
+    expect(await registrarFalha(cliente, HASH, 'c'.repeat(64), PROVA)).toBe('ok');
+    expect(chamadas).toEqual([{ nome: 'login_registrar_falha', args: { p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_prova: PROVA } }]);
+  });
+
+  it('54000 com a mensagem "teto global" é "teto"; qualquer outro erro é "falha"', async () => {
+    const com = (error: unknown) => registrarFalha(clienteQueResponde({ data: null, error }).cliente, HASH, HASH, PROVA);
+    expect(await com({ code: '54000', message: 'teto global' })).toBe('teto');
+    expect(await com({ code: '54000', message: 'outra coisa' })).toBe('falha');
+    expect(await com({ code: '42501', message: 'teto global' })).toBe('falha');
+    expect(await com({ code: '42501', message: 'origem não comprovada' })).toBe('falha');
+    expect(await com({ message: 'rede' })).toBe('falha');
+  });
+});
+
+describe('consultarSituacao', () => {
+  it('manda a prova junto dos hashes', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: { desafio: false, espera_segundos: 0 }, error: null });
+    expect(await consultarSituacao(cliente, HASH, HASH, PROVA)).toEqual({ desafio: false, esperaSegundos: 0 });
+    expect(chamadas).toEqual([{ nome: 'login_situacao', args: { p_email_hash: HASH, p_ip_hash: HASH, p_prova: PROVA } }]);
   });
 });
 

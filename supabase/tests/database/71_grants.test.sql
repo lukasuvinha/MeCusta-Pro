@@ -99,8 +99,8 @@ select cmp_ok(
 select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace
-       and p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+       and p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
+                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text,text)',
                                               'login_aviso_dona_devido(text)', 'mfa_situacao()',
                                               'mfa_registrar_falha()', 'mfa_registrar_sucesso()')
        and (has_function_privilege('anon', p.oid, 'EXECUTE')
@@ -110,8 +110,8 @@ select is_empty(
 select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prosecdef
-       and p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+       and p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
+                                              'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text,text)',
                                               'login_aviso_dona_devido(text)', 'mfa_situacao()',
                                               'mfa_registrar_falha()', 'mfa_registrar_sucesso()') $$,
   'A8: nenhuma função SECURITY DEFINER existe em public, fora as 8 do login (a do registro de correções fica em "interno", plano 02-06)');
@@ -121,8 +121,8 @@ select is_empty(
 select is(
   (select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef),
-  array['login_alerta_admin_devido(text)', 'login_aviso_dona_devido(text)', 'login_registrar_falha(text,text)',
-        'login_registrar_sucesso(text)', 'login_situacao(text,text)', 'mfa_registrar_falha()', 'mfa_registrar_sucesso()',
+  array['login_alerta_admin_devido(text,text)', 'login_aviso_dona_devido(text)', 'login_registrar_falha(text,text,text)',
+        'login_registrar_sucesso(text)', 'login_situacao(text,text,text)', 'mfa_registrar_falha()', 'mfa_registrar_sucesso()',
         'mfa_situacao()'],
   'controle: as únicas SECURITY DEFINER de public são as 8 do login (3 do contador de senha, 2 dos avisos, 3 do contador de código TOTP)');
 
@@ -137,8 +137,8 @@ select is_empty(
   $$ select n.nspname || '.' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where p.prosecdef and pg_get_userbyid(p.proowner) = 'postgres'
        and (not coalesce(array_to_string(p.proconfig, ',') like '%search_path=%', false)
-            or (p.oid::regprocedure::text not in ('login_situacao(text,text)', 'login_registrar_falha(text,text)',
-                                                  'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text)',
+            or (p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
+                                                  'login_registrar_sucesso(text)', 'login_alerta_admin_devido(text,text)',
                                                   'login_aviso_dona_devido(text)', 'mfa_situacao()',
                                                   'mfa_registrar_falha()', 'mfa_registrar_sucesso()',
                                                   'interno.aal_exigido()')

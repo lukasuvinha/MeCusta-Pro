@@ -18,7 +18,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashDoEmail, hashDoIp } from '../../src/lib/seguranca/hash';
 import { TOKEN_CAPTCHA_DE_TESTE, clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
-import { lerDevVar, subirApp, type AppNoAr } from './app';
+import { lerDevVar, subirApp, type AppNoAr, provaDoLogin } from './app';
+
+// Prova de origem das RPCs login_* (Fase 3.1, F1): o teste chama as funções como o Worker, com o segredo do .dev.vars.
+const PROVA = await provaDoLogin();
 
 const PORTA = 4396; // 4399 app-no-ar, 4398 sessao, 4397 sem-supabase-no-navegador, 4400 Playwright
 const admin = clienteAdmin();
@@ -108,7 +111,7 @@ const temSessao = (r: Resposta) => r.cookies.some((c) => /^sb-.+-auth-token/.tes
 
 /** A situação do contador vista pelo banco (a mesma pergunta que o servidor faz), com os MESMOS hashes do servidor. */
 async function situacao(email: string, ip: string) {
-  const r = await anon.rpc('login_situacao', {
+  const r = await anon.rpc('login_situacao', { p_prova: PROVA,
     p_email_hash: await hashDoEmail(segredo, email),
     p_ip_hash: await hashDoIp(segredo, ip),
   });

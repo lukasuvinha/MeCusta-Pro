@@ -10,7 +10,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { gerarDevVars, lerVariavel } from '../../scripts/gerar-dev-vars.mjs';
+import { gerarDevVars, lerVariavel, sincronizarProvaNoBanco } from '../../scripts/gerar-dev-vars.mjs';
 
 const ENTRADA_DO_BUILD = join('dist', 'server', 'entry.mjs');
 // O que, se mudar, exige compilar de novo.
@@ -45,6 +45,16 @@ export function lerDevVar(nome: string): string {
   return valor;
 }
 
+/**
+ * A prova de origem das RPCs login_* (Fase 3.1, F1): garante o `.dev.vars` e o MESMO valor no Vault do banco local, e devolve
+ * o valor para o teste chamar as funções como o Worker chama. Nunca imprima o valor.
+ */
+export async function provaDoLogin(): Promise<string> {
+  gerarDevVars();
+  await sincronizarProvaNoBanco();
+  return lerDevVar('LOGIN_PROVA_SEGREDO');
+}
+
 export interface AppNoAr {
   base: string;
   parar: () => void;
@@ -52,6 +62,7 @@ export interface AppNoAr {
 
 export async function subirApp(porta: number): Promise<AppNoAr> {
   gerarDevVars(); // SUPABASE_URL e SUPABASE_ANON_KEY do stack local, para o workerd ler
+  await sincronizarProvaNoBanco(); // a prova do .dev.vars também no Vault do banco local (F1); o db reset a apaga
   compilarSeNecessario();
   const base = `http://127.0.0.1:${porta}`;
   let saida = '';

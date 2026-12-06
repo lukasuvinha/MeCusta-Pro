@@ -20,6 +20,13 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(29);
 
+-- F1 (019, Fase 3.1): as funções login_* chamadas por anon exigem a prova do Worker. Segredo aleatório de teste no Vault,
+-- só nesta transação (o rollback devolve o do ambiente de dev, que este teste nunca lê).
+delete from vault.secrets where name = 'login_prova_worker';
+create temp table prova as select encode(extensions.gen_random_bytes(32), 'hex') as p;
+select vault.create_secret((select p from prova), 'login_prova_worker', 'teste pgTAP');
+grant select on prova to anon, authenticated;
+
 -- Ponto de partida conhecido: os testes de integração (Vitest) gravam linhas reais pela API, que só somem em 24 h ou no
 -- `db reset`. As contagens abaixo partem de uma tabela vazia; este DELETE vale só dentro desta transação (rollback no fim),
 -- então nada fora do teste é apagado de verdade.
@@ -31,7 +38,7 @@ select encode(sha256('email-a'::bytea), 'hex') as ea, encode(sha256('email-b'::b
 grant select on h to anon, authenticated;
 
 -- Alvo do ataque, criado como postgres: 5 falhas do e-mail "a". Se um ataque conseguir apagar, o teste vê.
-select public.login_registrar_falha((select ea from h), (select i1 from h)) from generate_series(1, 5);
+select public.login_registrar_falha((select ea from h), (select i1 from h), (select p from prova)) from generate_series(1, 5);
 select tests.criar_usuaria('dona-teste@exemplo.test', 'dddddddd-0000-0000-0000-000000000001');
 
 -- ---------------- META: o schema interno inteiro está fechado ----------------
@@ -133,20 +140,20 @@ declare
 begin
   for r in select rotulo, valor from ruins loop
     -- situação: ruim no e-mail, depois ruim no IP
-    begin perform public.login_situacao(r.valor, bom); insert into escapou values ('situacao/email/' || r.rotulo);
+    begin perform public.login_situacao(r.valor, bom, (select p from prova)); insert into escapou values ('situacao/email/' || r.rotulo);
     exception when others then get stacked diagnostics sqlstate_obtido = returned_sqlstate;
       if sqlstate_obtido <> '22023' then insert into escapou values ('situacao/email/' || r.rotulo || '/' || sqlstate_obtido); end if;
     end;
-    begin perform public.login_situacao(bom, r.valor); insert into escapou values ('situacao/ip/' || r.rotulo);
+    begin perform public.login_situacao(bom, r.valor, (select p from prova)); insert into escapou values ('situacao/ip/' || r.rotulo);
     exception when others then get stacked diagnostics sqlstate_obtido = returned_sqlstate;
       if sqlstate_obtido <> '22023' then insert into escapou values ('situacao/ip/' || r.rotulo || '/' || sqlstate_obtido); end if;
     end;
     -- falha: idem
-    begin perform public.login_registrar_falha(r.valor, bom); insert into escapou values ('falha/email/' || r.rotulo);
+    begin perform public.login_registrar_falha(r.valor, bom, (select p from prova)); insert into escapou values ('falha/email/' || r.rotulo);
     exception when others then get stacked diagnostics sqlstate_obtido = returned_sqlstate;
       if sqlstate_obtido <> '22023' then insert into escapou values ('falha/email/' || r.rotulo || '/' || sqlstate_obtido); end if;
     end;
-    begin perform public.login_registrar_falha(bom, r.valor); insert into escapou values ('falha/ip/' || r.rotulo);
+    begin perform public.login_registrar_falha(bom, r.valor, (select p from prova)); insert into escapou values ('falha/ip/' || r.rotulo);
     exception when others then get stacked diagnostics sqlstate_obtido = returned_sqlstate;
       if sqlstate_obtido <> '22023' then insert into escapou values ('falha/ip/' || r.rotulo || '/' || sqlstate_obtido); end if;
     end;
@@ -176,15 +183,15 @@ select is_empty($$ select onde from escapou $$,
 
 -- Spot-check com a mensagem, para o 22023 não ser outro erro qualquer.
 set local role anon;
-select throws_ok($$ select public.login_registrar_falha(repeat('a', 63), repeat('b', 64)) $$, '22023', 'hash em formato inválido',
+select throws_ok($$ select public.login_registrar_falha(repeat('a', 63), repeat('b', 64), (select p from prova)) $$, '22023', 'hash em formato inválido',
   'falha com e-mail de 63 caracteres: 22023 e mensagem esperada');
-select throws_ok($$ select public.login_situacao(null, repeat('b', 64)) $$, '22023', 'hash em formato inválido',
+select throws_ok($$ select public.login_situacao(null, repeat('b', 64), (select p from prova)) $$, '22023', 'hash em formato inválido',
   'situação com e-mail NULL: 22023 e mensagem esperada');
-select throws_ok($$ select public.login_registrar_falha(repeat('a', 64), repeat('B', 64)) $$, '22023', 'hash em formato inválido',
+select throws_ok($$ select public.login_registrar_falha(repeat('a', 64), repeat('B', 64), (select p from prova)) $$, '22023', 'hash em formato inválido',
   'falha com IP maiúsculo: 22023');
 reset role;
 -- A mensagem não pode devolver o valor recebido (10 000 caracteres de volta seria eco gigante e vazamento).
-select throws_ok($$ select public.login_registrar_falha(repeat('a', 10000), repeat('b', 64)) $$, '22023', 'hash em formato inválido',
+select throws_ok($$ select public.login_registrar_falha(repeat('a', 10000), repeat('b', 64), (select p from prova)) $$, '22023', 'hash em formato inválido',
   'a mensagem de erro é fixa: não ecoa o valor recebido');
 
 -- Nada do que foi recusado chegou à tabela: sobraram só as 5 linhas de IP do alvo preparado no início (a função
