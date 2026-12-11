@@ -34,20 +34,22 @@ export async function listarFatores(supabase: SupabaseClient): Promise<Fator[] |
 }
 
 /**
- * A sessão aal1 desta requisição precisa do código antes de abrir o app? Duas etapas, para não gastar uma ida ao Auth em
- * TODA requisição de quem nunca ativou o TOTP (quase todas):
- *   1. dica barata, SEM rede: o usuário gravado no cookie diz se há fator verificado (`nextLevel`). O cookie é só uma
- *      dica (pode estar velho, e nunca é prova de nada); quem decide o acesso aos dados é o banco;
- *   2. só se a dica disser "sim", confirma AO VIVO com o Auth. Isso evita o laço "mandei para o código, mas a conta já não
- *      tem fator" quando o fator foi removido em outro aparelho.
- * Se o Auth não responder, devolve false: o banco continua barrando os dados (a dona vê a tela vazia até o Auth voltar),
- * e travar o app inteiro por uma falha de rede não ganharia segurança nenhuma.
+ * A sessão aal1 desta requisição precisa do código antes de abrir o app? Quem responde é o BANCO (`public.mfa_pendente()`,
+ * Fase 3.1, F10 da 019), com duas provas que o cliente não forja: o claim `aal` do JWT (assinado pelo Auth e conferido pelo
+ * PostgREST) e os fatores VERIFICADOS em auth.mfa_factors.
+ *
+ * Antes, a 1ª etapa era uma "dica barata" lida do cookie (`getAuthenticatorAssuranceLevel`, que olha `user.factors` do
+ * usuário gravado no cookie). Mas esse usuário é só JSON em base64, sem assinatura: a 019 trocou `user.factors` por [] e o
+ * portão abriu. Regra: decisão de segurança só usa dado assinado ou lido no servidor; o resto do cookie é dica.
+ *
+ * O middleware só chama isto para sessões aal1 (quem já é aal2 não paga a ida ao banco). Erro do banco = 'indisponivel'
+ * (o middleware responde 503): sem resposta não dá para saber se falta o código, e abrir "por via das dúvidas" seria a
+ * mesma falha do F10 por outro caminho.
  */
-export async function precisaDoSegundoFator(supabase: SupabaseClient): Promise<boolean> {
-  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (data?.nextLevel !== 'aal2') return false;
-  const fatores = await listarFatores(supabase);
-  return fatores?.some((f) => f.verificado) ?? false;
+export async function precisaDoSegundoFator(supabase: SupabaseClient): Promise<boolean | 'indisponivel'> {
+  const { data, error } = await supabase.rpc('mfa_pendente');
+  if (error || typeof data !== 'boolean') return 'indisponivel';
+  return data;
 }
 
 /**

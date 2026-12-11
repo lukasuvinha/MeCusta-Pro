@@ -103,7 +103,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // 3b. segundo fator. Esta checagem é de CONFORTO e de fluxo (leva a dona à tela do código); quem barra os dados é o banco, com a
   // policy restritiva de aal2, e continua barrando se esta parte falhar ou for pulada.
   if (locals.usuario && locals.nivel !== 'aal2' && !ROTAS_COM_AAL1.has(caminho) && !ROTAS_PUBLICAS.has(caminho)) {
-    if (await precisaDoSegundoFator(supabase)) {
+    // Quem decide é o banco (mfa_pendente: claim `aal` do JWT + fatores verificados), nunca o `user` do cookie (F10 da 019).
+    const pendente = await precisaDoSegundoFator(supabase);
+    if (pendente === 'indisponivel') {
+      return comCabecalhos(
+        new Response('Não foi possível conferir a verificação em duas etapas agora. Tente de novo em instantes.', {
+          status: 503,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '5' },
+        }),
+        https,
+        turnstile,
+      );
+    }
+    if (pendente) {
       const volta = caminhoDeVoltaSeguro(url.pathname + url.search);
       return redirecionar(volta === '/' ? '/entrar/verificar' : `/entrar/verificar?volta=${encodeURIComponent(volta)}`);
     }

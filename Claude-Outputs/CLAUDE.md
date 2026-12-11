@@ -284,7 +284,7 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
   assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
   local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
-- **As 6 RPCs `login_*` (mais as 3 `mfa_*` do 03-06, só `authenticated`) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
+- **As 6 RPCs `login_*` (mais as 4 `mfa_*`, só `authenticated`: 3 do 03-06 e o `mfa_pendente` da Fase 3.1) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
   contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`; Fase 3.1: `login_reservar_tentativa`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
   em **HMAC** chegam ao banco.
@@ -334,6 +334,9 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `tests/integracao/totp.ts` (RFC 6238, Web Crypto); o segredo nunca vai a log nem a arquivo. O QR vai como `<img src="data:...">` refeito por
   `qr.ts` (nunca `{@html}`). Código TOTP só com 6 dígitos ASCII (espaço no meio é aceito, quebra de linha não): texto mal formado é 400 e não
   conta como tentativa. Mudou `[auth.mfa.totp]`: `supabase stop && start`.
+  **Portão do 2º fator (Fase 3.1, F10 da 019):** o middleware pergunta ao BANCO (`public.mfa_pendente()`: claim `aal` do JWT + fatores
+  verificados), nunca ao `user` do cookie do `@supabase/ssr` (base64 sem assinatura; a 019 zerou `user.factors` e o portão abriu). Erro do
+  banco = 503 (fecha na dúvida). Regra geral: decisão de segurança só com dado assinado (JWT via `getClaims`) ou lido no servidor.
 - **Ilha Svelte + CSP (Fase 3, 03-07):** uma ilha (`client:load`) faz o Astro escrever `<script>` e `<style>` inline, e a CSP estrita os bloqueava
   (a ilha nunca hidratava). A saída é **hash, nunca `unsafe-inline`**: `security.csp: true` no `astro.config.mjs` faz o Astro calcular os
   SHA-256 no build; o middleware lê do cabeçalho da resposta SÓ os hashes bem formados (`hashesDaCspDoAstro`) e os junta à política do app

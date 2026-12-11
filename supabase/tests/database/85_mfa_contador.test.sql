@@ -45,9 +45,9 @@ select is_empty(
                 and p.pronargs = 0
                 and not has_function_privilege('anon', p.oid, 'EXECUTE')
                 and has_function_privilege('authenticated', p.oid, 'EXECUTE')) $$,
-  'as 3 funções mfa_* são SECURITY DEFINER, com search_path fixo, sem parâmetro, sem EXECUTE para anon e com EXECUTE para authenticated');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'mfa\_%'), 3,
-  'controle: são exatamente 3 funções mfa_* em public (nenhuma sobrecarga escondida)');
+  'as funções mfa_* (as 3 do contador e o mfa_pendente da Fase 3.1) são SECURITY DEFINER, com search_path fixo, sem parâmetro, sem EXECUTE para anon e com EXECUTE para authenticated');
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'mfa\_%'), 4,
+  'controle: são exatamente 4 funções mfa_* em public: as 3 do contador + mfa_pendente (F10, Fase 3.1); nenhuma sobrecarga escondida');
 
 -- ---------------- A REGRA (a escada) ----------------
 select tests.autenticar_como('aaaaaaaa-0000-0000-0000-000000000001', 'aal1');
