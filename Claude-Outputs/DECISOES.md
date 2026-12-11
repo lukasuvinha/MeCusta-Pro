@@ -589,3 +589,22 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - `tests/unidade/ci-workflow.test.ts` reprova se um job rodar o Vitest sem instalar o Chromium antes;
     - os dois foram vistos vermelhos antes da correção.
   - Relatório `020`.
+- **03.1-02 (F2 e F3 da 019), executado em 2026-12-11. Decisões e desvios conscientes do plano:**
+  - **Contas só com e-mail ASCII** (P5):
+    - `^[A-Za-z0-9._+@-]{3,254}$` depois do `trim`;
+    - qualquer outro e-mail vai para o balde `email:invalido` e não chega ao Auth;
+    - quem cria as contas é o administrador, então ele não cria conta fora disso;
+    - o Auth já recusava e-mail fora de ASCII no `/recover` (400 `validation_failed`, conferido), mas aceitava no login.
+  - **`login_registrar_falha` não foi apagada** (o plano a apagava):
+    - o app não a usa mais;
+    - os testes precisam de 11 falhas seguidas para chegar ao alerta do administrador, e a reserva não passa da 6ª sem esperar;
+    - continua exigindo a prova do Worker (F1) e respeitando o teto, então não há porta nova.
+  - **`login_registrar_sucesso` recebe também o hash do IP**, além do id da reserva (o plano previa só o id):
+    - os ids são sequenciais;
+    - sem o hash, uma dona logada chutaria ids e apagaria linhas de IP alheias;
+    - os dois parâmetros novos são opcionais, e a chamada antiga, só com o e-mail, continua valendo (recuperação de senha, MFA).
+  - **`login_aviso_dona_devido` ganha `p_reserva_email`** (não estava no plano):
+    - a suíte mostrou que o login certo também reserva;
+    - sem descontar essa linha, uma dona sem falha nenhuma receberia "houve 1 tentativa falha".
+  - **Erro do Auth que não é senha errada continua contado** (CAPTCHA recusado, 429, 5xx), como o P4 previa. O envio sem token,
+    que nem chega ao Auth, continua sem contar.
