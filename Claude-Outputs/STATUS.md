@@ -3,7 +3,20 @@
 > Resumo humano (para o Lukas e o Claude do chat). **Posição exata: `.planning/STATE.md`** (mantido pelo GSD desde 2026-12-02);
 > fases e progresso: `.planning/ROADMAP.md`. Ver `006-gsd-instalacao-e-uso.md` §4 (fontes da verdade).
 
-**Atualizado:** 2026-12-10. **CI consertado localmente (relatório `020`):** o job de testes falhava desde o `3565c68` por falta do Mailpit e do Chromium no runner, sem bug no app; `ci.yml` corrigido e 2 testes vigiam o descompasso. Suíte local verde (pgTAP 1066, Vitest 902). **Aguarda o seu ok no diff para commit e push.** Antes, em 2026-12-05, noite: **Fase 3.1 (correções da 019) em execução: 03.1-01 (F1) concluído em `cd12102`, pausado para você conferir o uso; retomar pelo 03.1-02.** Antes, no mesmo dia: (Fase 3 em execução: planos 03-01 a 03-07 concluídos; **03-08 entregue e aguardando a sua validação**: `018` (relatório da fase), `019` (auditoria de atacante: 1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO, nada corrigido) e `.planning/phases/03-esqueleto-do-app-e-1o-deploy/03-VERIFICATION.md`. Medido do zero: pgTAP 1042, Vitest 890, Playwright 372, tudo verde. **03-09 (nuvem) não começou**: depende de Q5, Q6 e de pedido seu. Nada enviado ao GitHub.)
+**Atualizado:** 2026-12-11. **Fase 3.1 executada (planos 01 a 06) e AGUARDANDO A SUA VALIDAÇÃO da auditoria `022`.**
+
+- **Correções:** os 8 achados da 019 aprovados para a 3.1 (F1, F2, F3, F4, F8, F10, F12, F13) foram corrigidos com teste do
+  ataque e mutação; os comandos da 019 refeitos dão o resultado certo.
+- **Suíte do zero, duas vezes:** pgTAP 1121, Vitest 1008, Playwright 378 (antes: 1042, 890, 372). Relatório: `021`.
+- **Auditoria `022`: 1 ALTA, 2 MÉDIAS, 4 BAIXAS, 1 INFO. Nada corrigido.**
+  - A1: com token de CAPTCHA falso, o teto global derruba o login de todo mundo em ~4 min.
+  - A3: força bruta na senha atual com sessão roubada.
+  - A fase não fecha sem a sua decisão sobre o A1 (perguntas na seção 7 da 022).
+- **GitHub:** a branch está em `12e0692` (correção do CI do `020`, CI verde). **Os commits da 3.1 (`fa307ca` a este) estão só
+  locais:** o push espera o seu pedido.
+- **Não começou:** 03-09 (nuvem) e Fase 4 (Q1 a Q12).
+
+Antes, em 2026-12-10. **CI consertado localmente (relatório `020`):** o job de testes falhava desde o `3565c68` por falta do Mailpit e do Chromium no runner, sem bug no app; `ci.yml` corrigido e 2 testes vigiam o descompasso. Suíte local verde (pgTAP 1066, Vitest 902). **Aguarda o seu ok no diff para commit e push.** Antes, em 2026-12-05, noite: **Fase 3.1 (correções da 019) em execução: 03.1-01 (F1) concluído em `cd12102`, pausado para você conferir o uso; retomar pelo 03.1-02.** Antes, no mesmo dia: (Fase 3 em execução: planos 03-01 a 03-07 concluídos; **03-08 entregue e aguardando a sua validação**: `018` (relatório da fase), `019` (auditoria de atacante: 1 ALTA, 6 MÉDIAS, 7 BAIXAS, 1 INFO, nada corrigido) e `.planning/phases/03-esqueleto-do-app-e-1o-deploy/03-VERIFICATION.md`. Medido do zero: pgTAP 1042, Vitest 890, Playwright 372, tudo verde. **03-09 (nuvem) não começou**: depende de Q5, Q6 e de pedido seu. Nada enviado ao GitHub.)
 
 > Histórico abaixo (atualizado em 2026-12-04, antes da Fase 3):
 

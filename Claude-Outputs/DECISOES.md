@@ -640,3 +640,12 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - O Auth não tem prazo para essa dispensa; o prazo de 15 min é só da tela (resíduo aceito no plano).
   - **Teste ajustado:** o de rate limit da recuperação passou a fazer os 21 pedidos em paralelo (o piso do F4 fazia a sequência
     cruzar a janela de 60 s).
+- **03.1-06 (verificação e auditoria 022), 2026-12-11:**
+  - **Fase executada:** suíte do zero duas vezes verde (pgTAP 1121, Vitest 1008, Playwright 378).
+  - **Resíduos registrados (dos planos):**
+    - o prazo de 15 min da sessão de recuperação é só da tela (o Auth isenta a sessão `otp` sem prazo: ver A5 da 022);
+    - o caminho direto ao Auth não passa pela lista de senhas fáceis nem pela checagem de senha vazada (exige a senha atual);
+    - o resumo de alertas espera o próximo evento (sem cron até a Q5);
+    - o piso é remedido na nuvem.
+  - **Auditoria 022 aguardando validação:** A1 ALTA (teto global acionável com CAPTCHA falso), A2 e A3 MÉDIAS, A4 a A7 BAIXAS, A8
+    INFO. Nada corrigido.

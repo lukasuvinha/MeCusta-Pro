@@ -203,7 +203,7 @@ Plans:
 **Depends on**: Phase 3 até o 03-08 (executa antes do 03-09)
 **Requirements**: AUTH-01, AUTH-03, AUTH-04, AUTH-05, AUTH-08
 **Success Criteria**: cada comando de reprodução da 019 para esses achados vira teste, fica vermelho antes e verde depois, com mutação; auditoria 022 sem achado novo aberto sem decisão do Lukas
-**Plans**: 5/6 plans executed — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
+**Plans**: 6/6 plans executed (aguarda a validação da auditoria 022) — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
 
 Plans:
 - [x] 03.1-01-PLAN.md — registro das decisões; F1: prova de origem no Vault + teto global de linhas
@@ -211,7 +211,7 @@ Plans:
 - [x] 03.1-03-PLAN.md — F4: tempo mínimo nas falhas; F8: alertas por hora (inclui o alerta de teto global)
 - [x] 03.1-04-PLAN.md — F10: `mfa_pendente()` no lugar da dica do cookie
 - [x] 03.1-05-PLAN.md — F12: senhas proibidas e vazadas; F13: senha atual na troca
-- [ ] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 021 e auditoria de atacante 022
+- [x] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 021 e auditoria de atacante 022
 
 ### Phase 3.2: Passkey opcional (INSERTED)
 **Goal**: Passkey opcional (Q10), depois do 03-09, porque o `rp_id` é o domínio
@@ -299,7 +299,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (até o 03-
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
 | 2.1. Correções da auditoria 010 (INSERTED) | 4/4 | Complete    | 2026-12-04 |
 | 3. Esqueleto do app + 1º deploy | 8/9 | In Progress | - |
-| 3.1. Correções da auditoria 019 (INSERTED) | 5/6 | In Progress | - |
+| 3.1. Correções da auditoria 019 (INSERTED) | 6/6 | In Progress | - |
 | 3.2. Passkey opcional (INSERTED) | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |

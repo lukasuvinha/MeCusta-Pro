@@ -340,8 +340,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `<tabela>_exige_aal2` (`as restrictive`) em TODA tabela de dados, via `interno.aal_exigido()`. **Tabela nova de dados precisa da policy**
   (o meta-teste `72` reprova); o middleware (`ROTAS_COM_AAL1`: só `/entrar/verificar` e `/sair` abrem em aal1) é conforto de fluxo. Como a
   `membro` também tem a restritiva, um teste de ataque que só afrouxa a policy de UMA tabela de negócio não fica vermelho (a trava da `membro`
-  esconde): o pgTAP `84` derruba a da `membro` dentro da transação para provar cada tabela sozinha. Funções `mfa_*` (3, públicas, só
-  `authenticated`, **sem parâmetro**: a chave do contador vem de `auth.uid()`) são a exceção nomeada no meta-teste `71` junto das `login_*`.
+  esconde): o pgTAP `84` derruba a da `membro` dentro da transação para provar cada tabela sozinha. Funções `mfa_*` (4, públicas, só
+  `authenticated`, **sem parâmetro**: a chave do contador e o `mfa_pendente` vêm de `auth.uid()`) são a exceção nomeada no meta-teste `71` junto das `login_*`.
   Teste que cria fator TOTP o remove no `afterAll` com `limpar()` (`admin.auth.admin.mfa.deleteFactor`); o gerador de código dos testes é
   `tests/integracao/totp.ts` (RFC 6238, Web Crypto); o segredo nunca vai a log nem a arquivo. O QR vai como `<img src="data:...">` refeito por
   `qr.ts` (nunca `{@html}`). Código TOTP só com 6 dígitos ASCII (espaço no meio é aceito, quebra de linha não): texto mal formado é 400 e não
