@@ -567,3 +567,25 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   - **P9, senha:** lista proibida por regras e senha vazada por k-anonimato (HIBP, falha aberta); `password_requirements` continua
     vazio.
   - **P10:** `require_current_password = true` no Auth, e a tela dispensa a senha atual só com recuperação de menos de 15 min.
+- **CI acompanha o que a suíte usa: Mailpit ligado nos dois jobs e Chromium no job `testes` (2026-12-10).**
+  - **Contexto:** o CI estava vermelho desde o `3565c68`; o último verde foi o `37f780b`, antes do 03-05. O app não tinha bug; havia
+    duas faltas de ambiente no runner.
+  - **Mailpit:**
+    - o `ci.yml` subia o Supabase com `-x ...,mailpit,...`, exclusão herdada da Fase 2, quando a D14 deixava o `[local_smtp]`
+      desligado;
+    - o 03-05 religou o `[local_smtp]` (D14: sem e-mail não há recuperação de senha), e os testes de aviso de login, recuperação
+      de senha, MFA e configuração passaram a ler o `MAILPIT_URL`;
+    - sem o Mailpit, faltava a variável, a recuperação de senha respondia 503 e a limpeza dos testes falhava;
+    - **decisão:** tirar o `mailpit` do `-x` nos dois jobs. O `app` também precisa, porque o `tests/e2e/recuperacao.spec.ts` lê o
+      e-mail de recuperação no Mailpit.
+    - Continua valendo a regra da D14: cada serviço ligado tem o motivo comentado, agora no `config.toml` e no `ci.yml`.
+  - **Chromium:**
+    - o projeto "astro" do Vitest (`xss-saida.test.ts`, 03-07) abre um Chromium, mas só o job `app` instalava o navegador;
+    - **decisão:** o job `testes` ganha o passo "Instalar o Chromium do Playwright" (`npx playwright install --with-deps
+      chromium`) antes do Vitest.
+  - **Vigia contra a volta do descompasso:**
+    - `tests/integracao/configuracao.test.ts` reprova se o `[local_smtp]` estiver ligado e algum `supabase start` do `ci.yml`
+      excluir o mailpit;
+    - `tests/unidade/ci-workflow.test.ts` reprova se um job rodar o Vitest sem instalar o Chromium antes;
+    - os dois foram vistos vermelhos antes da correção.
+  - Relatório `020`.

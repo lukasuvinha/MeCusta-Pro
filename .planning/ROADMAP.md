@@ -202,7 +202,7 @@ Plans:
 **Goal**: Fechar no local os achados da 019 aprovados pelo Lukas: F1 (prova de origem + teto global), F2 (reserva com lock), F3 (chave ASCII), F4 (tempo mínimo), F8 (alertas por hora), F10 (2º fator pelo claim `aal`), F12 (senha proibida e vazada), F13 (senha atual na troca)
 **Depends on**: Phase 3 até o 03-08 (executa antes do 03-09)
 **Requirements**: AUTH-01, AUTH-03, AUTH-04, AUTH-05, AUTH-08
-**Success Criteria**: cada comando de reprodução da 019 para esses achados vira teste, fica vermelho antes e verde depois, com mutação; auditoria 021 sem achado novo aberto sem decisão do Lukas
+**Success Criteria**: cada comando de reprodução da 019 para esses achados vira teste, fica vermelho antes e verde depois, com mutação; auditoria 022 sem achado novo aberto sem decisão do Lukas
 **Plans**: 1/6 plans executed — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
 
 Plans:
@@ -211,7 +211,7 @@ Plans:
 - [ ] 03.1-03-PLAN.md — F4: tempo mínimo nas falhas; F8: alertas por hora (inclui o alerta de teto global)
 - [ ] 03.1-04-PLAN.md — F10: `mfa_pendente()` no lugar da dica do cookie
 - [ ] 03.1-05-PLAN.md — F12: senhas proibidas e vazadas; F13: senha atual na troca
-- [ ] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 020 e auditoria de atacante 021
+- [ ] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 021 e auditoria de atacante 022
 
 ### Phase 3.2: Passkey opcional (INSERTED)
 **Goal**: Passkey opcional (Q10), depois do 03-09, porque o `rp_id` é o domínio

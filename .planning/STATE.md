@@ -34,7 +34,7 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 Phase: 03.1 (Correções da auditoria 019) — EXECUTING. A Phase 03 fica em 8/9 (03-09 depois da 3.1)
 Plan: 1 of 6 (03.1-01 concluído em `cd12102`; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
 Status: Pausado ao fim do 03.1-01 para o Lukas conferir o uso (opção 1: parar ao fim de cada plano). Retomar pelo 03.1-02
-Escopo desta execução: 03.1-01 a 03.1-06, sequencial, commits locais, parando na auditoria 021. Limite de uso do dia: parar perto de 78% do consumo semanal
+Escopo desta execução: 03.1-01 a 03.1-06, sequencial, commits locais, parando na auditoria 022. Limite de uso do dia: parar perto de 78% do consumo semanal
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-05 — auditoria 019 validada; Phase 3.1 planejada e aprovada
 
