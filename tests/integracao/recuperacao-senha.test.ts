@@ -241,8 +241,13 @@ describe('/esqueci-a-senha: o pedido', () => {
 
   it('pedir de novo logo em seguida: o Auth responde 429 só para conta que existe, e a tela esconde isso (mesma resposta)', async () => {
     const { email } = await criarUsuaria();
-    const primeira = await pedirRecuperacao(email);
-    const segunda = await pedirRecuperacao(email); // dentro do intervalo mínimo do Auth (max_frequency)
+    // O 2º sai 300 ms depois do 1º, sem esperar a resposta. Desde o tempo mínimo da Fase 3.1 (F4) cada resposta leva ~1 s, e
+    // um 2º pedido feito DEPOIS da 1ª resposta cairia fora do intervalo mínimo do Auth (max_frequency = 1 s). E os dois no
+    // mesmo instante também não servem: o próprio Auth tem uma corrida (os dois leem "nada enviado" antes de gravar) e manda
+    // 2 e-mails (anotado para a auditoria 022). 300 ms = depois de o Auth registrar o 1º envio, dentro de 1 s.
+    const pedidoUm = pedirRecuperacao(email);
+    await new Promise((ok) => setTimeout(ok, 300));
+    const [primeira, segunda] = await Promise.all([pedidoUm, pedirRecuperacao(email)]);
     expect(segunda.status).toBe(primeira.status);
     expect(segunda.html).toBe(primeira.html);
     // Prova de que o caso foi exercitado: o 2º pedido NÃO gerou 2º e-mail (o Auth o recusou com 429).
