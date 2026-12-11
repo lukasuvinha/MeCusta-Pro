@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  alertaAdminAgrupar,
   alertaAdminDevido,
   avisoDonaDevido,
   consultarSituacao,
@@ -52,6 +53,23 @@ function clienteQueResponde(resposta: { data: unknown; error: unknown }) {
 }
 const HASH = 'a'.repeat(64);
 const PROVA = 'b'.repeat(64);
+
+describe('alertaAdminAgrupar (F8, Fase 3.1)', () => {
+  it('manda o tipo e a prova; devolve enviar com as contagens', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: { enviar: true, contas: 6, teto_global: 1 }, error: null });
+    expect(await alertaAdminAgrupar(cliente, 'conta', PROVA)).toEqual({ enviar: true, contas: 6, tetoGlobal: 1 });
+    expect(chamadas).toEqual([{ nome: 'login_alerta_admin_agrupar', args: { p_tipo: 'conta', p_prova: PROVA } }]);
+  });
+
+  it('qualquer coisa fora do formato (ou erro) é "não manda"', async () => {
+    for (const data of [null, true, [], { enviar: false }, { enviar: 'true', contas: 1, teto_global: 0 }, { enviar: true, contas: -1, teto_global: 0 },
+      { enviar: true, contas: 0, teto_global: 0 }, { enviar: true, contas: 1.5, teto_global: 0 }, { enviar: true, contas: 1 }]) {
+      expect(await alertaAdminAgrupar(clienteQueResponde({ data, error: null }).cliente, 'teto_global', PROVA), JSON.stringify(data)).toEqual({ enviar: false });
+    }
+    expect(await alertaAdminAgrupar(clienteQueResponde({ data: { enviar: true, contas: 1, teto_global: 0 }, error: { message: 'x' } }).cliente, 'conta', PROVA))
+      .toEqual({ enviar: false });
+  });
+});
 
 describe('alertaAdminDevido', () => {
   it('chama login_alerta_admin_devido só com o hash e a prova do Worker e devolve true quando o banco diz true', async () => {

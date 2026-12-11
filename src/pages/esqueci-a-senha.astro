@@ -19,6 +19,7 @@ import '../styles/cartao-auth.css';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
 import { emailAceito, hashDoIp } from '../lib/seguranca/hash';
 import { emailPareceValido } from '../lib/seguranca/recuperacao';
+import { comTempoMinimo } from '../lib/seguranca/tempo-minimo';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
 
@@ -31,6 +32,9 @@ const MENSAGENS = {
   formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
   linkInvalido: 'Esse link não vale mais (já foi usado ou venceu). Peça um novo abaixo.',
 } as const;
+
+// F4 (Fase 3.1): o relógio começa aqui; todo POST espera o tempo mínimo no fim do frontmatter (ver tempo-minimo.ts).
+const inicioDaRequisicao = Date.now();
 
 let erro: string | null = null;
 let enviado = false; // true: mostra só a mensagem genérica (o formulário some)
@@ -110,6 +114,10 @@ if (!configurado) {
   // Só este valor exato mostra o aviso: um texto qualquer na URL nunca vira conteúdo da página.
   erro = MENSAGENS.linkInvalido;
 }
+
+// F4 da 019: o Auth só gera link e e-mail quando a conta existe, e isso aparecia no tempo. Todo POST (pedido aceito ou
+// erro) leva pelo menos PISO + jitter desde o começo da requisição.
+if (Astro.request.method === 'POST') await comTempoMinimo(inicioDaRequisicao);
 ---
 
 <Base titulo="Esqueci minha senha">

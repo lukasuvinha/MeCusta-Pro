@@ -21,7 +21,7 @@
 // Isolamento: e-mails e IPs aleatórios por teste (@exemplo.test com domínio único, que é o que identifica o alerta na caixa
 // compartilhada do administrador); IPs em 2001:db8::/32; senhas aleatórias só em memória.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { marca } from '../../src/config/marca';
 import { hashDoEmail, hashDoIp } from '../../src/lib/seguranca/hash';
 import {
@@ -34,7 +34,9 @@ import {
   limpar,
   loginDeTeste,
   mailpitLocal,
+  sqlLocal,
   type EmailRecebido,
+  zerarAgrupamentoDeAlertas,
 } from './ambiente';
 import { lerDevVar, subirApp, type AppNoAr, provaDoLogin } from './app';
 
@@ -176,6 +178,10 @@ afterAll(async () => {
   await limpar(passos);
 });
 
+// O agrupamento por hora dos alertas (F8, Fase 3.1) é GLOBAL e dura entre execuções: cada teste começa numa "hora nova",
+// senão só o primeiro alerta do arquivo sairia. Quem testa o agrupamento em si está no bloco 4.
+beforeEach(() => zerarAgrupamentoDeAlertas());
+
 // -------------------------------------------------------------------------------------------------------------------
 // 1. O teto: alerta ao administrador
 // -------------------------------------------------------------------------------------------------------------------
@@ -240,6 +246,9 @@ describe('alerta ao administrador: a conta chegou ao teto de tentativas', () => 
     await gravarFalhas(a.email, TETO);
     await gravarFalhas(b.email, TETO);
     await entrar(a.email, 'senha-errada-qualquer-12');
+    await esperarAlertas(a.dominio, 1);
+    // Desde a Fase 3.1 (F8) sai no máximo 1 e-mail por hora no total: a "hora" é zerada para olhar só a marca POR CONTA.
+    zerarAgrupamentoDeAlertas();
     await entrar(b.email, 'senha-errada-qualquer-12');
     expect(await esperarAlertas(a.dominio, 1)).toHaveLength(1);
     expect(await esperarAlertas(b.dominio, 1)).toHaveLength(1);
@@ -388,4 +397,62 @@ describe('aviso à dona: "houve N tentativas falhas, foi você?" depois de um lo
     const r = await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: await hashDoEmail(segredo, dona.email), p_ip_hash: await hashDoIp(segredo, ipNovo()) });
     expect(r.data).toEqual({ desafio: false, espera_segundos: 0 });
   });
+});
+
+// -------------------------------------------------------------------------------------------------------------------
+// 4. F8 da 019 (Fase 3.1): no máximo 1 e-mail por hora ao administrador; e o teto GLOBAL também avisa (P2)
+// -------------------------------------------------------------------------------------------------------------------
+describe('F8: alertas ao administrador agrupados por hora', () => {
+  it('6 contas no teto na mesma hora = 1 e-mail; a 1ª conta depois da hora manda o resumo "e mais 5 contas"', async () => {
+    const contas = Array.from({ length: 6 }, () => emailNovo());
+    for (const c of contas) {
+      await gravarFalhas(c.email, TETO);
+      expect((await entrar(c.email, 'senha-errada-qualquer-12')).status).toBe(429);
+    }
+    await esperarAlertas(contas[0].dominio, 1);
+    await aguardar(1500); // tempo para um envio indevido aparecer
+    for (const c of contas.slice(1)) expect(await alertasDe(c.dominio), c.dominio).toHaveLength(0);
+
+    // A hora fecha (o último envio recua 61 min) e chega mais uma conta ao teto.
+    sqlLocal("update interno.alerta_admin_envio set enviado_em = enviado_em - interval '61 minutes';");
+    const setima = emailNovo();
+    await gravarFalhas(setima.email, TETO);
+    await entrar(setima.email, 'senha-errada-qualquer-12');
+    const [resumo] = await esperarAlertas(setima.dominio, 1);
+    expect(resumo.texto).toContain('E mais 5 contas chegaram ao limite de tentativas desde o último alerta.');
+    // O resumo dá o número, nunca quais contas.
+    for (const c of contas.slice(1)) expect(resumo.texto).not.toContain(c.dominio);
+  });
+
+  it('teto GLOBAL atingido (P2): o login responde 503 genérico e o administrador recebe o alerta na hora', async () => {
+    const marcador = randomUUID();
+    const antes = new Set((await emailsPara(destinoDoAdmin)).map((m) => m.id));
+    // 20 000 linhas na última hora = o teto global (F1). Hashes derivados de um marcador desta execução, para apagar só elas.
+    const linhas = `select encode(sha256(('teto-${marcador}-' || g)::bytea), 'hex') from generate_series(1, 20000) g`;
+    sqlLocal(`insert into interno.tentativa_login (chave_tipo, chave_hash) select 'ip', h from (${linhas}) t(h);`);
+    try {
+      const { email } = emailNovo();
+      const r = await entrar(email, 'senha-errada-qualquer-12');
+      expect(r.status).toBe(503);
+      expect(r.html).toContain('Não foi possível entrar agora');
+      const limite = Date.now() + 15_000;
+      let novos: EmailRecebido[] = [];
+      while (novos.length === 0 && Date.now() < limite) {
+        novos = (await emailsPara(destinoDoAdmin)).filter((m) => !antes.has(m.id) && m.assunto.includes('limite geral'));
+        if (novos.length === 0) await aguardar(200);
+      }
+      for (const m of novos) idsDeAlertas.add(m.id);
+      expect(novos, 'alerta de teto global ao administrador').toHaveLength(1);
+      expect(novos[0].texto).not.toContain(email);
+
+      // No teto, mais tentativas NÃO geram mais e-mails (nem eventos: pgTAP 88).
+      await entrar(emailNovo().email, 'senha-errada-qualquer-12');
+      await aguardar(1500);
+      const depois = (await emailsPara(destinoDoAdmin)).filter((m) => !antes.has(m.id) && m.assunto.includes('limite geral'));
+      for (const m of depois) idsDeAlertas.add(m.id);
+      expect(depois).toHaveLength(1);
+    } finally {
+      sqlLocal(`delete from interno.tentativa_login where chave_hash in (${linhas});`);
+    }
+  }, 60_000);
 });

@@ -8,7 +8,7 @@
 // e-mail). Entrada que não parece e-mail vira "***".
 import { describe, expect, it } from 'vitest';
 import { marca } from '../../src/config/marca';
-import { mascararEmail, mensagemAlertaAdmin, mensagemAvisoDona, tentarEnviar } from '../../src/lib/email/aviso-login';
+import { mascararEmail, mensagemAlertaAdmin, mensagemAlertaTetoGlobal, mensagemAvisoDona, tentarEnviar } from '../../src/lib/email/aviso-login';
 import type { EnviadorDeEmail } from '../../src/lib/email/enviar';
 
 describe('mascararEmail', () => {
@@ -69,6 +69,44 @@ describe('mascararEmail', () => {
     expect(mascararEmail(undefined as unknown as string)).toBe('***');
     expect(mascararEmail(null as unknown as string)).toBe('***');
     expect(mascararEmail(42 as unknown as string)).toBe('***');
+  });
+});
+
+// F8 + P2 (Fase 3.1): no máximo 1 alerta por hora, com o que se acumulou somado no próximo; o teto global tem alerta próprio.
+describe('resumo do alerta agrupado por hora (F8)', () => {
+  it('sem acumulado: nenhuma linha de resumo, e o rodapé diz o limite de 1 por hora', () => {
+    const m = mensagemAlertaAdmin('admin@example.com', 'a***@doces.example');
+    expect(m.texto).not.toContain('E mais');
+    expect(m.texto).toContain('no máximo 1 alerta por hora');
+  });
+
+  it('com outras contas: "E mais N contas" (singular com 1), só o número, nenhuma conta citada', () => {
+    expect(mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: 5, tetoGlobal: 0 }).texto)
+      .toContain('E mais 5 contas chegaram ao limite de tentativas desde o último alerta.');
+    expect(mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: 1, tetoGlobal: 0 }).texto)
+      .toContain('E mais 1 conta chegou ao limite');
+  });
+
+  it('teto global acumulado aparece no resumo de conta', () => {
+    expect(mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: 0, tetoGlobal: 1 }).texto)
+      .toContain('limite GERAL de tentativas de entrada foi atingido desde o último alerta (1 vez)');
+  });
+
+  it('valores estranhos (negativo, NaN, fração) nunca viram texto estranho', () => {
+    const t = mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: -3, tetoGlobal: Number.NaN }).texto;
+    expect(t).not.toContain('E mais');
+    expect(t).not.toContain('NaN');
+    expect(mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: 2.7, tetoGlobal: 0 }).texto).toContain('E mais 2 contas');
+  });
+
+  it('teto global: assunto próprio com a marca, explica que ninguém entra até aliviar, e soma as contas acumuladas', () => {
+    const m = mensagemAlertaTetoGlobal('admin@example.com', { outrasContas: 3, tetoGlobal: 1 });
+    expect(m.para).toBe('admin@example.com');
+    expect(m.assunto).toContain(marca.nome);
+    expect(m.assunto).toContain('limite geral');
+    expect(m.texto).toContain('ninguém consegue entrar');
+    expect(m.texto).toContain('E mais 3 contas');
+    expect(m.texto).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
   });
 });
 

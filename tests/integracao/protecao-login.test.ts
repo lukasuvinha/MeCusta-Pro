@@ -387,12 +387,12 @@ describe('rate limit do Worker no POST /entrar (por IP)', () => {
     expect(primeiro429?.html).toContain('<form'); // página inteira, não um erro seco
     // Outro IP não é afetado.
     expect((await pedirEntrar({ ip: ipNovo() })).status).toBe(400);
-  });
+  }, 120_000); // desde o F4 (Fase 3.1) cada POST recusado leva ~1 s (tempo mínimo), e aqui são mais de 20 em sequência
 
   it('o limite só vale para o POST: a tela (GET) continua abrindo para o IP que estourou', async () => {
     const ip = ipNovo();
     const { primeiro429 } = await ateOPrimeiro429(ip);
     expect(primeiro429).not.toBeNull();
     expect((await pedirEntrar({ metodo: 'GET', ip })).status).toBe(200);
-  });
+  }, 120_000);
 });

@@ -31,11 +31,12 @@ import { env } from 'cloudflare:workers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import Base from '../layouts/Base.astro';
 import { marca } from '../config/marca';
-import { mascararEmail, mensagemAlertaAdmin, mensagemAvisoDona, tentarEnviar } from '../lib/email/aviso-login';
+import { mascararEmail, mensagemAlertaAdmin, mensagemAlertaTetoGlobal, mensagemAvisoDona, tentarEnviar } from '../lib/email/aviso-login';
 import { enviadorDoAmbiente } from '../lib/email/enviar';
 import { emailAceito, hashDoEmail, hashDoIp, hashSemEmail } from '../lib/seguranca/hash';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
 import {
+  alertaAdminAgrupar,
   alertaAdminDevido,
   avisoDonaDevido,
   consultarSituacao,
@@ -43,6 +44,7 @@ import {
   reservarTentativa,
   textoDaEspera,
 } from '../lib/seguranca/protecao-login';
+import { comTempoMinimo } from '../lib/seguranca/tempo-minimo';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { caminhoDeVoltaSeguro } from '../lib/seguranca/volta';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
@@ -60,6 +62,10 @@ const MENSAGENS = {
 // bcrypt que o Supabase Auth usa). Acima disso não existe conta possível, então nem se chama o Auth.
 const MAX_EMAIL = 254;
 const MAX_SENHA_BYTES = 72;
+
+// F4 (Fase 3.1): o relógio começa aqui. Todo POST que NÃO termina em login certo espera o tempo mínimo no fim do
+// frontmatter (um ponto só, para nenhum caminho de falha escapar). O login certo sai antes, pelo `return` do redirect.
+const inicioDaRequisicao = Date.now();
 
 let erro: string | null = null;
 let emailDigitado = '';
@@ -102,8 +108,31 @@ async function responderComEspera(status: number, segundos: number, cliente: Sup
     console.error('entrar: alerta ao administrador não enviado (ADMIN_ALERT_EMAIL ou enviador de e-mail ausente).');
     return;
   }
+  // 1º "esta conta merece alerta?" (1 por conta e por 24 h); 2º "posso mandar e-mail agora?" (F8: 1 por hora no total).
   if (await alertaAdminDevido(cliente, hashEmail, PROVA)) {
-    await tentarEnviar(enviador, mensagemAlertaAdmin(destino, mascararEmail(email)), 'alerta ao administrador');
+    const agora = await alertaAdminAgrupar(cliente, 'conta', PROVA);
+    if (agora.enviar) {
+      const resumo = { outrasContas: agora.contas - 1, tetoGlobal: agora.tetoGlobal };
+      await tentarEnviar(enviador, mensagemAlertaAdmin(destino, mascararEmail(email), resumo), 'alerta ao administrador');
+    }
+  }
+}
+
+/**
+ * Teto GLOBAL atingido (F1 + acréscimo do Lukas ao P2): o login fica fora do ar para todos até a hora aliviar, então o
+ * administrador é avisado na hora (dentro do mesmo agrupamento por hora). Não muda a resposta (503 genérico).
+ */
+async function alertarTetoGlobal(cliente: SupabaseClient) {
+  console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
+  const destino = env.ADMIN_ALERT_EMAIL;
+  const enviador = enviadorDoAmbiente(env);
+  if (typeof destino !== 'string' || destino === '' || !enviador) {
+    console.error('entrar: alerta de teto global não enviado (ADMIN_ALERT_EMAIL ou enviador de e-mail ausente).');
+    return;
+  }
+  const agora = await alertaAdminAgrupar(cliente, 'teto_global', PROVA);
+  if (agora.enviar) {
+    await tentarEnviar(enviador, mensagemAlertaTetoGlobal(destino, { outrasContas: agora.contas, tetoGlobal: agora.tetoGlobal }), 'alerta de teto global');
   }
 }
 
@@ -189,9 +218,9 @@ if (!configurado) {
           if (reserva.tipo === 'falha') {
             responder(503, MENSAGENS.indisponivel);
           } else if (reserva.tipo === 'teto') {
-            // Teto global (F1): o banco recusou gravar para não encher. O alerta ao administrador entra no plano 03.1-03.
-            console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
+            // Teto global (F1): o banco recusou gravar para não encher. Resposta genérica; o administrador é avisado.
             responder(503, MENSAGENS.indisponivel);
+            await alertarTetoGlobal(anonimo);
           } else if (reserva.tipo === 'espera') {
             // Em espera: NÃO chama o Auth (nem para uma senha certa) e nada foi gravado (a conta não sobe sozinha).
             desafio = reserva.desafio;
@@ -249,6 +278,10 @@ if (!configurado) {
   const situacao = await consultarSituacao(criarClienteAnonimo(), await hashSemEmail(SEGREDO), await hashDoIp(SEGREDO, ip), PROVA);
   desafio = situacao?.desafio ?? true;
 }
+
+// F4 da 019 (enumeração por tempo): toda resposta de falha leva pelo menos PISO + jitter desde o começo da requisição,
+// para o tempo não dizer se a conta existe (o Auth demora mais quando ela existe). Só POST: o GET não revela nada.
+if (Astro.request.method === 'POST') await comTempoMinimo(inicioDaRequisicao);
 ---
 
 <Base titulo="Entrar">

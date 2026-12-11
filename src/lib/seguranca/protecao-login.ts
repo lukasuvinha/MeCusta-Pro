@@ -106,6 +106,24 @@ export async function alertaAdminDevido(supabase: SupabaseClient, hashEmail: str
   return !error && data === true;
 }
 
+/** Resposta do agrupamento por hora (F8): não mandar agora, ou mandar com o que se acumulou desde o último e-mail. */
+export type Agrupamento = { enviar: false } | { enviar: true; contas: number; tetoGlobal: number };
+
+/**
+ * `login_alerta_admin_agrupar` (Fase 3.1, F8 da 019 + acréscimo ao P2): "posso mandar e-mail ao administrador AGORA?".
+ * No máximo 1 por hora; o 1º evento da hora sai na hora, os outros entram no próximo resumo. `tipo` é `conta` (uma conta
+ * chegou ao teto e `alertaAdminDevido` disse true) ou `teto_global` (a reserva bateu no teto de linhas). Erro ou resposta
+ * em formato estranho = não manda (o alerta nunca derruba o login).
+ */
+export async function alertaAdminAgrupar(supabase: SupabaseClient, tipo: 'conta' | 'teto_global', prova: string): Promise<Agrupamento> {
+  const { data, error } = await supabase.rpc('login_alerta_admin_agrupar', { p_tipo: tipo, p_prova: prova });
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) return { enviar: false };
+  const { enviar, contas, teto_global: teto } = data as Record<string, unknown>;
+  const contagem = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  if (enviar === true && contagem(contas) && contagem(teto) && contas + teto > 0) return { enviar: true, contas, tetoGlobal: teto };
+  return { enviar: false };
+}
+
 /**
  * `login_aviso_dona_devido` (plano 03-05): quantas falhas houve nas últimas 24 h, UMA vez por e-mail e por 24 h (0 nas
  * outras). Exige a sessão que ACABOU de nascer (cliente da requisição) e deve ser chamada ANTES de `registrarSucesso`,

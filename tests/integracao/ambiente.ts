@@ -57,6 +57,26 @@ export function ambienteLocal(): Ambiente {
   return ambiente;
 }
 
+/**
+ * SQL direto no banco LOCAL, pelo `supabase db query` (alvo local por padrão; nunca `--remote`), com o SQL pela entrada
+ * padrão. Só para preparar estado que a API não alcança (o schema `interno`) e só em teste: recusa se o stack não for o
+ * local (ambienteLocal confere a URL). UM comando SQL por chamada (o `db query` não aceita vários).
+ */
+export function sqlLocal(sql: string): void {
+  ambienteLocal();
+  execFileSync('npx', ['supabase', 'db', 'query'], { input: sql, stdio: ['pipe', 'ignore', 'pipe'], timeout: 60_000 });
+}
+
+/**
+ * Zera o agrupamento por hora dos alertas ao administrador (F8, Fase 3.1): sem isso, o 2º teste que espera um alerta na
+ * mesma hora não receberia e-mail (o agrupamento é GLOBAL e dura entre execuções). Só os registros do agrupamento; as
+ * marcas de "já avisei esta conta" (24 h) ficam.
+ */
+export function zerarAgrupamentoDeAlertas(): void {
+  // UM comando só: o `supabase db query` recusa vários (prepared statement). A CTE com `delete` apaga as duas tabelas juntas.
+  sqlLocal('with envios as (delete from interno.alerta_admin_envio) delete from interno.alerta_admin_evento;');
+}
+
 // Cliente sem sessão persistida: cada teste controla a própria sessão, nada vai para disco.
 const opcoes = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 

@@ -4,7 +4,8 @@
 //
 //   * ALERTA AO ADMINISTRADOR: um e-mail chegou ao teto de tentativas. Vai para um endereço FIXO (o administrador, vindo
 //     do segredo ADMIN_ALERT_EMAIL), cita a conta MASCARADA e sai exista a conta ou não. Como o destinatário nunca muda
-//     e o texto não diz se a conta existe, o alerta não ajuda ninguém a descobrir quais e-mails têm conta.
+//     e o texto não diz se a conta existe, o alerta não ajuda ninguém a descobrir quais e-mails têm conta. Desde a Fase
+//     3.1 (F8): no máximo 1 por hora no total, com o resto somado no próximo; e o teto GLOBAL também avisa (P2).
 //   * AVISO À DONA: login CERTO depois de falhas nas últimas 24 h: "houve N tentativas falhas, foi você?". Só chega a
 //     quem acabou de provar que é a dona.
 //
@@ -35,20 +36,66 @@ export function mascararEmail(email: unknown): string {
   return `${mostra}***@${dominio}`;
 }
 
-/** Alerta imediato ao administrador (a conta já vem mascarada: ver `mascararEmail`). */
-export function mensagemAlertaAdmin(para: string, contaMascarada: string): MensagemDeEmail {
+/** O que se acumulou desde o último e-mail ao administrador (F8: no máximo 1 e-mail por hora). */
+export interface ResumoDoAlerta {
+  /** Outras contas que chegaram ao teto desde o último alerta, além da citada neste e-mail. */
+  outrasContas: number;
+  /** Vezes (no máximo 1 por hora) em que o teto GLOBAL de tentativas foi atingido desde o último alerta. */
+  tetoGlobal: number;
+}
+
+const SEM_RESUMO: ResumoDoAlerta = { outrasContas: 0, tetoGlobal: 0 };
+const inteiro = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+
+/** As linhas do resumo: só números, nunca quais contas (o banco só tem hashes, e o e-mail não precisa de mais). */
+function linhasDoResumo(resumo: ResumoDoAlerta): string[] {
+  const outras = inteiro(resumo.outrasContas);
+  const teto = inteiro(resumo.tetoGlobal);
+  const linhas: string[] = [];
+  if (outras > 0) linhas.push(`E mais ${outras === 1 ? '1 conta chegou' : `${outras} contas chegaram`} ao limite de tentativas desde o último alerta.`);
+  if (teto > 0) linhas.push(`O limite GERAL de tentativas de entrada foi atingido desde o último alerta (${teto === 1 ? '1 vez' : `${teto} vezes`}): nesse período ninguém conseguiu entrar.`);
+  return linhas.length ? ['', ...linhas] : [];
+}
+
+const RODAPE_DO_ALERTA = `Você recebe no máximo 1 alerta por hora; o que acontecer nesse meio-tempo vem somado no próximo.`;
+
+/** Alerta ao administrador: uma conta chegou ao teto (a conta já vem mascarada: ver `mascararEmail`). */
+export function mensagemAlertaAdmin(para: string, contaMascarada: string, resumo: ResumoDoAlerta = SEM_RESUMO): MensagemDeEmail {
   return {
     para,
     assunto: `${marca.nome}: muitas tentativas de entrada falharam`,
     texto: [
       `Uma conta chegou ao limite de tentativas de entrada com senha errada: ${contaMascarada}`,
+      ...linhasDoResumo(resumo),
       '',
       'O acesso dessa conta ficou em espera (no máximo 10 minutos por vez). Nada foi bloqueado para sempre.',
       '',
       'Este alerta não quer dizer que a conta exista: o aviso sai igual para e-mails cadastrados e não cadastrados, ' +
         'justamente para não revelar quem tem conta. Se for um padrão (muitos alertas seguidos), vale olhar o log do servidor.',
       '',
-      `Você recebe este e-mail no máximo uma vez por dia para cada conta. ${marca.nome}`,
+      `${RODAPE_DO_ALERTA} ${marca.nome}`,
+    ].join('\n'),
+  };
+}
+
+/**
+ * Alerta ao administrador: o TETO GLOBAL de tentativas foi atingido (acréscimo do Lukas ao P2, Fase 3.1). Nesse estado o
+ * login fica fora do ar para todo mundo até a janela de 1 h aliviar: é o alerta mais urgente, e sai na hora se ainda não
+ * saiu nenhum na hora corrente.
+ */
+export function mensagemAlertaTetoGlobal(para: string, resumo: ResumoDoAlerta = SEM_RESUMO): MensagemDeEmail {
+  return {
+    para,
+    assunto: `${marca.nome}: limite geral de tentativas de entrada atingido`,
+    texto: [
+      'O limite GERAL de tentativas de entrada foi atingido (muitas tentativas na última hora, somando todas as contas).',
+      'Enquanto durar, ninguém consegue entrar: a tela responde "Não foi possível entrar agora". Quem já estava dentro continua.',
+      'Isso protege o banco de dados de ser enchido por um ataque. O acesso volta sozinho quando a última hora aliviar.',
+      ...linhasDoResumo({ ...resumo, tetoGlobal: 0 }),
+      '',
+      'Vale olhar o log do servidor e o painel da Cloudflare: pode ser um ataque vindo de muitos endereços.',
+      '',
+      `${RODAPE_DO_ALERTA} ${marca.nome}`,
     ].join('\n'),
   };
 }

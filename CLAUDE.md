@@ -314,6 +314,13 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `entrar.astro`, o único caminho que responde "espera"). Destinatário do alerta: `ADMIN_ALERT_EMAIL`, **só variável de ambiente** (o
   `.dev.vars` local ganha um endereço `@example.com` fictício); a conta aparece mascarada (`mascararEmail`). No máximo 1 aviso por
   e-mail e tipo a cada 24 h, com a marca gravada ANTES do envio (envio que falha perde aquele aviso, vai ao log, nunca derruba o login).
+  **Desde a Fase 3.1 (F8 e P2):** além da marca por conta, `login_alerta_admin_agrupar(tipo, prova)` deixa sair no máximo **1 e-mail por
+  hora** ao administrador (trava global); o que acontecer no meio vem somado no próximo ("E mais N contas"). O **teto global** (reserva
+  com 54000) também alerta, com o tipo `teto_global` (no máximo 1 evento por hora). O agrupamento é GLOBAL e dura entre execuções: teste
+  que espera alerta chama `zerarAgrupamentoDeAlertas()` (`ambiente.ts`, `sqlLocal` pelo `supabase db query`, só local).
+  **Tempo mínimo (F4):** todo POST de `/entrar` e `/esqueci-a-senha` que não é login certo espera `PISO_MS` (800) + jitter (0 a 200, só
+  `crypto.getRandomValues`) desde o começo da requisição, num ponto só no fim do frontmatter (`comTempoMinimo`). Teste de falha pela tela
+  custa ~1 s. O piso é remedido na nuvem no 03-09 (precisa ficar acima do p99 do Auth); `enumeracao-tempo.test.ts` mede as medianas.
   Quem envia é `src/lib/email/enviar.ts` (adaptador do Mailpit, só endereço local; o do provedor real é do 03-09). Teste novo que mexe em
   `entrar.astro` deve manter o teste "SEM ENUMERAÇÃO" de `tests/integracao/aviso-login.test.ts` (resposta idêntica com e sem conta).
   Pela tela só se chega à 11ª falha depois de 8 min de espera: o teste grava falhas direto em `login_registrar_falha` com os mesmos hashes.
