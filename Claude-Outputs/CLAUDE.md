@@ -185,6 +185,18 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   reinício, por isso o bloqueio fica na `raw`, antes deles (`infra/dev/servidor/README.md`).
 - **Senha: teto de 72 bytes** (limite do bcrypt no Supabase Auth). Conta bytes UTF-8, não letras: 37 "é" já passam do
   limite. A tela precisa avisar; testes que geram senha não podem passar disso.
+- **Troca de senha (Fase 3.1, F12 e F13):**
+  - **Senha atual.** `require_current_password = true` no `config.toml`. O Auth recusa a troca sem a senha atual
+    (`current_password_invalid`), mesmo chamado direto. A exceção é a sessão criada por código enviado ao e-mail.
+  - **Sessão do link de recuperação.** Pelo `verifyOtp`, o `amr` dela vem como `otp`, não `recovery`. A tela dispensa a senha atual
+    só para `otp`/`recovery` com menos de 15 min (`src/lib/seguranca/amr.ts`). Mudou a opção: `stop && start`.
+  - **Senha fácil e senha vazada.** `validarNovaSenha(senha, confirmacao, { email })` recusa sequência, repetição, palavra comum, a
+    parte local do e-mail e o nome da marca (`'comum'`). Em seguida vem a checagem de senha vazada por k-anonimato
+    (`senha-vazada.ts`): só 5 hex do SHA-1 saem do Worker. Com o serviço fora do ar, a troca segue.
+  - **Senha em teste.** Senha gerada em teste não pode ser repetição (`'a'.repeat(12)` agora é `'comum'`): use base64 aleatório.
+  - **Nada de senha de teste para a internet.** `SENHA_VAZADA_URL` no local aponta SEMPRE para o servidor falso
+    (`tests/integracao/servidor-hibp-falso.ts`, porta 4388), para nenhuma senha de teste sair da máquina. Na nuvem fica ausente
+    (serviço oficial).
 - **Compilador do Astro fixado em 0.5.2 (CPU sem BMI2, Fase 3):** o `@astrojs/compiler-rs`/`compiler-binding` 0.5.3 morre com
   "Illegal instruction" (SIGILL, saída 132) em CPU anterior a 2013, como a do servidor de dev (achado de 2026-12-04, DECISOES). Por
   isso o `package.json` tem `"overrides": { "@astrojs/compiler-rs": "0.5.2" }`, com o Astro em 7.4.14. **Não remover o pino** sem

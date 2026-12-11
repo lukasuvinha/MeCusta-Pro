@@ -12,19 +12,30 @@
 //      explícita para o app não depender desse comportamento.
 // A senha digitada nunca volta no HTML nem vai para o log.
 //
-// Observação para a auditoria: qualquer sessão (não só a do link) abre esta tela e troca a senha sem digitar a atual; o
-// Auth só exige "login recente" (secure_password_change). Uma tela de "trocar senha" para quem já está dentro deve pedir a
-// senha atual (fase futura).
+// Fase 3.1 (plano 05):
+//   - F13 da 019: qualquer sessão trocava a senha sem digitar a atual. Agora a tela pede a SENHA ATUAL, salvo quando a sessão
+//     nasceu do link de recuperação há menos de 15 min (claim `amr` do JWT conferido: método `otp`/`recovery` e o `timestamp`, ver amr.ts). Quem
+//     garante é o Auth (`require_current_password = true` no config.toml): sem `current_password`, ele recusa a troca de
+//     qualquer sessão que não seja de recuperação, mesmo chamada direto na API, sem passar por esta tela.
+//   - F12 da 019: além do tamanho, a senha passa pela lista de senhas fáceis (senha.ts, com o e-mail da conta) e pela checagem
+//     de senha VAZADA por k-anonimato (senha-vazada.ts: só 5 hex do SHA-1 saem do Worker). Serviço fora do ar = segue (a dona
+//     não fica sem trocar a senha por causa de terceiros) e vai um aviso ao log, sem a senha nem o prefixo.
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import '../styles/cartao-auth.css';
 import { hashDoEmail } from '../lib/seguranca/hash';
 import { registrarSucesso } from '../lib/seguranca/protecao-login';
 import { MAX_BYTES_DA_SENHA, MENSAGENS_DA_SENHA, MIN_CARACTERES_DA_SENHA, validarNovaSenha } from '../lib/seguranca/senha';
+import { URL_PADRAO_SENHA_VAZADA, senhaVazada } from '../lib/seguranca/senha-vazada';
+import { recuperacaoRecente } from '../lib/seguranca/amr';
 
 const MENSAGENS = {
   formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
   igualAAtual: 'A nova senha precisa ser diferente da atual.',
+  semAtual: 'Digite a sua senha atual para trocar por uma nova.',
+  atualErrada: 'Senha atual incorreta.',
+  vazada:
+    'Essa senha já apareceu em vazamentos de outros sites e está nas listas que os invasores testam primeiro. Escolha outra.',
   fraca: 'Essa senha é fácil de adivinhar. Escolha outra, mais longa ou menos comum.',
   expirou: 'Por segurança, peça um novo link para trocar a senha.',
   indisponivel: 'Não foi possível trocar a senha agora. Tente de novo em instantes.',
@@ -34,6 +45,11 @@ const MENSAGENS = {
 let erro: string | null = null;
 let trocada = false;
 let pedirNovoLink = false;
+
+// Sessão nascida do link de recuperação há menos de 15 min dispensa a senha atual (ela esqueceu a senha: é para isso que o
+// link existe). O `amr` vem do JWT conferido pelo getClaims (assinatura), nunca do cookie.
+const { data: dadosDaSessao } = await Astro.locals.supabase.auth.getClaims();
+const pedirSenhaAtual = !recuperacaoRecente(dadosDaSessao?.claims?.amr, Date.now());
 
 function responder(status: number, mensagem: string) {
   erro = mensagem;
@@ -52,15 +68,26 @@ if (Astro.request.method === 'POST') {
   } else {
     const senha = String(dados.get('senha') ?? '');
     const confirmacao = String(dados.get('confirmacao') ?? '');
-    const problema = validarNovaSenha(senha, confirmacao);
+    const senhaAtual = String(dados.get('senha_atual') ?? '');
+    const problema = validarNovaSenha(senha, confirmacao, { email: Astro.locals.usuario?.email ?? undefined });
+    const vazamento = problema || (pedirSenhaAtual && senhaAtual === '') ? null : await senhaVazada(senha, { url: env.SENHA_VAZADA_URL || URL_PADRAO_SENHA_VAZADA });
+    if (vazamento === 'indisponivel') console.warn('redefinir-senha: checagem de senha vazada indisponível; seguiu só com a lista local.');
     if (problema) {
       responder(400, MENSAGENS_DA_SENHA[problema]);
+    } else if (pedirSenhaAtual && senhaAtual === '') {
+      responder(400, MENSAGENS.semAtual);
+    } else if (vazamento === 'vazada') {
+      responder(400, MENSAGENS.vazada);
     } else {
       const supabase = Astro.locals.supabase;
-      const { error } = await supabase.auth.updateUser({ password: senha });
+      // Sessão de recuperação: sem current_password (o Auth dispensa). Sessão comum: a atual vai junto e o Auth confere.
+      const { error } = await supabase.auth.updateUser(pedirSenhaAtual ? { password: senha, current_password: senhaAtual } : { password: senha });
       if (error) {
         const status = error.status ?? 0;
         if (error.code === 'same_password') responder(400, MENSAGENS.igualAAtual);
+        // `current_password_invalid` é o código medido no Auth local (senha atual errada ou ausente); os outros, por garantia.
+        else if (['current_password_invalid', 'current_password_mismatch', 'current_password_required', 'invalid_credentials'].includes(error.code ?? ''))
+          responder(400, MENSAGENS.atualErrada);
         else if (error.code === 'weak_password') responder(400, MENSAGENS.fraca);
         else if (error.code === 'reauthentication_needed' || error.code === 'reauth_nonce_missing') {
           responder(400, MENSAGENS.expirou);
@@ -118,6 +145,14 @@ if (Astro.request.method === 'POST') {
           <>
             <p class="auth-subtitulo">Use uma senha que só você saiba.</p>
             <form method="post" novalidate>
+              {
+                pedirSenhaAtual && (
+                  <div class="auth-campo">
+                    <label for="senha_atual">Senha atual</label>
+                    <input id="senha_atual" name="senha_atual" type="password" autocomplete="current-password" required />
+                  </div>
+                )
+              }
               <div class="auth-campo">
                 <label for="senha">Nova senha</label>
                 <input id="senha" name="senha" type="password" autocomplete="new-password" required aria-describedby="dica-senha" />
@@ -128,7 +163,8 @@ if (Astro.request.method === 'POST') {
               </div>
               <p class="auth-dica" id="dica-senha">
                 A senha precisa ter pelo menos {MIN_CARACTERES_DA_SENHA} caracteres e no máximo {MAX_BYTES_DA_SENHA} bytes. Letras com acento valem 2
-                bytes cada, então uma senha com muitos acentos pode passar do limite antes dos {MAX_BYTES_DA_SENHA} caracteres.
+                bytes cada, então uma senha com muitos acentos pode passar do limite antes dos {MAX_BYTES_DA_SENHA} caracteres. Uma frase com
+                4 ou mais palavras é fácil de lembrar e difícil de adivinhar.
               </p>
               <button type="submit" class="auth-botao">Salvar a nova senha</button>
             </form>

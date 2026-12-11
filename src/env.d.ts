@@ -17,6 +17,11 @@ declare namespace Cloudflare {
     ADMIN_ALERT_EMAIL?: string;
     /** Caixa de e-mail de DESENVOLVIMENTO (Mailpit, só local). Ausente na nuvem: o enviador do provedor real entra no 03-09. */
     MAILPIT_URL?: string;
+    /**
+     * Base do serviço de senhas vazadas (k-anonimato, Fase 3.1 F12). Ausente = o serviço oficial. No local e nos testes aponta
+     * para um servidor falso (scripts/gerar-dev-vars.mjs), para nenhuma senha de teste nem prefixo sair da máquina.
+     */
+    SENHA_VAZADA_URL?: string;
     /** Binding de rate limit do Worker (wrangler.jsonc, `ratelimits`): limite por IP no POST de /entrar. */
     LIMITE_LOGIN: { limit(opcoes: { key: string }): Promise<{ success: boolean }> };
   }

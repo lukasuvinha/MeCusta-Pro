@@ -52,6 +52,10 @@
 - [ ] **AUTH-02**: A partir de 4 falhas, CAPTCHA Turnstile obrigatório (chaves de teste da Cloudflare no local e no CI)
 - [x] **AUTH-03**: Atraso progressivo por conta com teto de 10 min; nunca bloqueio permanente
 - [ ] **AUTH-04**: "Esqueci minha senha" sempre funciona, inclusive durante a pausa (`resetPasswordForEmail`); recuperação de senha e SMTP configurados
+  - Fase 3.1 (F12 e F13 da 019):
+    - trocar a senha exige a senha atual, salvo uma sessão de código enviado ao e-mail com menos de 15 min;
+    - senhas fáceis são recusadas, e as vazadas também, por k-anonimato.
+    - O SMTP real segue no 03-09.
 - [x] **AUTH-05**: Ao atingir o limite, alerta ao administrador (`ADMIN_ALERT_EMAIL`, conta mascarada, 1 por e-mail a cada 24 h; no máximo 1 e-mail por hora no total, com os demais somados no próximo, e alerta também quando o teto GLOBAL de tentativas é atingido: Fase 3.1, F8 e P2) e aviso à dona no login certo seguinte ("houve N tentativas, foi você?", 1 por 24 h), sem nenhuma resposta ao visitante mudar com a existência da conta (texto ajustado à decisão do Lukas de 2026-12-05, DECISOES; antes: "Ao atingir o limite, e-mail de aviso à dona")
 - [x] **AUTH-06**: Login certo zera os contadores
 - [x] **AUTH-08**: MFA TOTP opcional desde o 1º deploy (pedido do Lukas, 2026-12-04); quem ativa só acessa dados com `aal2`, exigido no banco por policy restritiva. Passkey opcional: fase 3.2 (Q10, decidida em 2026-12-04; renumerada em 2026-12-05)

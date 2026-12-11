@@ -166,6 +166,8 @@ test.describe('redefinir a senha no navegador', () => {
     await expect(page.getByText('72 bytes')).toBeVisible();
     const fundo = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(fundo).toBe(cor('sf', tema));
+    // Sessão do link de recuperação recente: sem o campo "Senha atual" (quem esqueceu não tem como digitá-la; Fase 3.1, F13).
+    await expect(page.getByLabel('Senha atual')).toHaveCount(0);
     await conferirControle(page, page.getByLabel('Nova senha', { exact: true }), tema, 'campo da nova senha');
     await conferirControle(page, page.getByLabel('Repita a nova senha'), tema, 'campo de confirmação');
     await conferirControle(page, page.getByRole('button', { name: 'Salvar a nova senha' }), tema, 'botão');
@@ -202,5 +204,42 @@ test.describe('redefinir a senha no navegador', () => {
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/$/);
     expect(senha).not.toBe(nova);
+  });
+});
+
+test.describe('trocar a senha estando dentro (Fase 3.1, F13)', () => {
+  test('sessão comum: a tela pede a senha atual; errada recusa, certa troca', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const dir = process.env.CAPTURAS_DIR ?? info.outputDir;
+    const tema = temaDe(info);
+    const { email, senha } = await criarDona();
+    await page.goto('/entrar');
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByLabel('Senha').fill(senha);
+    await esperarToken(page);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goto('/redefinir-senha');
+    const atual = page.getByLabel('Senha atual');
+    await expect(atual).toHaveCount(1);
+    await expect(atual).toHaveAttribute('autocomplete', 'current-password');
+    await conferirControle(page, atual, tema, 'campo da senha atual');
+    await semRolagemHorizontal(page);
+    await capturar(page, 'trocar-com-senha-atual', info.project.name, dir);
+
+    const nova = `${randomBytes(18).toString('base64url')} frase`;
+    await atual.fill(`${senha}x`);
+    await page.getByLabel('Nova senha', { exact: true }).fill(nova);
+    await page.getByLabel('Repita a nova senha').fill(nova);
+    await page.getByRole('button', { name: 'Salvar a nova senha' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Senha atual incorreta.');
+    await capturar(page, 'trocar-senha-atual-errada', info.project.name, dir);
+
+    await page.getByLabel('Senha atual').fill(senha);
+    await page.getByLabel('Nova senha', { exact: true }).fill(nova);
+    await page.getByLabel('Repita a nova senha').fill(nova);
+    await page.getByRole('button', { name: 'Salvar a nova senha' }).click();
+    await expect(page.getByRole('status')).toContainText('Senha alterada');
   });
 });

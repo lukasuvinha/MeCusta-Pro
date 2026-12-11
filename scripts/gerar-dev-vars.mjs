@@ -164,6 +164,21 @@ export function variaveisDoAviso(conteudoAtual, status = {}, ambiente = process.
   return variaveis;
 }
 
+/** Endereço do servidor FALSO de senhas vazadas dos testes (tests/integracao/servidor-hibp-falso.ts). */
+export const SENHA_VAZADA_URL_LOCAL = 'http://127.0.0.1:4388/range';
+
+/**
+ * SENHA_VAZADA_URL (Fase 3.1, F12): no local aponta SEMPRE para um endereço local (por padrão o servidor falso dos testes),
+ * para nenhuma senha de teste, nem o prefixo do hash dela, sair da máquina. Sem o servidor falso no ar, a checagem fica
+ * "indisponível" e a troca segue só com a lista local (o mesmo comportamento de quando o serviço real cai). O serviço real
+ * só vale na nuvem, onde a variável fica ausente (padrão do código).
+ */
+export function variaveisDaSenha(ambiente = process.env) {
+  const v = ambiente.SENHA_VAZADA_URL;
+  const ok = typeof v === 'string' && /^[^\s]+$/.test(v) && urlEhLocal(v);
+  return { SENHA_VAZADA_URL: ok ? v : SENHA_VAZADA_URL_LOCAL };
+}
+
 export function gerarDevVars(arquivo = ARQUIVO) {
   const saida = execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
     encoding: 'utf8',
@@ -182,6 +197,7 @@ export function gerarDevVars(arquivo = ARQUIVO) {
     SUPABASE_ANON_KEY: status.ANON_KEY,
     ...variaveisDoLogin(atual),
     ...variaveisDoAviso(atual, status),
+    ...variaveisDaSenha(),
   });
   if (novo !== atual) writeFileSync(arquivo, novo, { mode: 0o600 });
   return { url: status.API_URL };

@@ -283,7 +283,10 @@ enable_confirmations = false
 secure_password_change = true
 # If enabled, users will need to provide their current password to change their password, unless
 # they signed in with a one-time password, magic link, or recovery link.
-# require_current_password = true
+# Fase 3.1 (F13 da auditoria 019, decisão P10): uma sessão roubada não troca a senha sem saber a atual, nem chamando o
+# Auth direto. A sessão do link de recuperação continua trocando sem ela (é para isso que o link existe). Mudou aqui:
+# `supabase stop && supabase start`. Na nuvem, a mesma opção é ligada no painel (checklist do 03-09).
+require_current_password = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
 # Number of characters used in the email OTP.

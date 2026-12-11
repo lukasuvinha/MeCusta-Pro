@@ -1,7 +1,7 @@
 // Unidade: as funções puras do gerador de `.dev.vars` (a leitura do `supabase status` é coberta pelos testes de integração,
 // que dependem dela para subir o app).
 import { describe, expect, it } from 'vitest';
-import { lerVariavel, mesclarVariaveis, provaConfere, provaOk, sqlDaProva, variaveisDoAviso, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
+import { lerVariavel, mesclarVariaveis, provaConfere, provaOk, sqlDaProva, SENHA_VAZADA_URL_LOCAL, variaveisDaSenha, variaveisDoAviso, variaveisDoLogin, urlEhLocal } from '../../scripts/gerar-dev-vars.mjs';
 
 describe('urlEhLocal: o .dev.vars só aceita o stack local', () => {
   it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321'])('aceita %s', (u) => {
@@ -141,5 +141,19 @@ describe('LOGIN_PROVA_SEGREDO: prova de origem (Fase 3.1, F1)', () => {
     expect(pedidos[0].corpo.p_prova).toBe(prova);
     expect(pedidos[0].corpo.p_email_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(pedidos[0].corpo.p_email_hash).not.toBe(pedidos[1].corpo.p_email_hash);
+  });
+});
+
+describe('variaveisDaSenha: SENHA_VAZADA_URL sempre local (Fase 3.1, F12)', () => {
+  it('sem nada no ambiente: o servidor falso local (nenhuma senha de teste sai da máquina)', () => {
+    expect(variaveisDaSenha({})).toEqual({ SENHA_VAZADA_URL: SENHA_VAZADA_URL_LOCAL });
+    expect(urlEhLocal(SENHA_VAZADA_URL_LOCAL)).toBe(true);
+  });
+  it('ambiente com outra URL local: aceita', () => {
+    expect(variaveisDaSenha({ SENHA_VAZADA_URL: 'http://127.0.0.1:9999/range' }).SENHA_VAZADA_URL).toBe('http://127.0.0.1:9999/range');
+  });
+  it('ambiente com o serviço real ou com quebra de linha: ignora e fica no falso local', () => {
+    expect(variaveisDaSenha({ SENHA_VAZADA_URL: 'https://api.pwnedpasswords.com/range' }).SENHA_VAZADA_URL).toBe(SENHA_VAZADA_URL_LOCAL);
+    expect(variaveisDaSenha({ SENHA_VAZADA_URL: 'http://127.0.0.1:1/range\nX=1' }).SENHA_VAZADA_URL).toBe(SENHA_VAZADA_URL_LOCAL);
   });
 });
