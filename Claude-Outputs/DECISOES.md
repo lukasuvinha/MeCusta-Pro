@@ -620,3 +620,12 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - o teto global usa só a segunda (não tem conta) e é anotado no máximo 1 vez por hora, para a tabela de eventos não crescer
       como a do F1;
     - eventos e envios são apagados depois de 7 dias.
+- **03.1-04 (F10), executado em 2026-12-11:**
+  - **Quem decide é o banco.** O portão do 2º fator pergunta a `public.mfa_pendente()`, que usa o claim `aal` do JWT e os fatores
+    verificados; erro do banco dá 503.
+  - **O cookie não decide mais nada.** O `user` que o `@supabase/ssr` guarda nele é só conforto de tela.
+  - **Testes instáveis desde o F4 (03.1-03), ajustados:**
+    - `enumeracao-tempo`: 20 amostras e limite de 80 ms, porque com 12 e 60 ms o jitter dava falso alarme em ~4% das rodadas;
+    - `recuperacao-senha`: o 2º pedido sai 300 ms depois do 1º.
+  - **Achado para a 022:** o próprio Auth manda 2 e-mails de recuperação quando os 2 pedidos chegam no mesmo instante (corrida no
+    `max_frequency`).
