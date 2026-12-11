@@ -107,6 +107,13 @@ jobs:
       - name: Recriar o banco (migrations + seed)
         run: npx supabase db reset
 
+      # O projeto "astro" do Vitest (tests/integracao/xss-saida.test.ts, 03-07) abre o HTML num Chromium de verdade, sem
+      # CSP, para provar que o texto injetado não vira script. Sem o navegador, o teste cai com "Executable doesn't exist".
+      # Mesmo passo do job `app`: --with-deps instala as bibliotecas de sistema (o runner descartável tem sudo; na máquina
+      # de desenvolvimento o comando é sem --with-deps).
+      - name: Instalar o Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
       - name: Testes (pgTAP + Vitest com cobertura)
         run: npm run db:test && npm run test:cobertura
 
