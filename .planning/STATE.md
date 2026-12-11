@@ -32,8 +32,8 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03.1 (Correções da auditoria 019) — EXECUTING. A Phase 03 fica em 8/9 (03-09 depois da 3.1)
-Plan: 4 of 6 (03.1-01 em `cd12102`; 03.1-02 a 03.1-04 em 2026-12-11; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
-Status: Em execução. CI verde de novo em 2026-12-11 (relatório 020: Mailpit e Chromium no runner). O Lukas autorizou seguir do 03.1-02 ao 03.1-06 sem parar entre planos, fechando na auditoria 022. Próximo: 03.1-05
+Plan: 5 of 6 (03.1-01 em `cd12102`; 03.1-02 a 03.1-05 em 2026-12-11; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
+Status: Em execução. CI verde de novo em 2026-12-11 (relatório 020: Mailpit e Chromium no runner). O Lukas autorizou seguir do 03.1-02 ao 03.1-06 sem parar entre planos, fechando na auditoria 022. Próximo: 03.1-06
 Escopo desta execução: 03.1-02 a 03.1-06, sequencial, commits locais (push só com pedido do Lukas), parando na auditoria 022. Parar também antes de merge na main, deploy, nuvem ou passo irreversível, e antes da Fase 4 (Q1 a Q12)
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-05 — auditoria 019 validada; Phase 3.1 planejada e aprovada
@@ -139,6 +139,6 @@ None yet.
 
 Last session: 2026-12-05T15:36:51.631Z
 Stopped at: Completed 03-07-PLAN.md
-Resume: Fase 3.1, retomar pelo 03.1-05 (F12 senha fácil/vazada, F13 senha atual; `require_current_password` exige `supabase stop && start`). 03.1-04 (F10: mfa_pendente no banco) concluído com a suíte verde (pgTAP 1121, Vitest 953). Rodar com o Node 24 (`export PATH="$HOME/.nvm/versions/node/v24.23.0/bin:$PATH"`).
+Resume: Fase 3.1, retomar pelo 03.1-06 (verificação, relatório 021 e auditoria 022; PARAR depois da 022 para o Lukas validar). 03.1-05 (F12 senha fácil/vazada, F13 senha atual) concluído. Rodar com o Node 24 (`export PATH="$HOME/.nvm/versions/node/v24.23.0/bin:$PATH"`).
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

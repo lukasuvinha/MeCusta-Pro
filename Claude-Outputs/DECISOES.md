@@ -629,3 +629,14 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - `recuperacao-senha`: o 2º pedido sai 300 ms depois do 1º.
   - **Achado para a 022:** o próprio Auth manda 2 e-mails de recuperação quando os 2 pedidos chegam no mesmo instante (corrida no
     `max_frequency`).
+- **03.1-05 (F12 e F13), executado em 2026-12-11:**
+  - **Senha fácil:** lista local (sequência, repetição, palavra comum, parte local do e-mail, nome da marca).
+  - **Senha vazada:** checagem por k-anonimato; do Worker sai só o prefixo de 5 hex do SHA-1.
+    - Serviço fora do ar: a troca segue. Bloquear a dona por causa de terceiros seria pior; fica o aviso no log.
+    - No local, sempre o servidor falso (nenhuma senha de teste sai da máquina).
+  - **Senha atual na troca:** `require_current_password = true` no Auth. A tela dispensa a senha atual só para sessão criada por
+    código enviado ao e-mail (`amr` `otp`/`recovery`) com menos de 15 min.
+    - Medido: o link de recuperação pelo `verifyOtp` gera `amr` `otp`, não `recovery`.
+    - O Auth não tem prazo para essa dispensa; o prazo de 15 min é só da tela (resíduo aceito no plano).
+  - **Teste ajustado:** o de rate limit da recuperação passou a fazer os 21 pedidos em paralelo (o piso do F4 fazia a sequência
+    cruzar a janela de 60 s).
