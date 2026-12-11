@@ -32,8 +32,8 @@ See: .planning/PROJECT.md (updated 2026-12-04)
 ## Current Position
 
 Phase: 03.1 (Correções da auditoria 019) — EXECUTING. A Phase 03 fica em 8/9 (03-09 depois da 3.1)
-Plan: 6 of 6 (03.1-01 em `cd12102`; 03.1-02 a 03.1-06 em 2026-12-11; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
-Status: Em execução. CI verde de novo em 2026-12-11 (relatório 020: Mailpit e Chromium no runner). O Lukas autorizou seguir do 03.1-02 ao 03.1-06 sem parar entre planos, fechando na auditoria 022. Executado; AGUARDA a validação da auditoria 022 pelo Lukas (1 ALTA: A1)
+Plan: 6 of 11 (07 a 11 = correções da 022, plano 023 aprovado pelo Lukas em 2026-12-11; 03.1-01 em `cd12102`; 03.1-02 a 03.1-06 em 2026-12-11; plano aprovado pelo Lukas em 2026-12-05, P1 a P10 + acréscimo no P2)
+Status: Em execução. CI verde de novo em 2026-12-11 (relatório 020: Mailpit e Chromium no runner). O Lukas autorizou seguir do 03.1-02 ao 03.1-06 sem parar entre planos, fechando na auditoria 022. Auditoria 022 validada em 2026-12-11: correções nos planos 07 a 11 (023). Próximo: 03.1-07
 Escopo desta execução: 03.1-02 a 03.1-06, sequencial, commits locais (push só com pedido do Lukas), parando na auditoria 022. Parar também antes de merge na main, deploy, nuvem ou passo irreversível, e antes da Fase 4 (Q1 a Q12)
 Phase 1.2 mesclada na `main` (PR #1); Fases 2 e 2.1 mescladas pela PR #2 em 2026-12-04
 Last activity: 2026-12-05 — auditoria 019 validada; Phase 3.1 planejada e aprovada
@@ -139,6 +139,6 @@ None yet.
 
 Last session: 2026-12-05T15:36:51.631Z
 Stopped at: Completed 03-07-PLAN.md
-Resume: Fase 3.1 executada (6/6); PARADA na auditoria 022 (Claude-Outputs/022-auditoria-fase3.1.md: A1 ALTA, A2 e A3 MÉDIAS, A4 a A7 BAIXAS, A8 INFO), esperando a validação do Lukas. Nada corrigido a partir da 022. Push dos commits da 3.1 só com pedido. Não começar 03-09 nem Fase 4. Rodar com o Node 24 (`export PATH="$HOME/.nvm/versions/node/v24.23.0/bin:$PATH"`).
+Resume: Fase 3.1, executar 03.1-07 (plano em Claude-Outputs/023-fase3.1-plano-correcoes-022.md), parando ao fim de cada plano (07 a 11) para o Lukas conferir o uso, e nos riscos do 09 (limites locais) e 10 (sessão envelhecida). Commits locais; push só com pedido. Não começar 03-09 nem Fase 4. Rodar com o Node 24 (`export PATH="$HOME/.nvm/versions/node/v24.23.0/bin:$PATH"`).
 Resume notes: execução sequencial sem worktrees (um banco só); portão schema-drift pulado com `GSD_SKIP_SCHEMA_CHECK=true` (DECISOES 2026-12-03); um commit por tarefa com `npm test` verde
 Resume file: None

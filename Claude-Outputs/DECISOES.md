@@ -649,3 +649,23 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - o piso é remedido na nuvem.
   - **Auditoria 022 aguardando validação:** A1 ALTA (teto global acionável com CAPTCHA falso), A2 e A3 MÉDIAS, A4 a A7 BAIXAS, A8
     INFO. Nada corrigido.
+- **Auditoria 022 validada e plano de correções aprovado (2026-12-11, relatório `023`).** Depois da avaliação com pesquisa (OWASP
+  Authentication e Credential Stuffing; docs e código do Supabase Auth), o Lukas aprovou:
+  - **D1 (A1, A2):** desfazer a reserva só quando o Auth responder `captcha_failed` (lista fechada; muda o P4 só para o CAPTCHA).
+    Três testes (unidade, contrato do código com o Auth, ponta a ponta com o segredo que sempre recusa, num passo extra do CI).
+    Se o desfazer falhar, a tentativa continua contada.
+  - **D2 (A1):** teto em dois níveis. No teto (20 000 linhas na última hora), a escada por e-mail continua e só param as linhas
+    de IP. No teto duro (500 000 linhas de e-mail guardadas, a confirmar pela medida do 08), o login segue sem gravar. O login
+    nunca mais dá 503 por causa do teto. Motivo: (a)/(c) seguiam derrubáveis por fazenda de CAPTCHA; a (b) pura tirava a escada
+    por conta, e o limite do próprio Auth vê todo pedido vindo do IP do Worker.
+  - **D3 (A1, A3):** limite por IP em níveis: IPv6 /64 (20/min), /56 (60), /48 (200) e IPv4 /24 (60), em `/entrar`,
+    `/esqueci-a-senha` e `/redefinir-senha`. Camada de atrito (na nuvem conta por data center; proxies residenciais passam).
+  - **D4 (A3):** contador da senha atual na tela + limite por IP + código de reautenticação. O Auth só exige o código para sessão
+    criada há mais de 24 h (fixo no código do Auth), por isso o A3 passou com sessão nova. WAF para `PUT /auth/v1/user` no 03-09.
+  - **D5 (A4):** o primeiro alerta de teto global da hora sai sempre, fora do agrupamento.
+  - **D6 (A5):** troca vinda da recuperação termina com `signOut({ scope: 'global' })` e nova entrada; a troca normal segue com
+    `'others'` (que já existia).
+  - **D7 (A6):** esperar o `svgo`/Astro; `css-what` fica como pendência. **A7:** aceito (o limite por IP segura).
+  - **D8 (novo):** a tela de troca de senha ganha o passo do código de reautenticação (hoje, sessão com mais de 24 h só troca a
+    senha pelo "esqueci a senha").
+  - **Numeração:** 023 plano, 024 relatório, 025 auditoria; o plano da Fase 4 vira 026.
