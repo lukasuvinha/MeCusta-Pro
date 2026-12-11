@@ -205,6 +205,20 @@ describe('e-mail local e recuperação de senha (Fase 3, plano 03-05)', () => {
     expect(r.status).toBe(200);
   });
 
+  // Descompasso config.toml x CI (achado de 2026-12-10): o 03-05 religou o [local_smtp], mas o ci.yml continuou subindo o
+  // Supabase com `-x ...,mailpit,...` (exclusão herdada da Fase 2). Localmente tudo passava; no CI faltava o MAILPIT_URL e os
+  // testes de e-mail caíam. Este teste lê os DOIS arquivos e reprova a combinação "Mailpit ligado aqui, excluído lá".
+  it('se o [local_smtp] está ligado, nenhum `supabase start` do CI exclui o mailpit (-x)', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+    const ligado = /^enabled = true$/m.test(secao('local_smtp'));
+    // Cada `supabase start` do workflow e a lista do `-x` dele (o YAML quebra o comando em duas linhas com `>-`).
+    const starts = [...ci.matchAll(/npx supabase start(?:\s+-x\s+([\w,-]+))?/g)].map((m) => (m[1] ?? '').split(','));
+    expect(starts.length, 'o ci.yml deveria subir o Supabase pelo menos uma vez').toBeGreaterThan(0);
+    if (ligado) {
+      starts.forEach((excluidos, i) => expect(excluidos, `supabase start nº ${i + 1} do ci.yml`).not.toContain('mailpit'));
+    }
+  });
+
   it('site_url e additional_redirect_urls só apontam para o app LOCAL (nada de endereço de nuvem no arquivo versionado)', () => {
     const auth = secao('auth');
     const siteUrl = auth.match(/^site_url = "(.+)"$/m)?.[1] ?? '';

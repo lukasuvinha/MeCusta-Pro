@@ -1,9 +1,14 @@
 # CI: roda a cada push (qualquer branch) e a cada pull request.
 # Três jobs, para o erro aparecer separado na aba Actions:
 #   - seguranca: segredos no histórico (gitleaks), vulnerabilidades (npm audit) e licenças das dependências.
-#   - testes:    sobe o Supabase local no runner, recria o banco e roda pgTAP + Vitest (npm test).
-#   - app:       só começa depois de `testes` ficar verde; sobe o Supabase local, compila o Worker e roda o Playwright
-#                (6 projetos, com login de verdade).
+#   - testes:    sobe o Supabase local no runner (com o Mailpit), instala o Chromium, recria o banco e roda pgTAP + Vitest.
+#   - app:       só começa depois de `testes` ficar verde; sobe o Supabase local (com o Mailpit), compila o Worker e roda
+#                o Playwright (6 projetos, com login de verdade e o e-mail de recuperação de senha).
+#
+# O que cada job sobe tem de acompanhar o que os testes usam (achado de 2026-12-10, DECISOES): o Mailpit voltou a subir
+# porque o [local_smtp] está ligado desde o plano 03-05 (D14: sem e-mail não há recuperação de senha), e o job `testes`
+# instala o Chromium porque o Vitest abre um navegador no teste de XSS na saída (03-07). Dois testes vigiam isso:
+# tests/integracao/configuracao.test.ts (Mailpit x config.toml) e tests/unidade/ci-workflow.test.ts (Chromium x Vitest).
 #
 # Regras de segurança do próprio workflow:
 #   - permissions: contents: read  → o token do workflow só LÊ o repositório. Um PR malicioso não consegue
@@ -89,12 +94,15 @@ jobs:
       - name: Instalar dependências (exatamente as do lock)
         run: npm ci
 
-      # Sobe só o que os testes usam: Postgres, Auth (gotrue), API REST (postgrest) e o gateway (kong).
+      # Sobe só o que os testes usam: Postgres, Auth (gotrue), API REST (postgrest), o gateway (kong) e o Mailpit.
       # Os demais serviços (Studio, Storage, Realtime...) só gastariam tempo baixando imagens.
+      # O Mailpit NÃO pode ficar no `-x`: o [local_smtp] está ligado desde o 03-05 (D14), e os testes de aviso de login,
+      # recuperação de senha, MFA e configuração leem a caixa dele pelo MAILPIT_URL do `supabase status`. Sem ele, o
+      # Auth não manda e-mail, a recuperação responde 503 e a limpeza dos testes falha.
       - name: Subir o Supabase local
         run: >-
           npx supabase start
-          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Recriar o banco (migrations + seed)
         run: npx supabase db reset
@@ -134,12 +142,13 @@ jobs:
         run: npm run build
 
       # O e2e faz login de verdade (plano 03-02): precisa do Supabase local com o banco do seed. Mesmo conjunto mínimo
-      # de serviços do job `testes`. O `.dev.vars` com a URL e a chave `anon` locais é gerado pelo próprio webServer do
-      # Playwright (scripts/gerar-dev-vars.mjs); nenhum segredo do repositório é usado.
+      # de serviços do job `testes`, COM o Mailpit: o tests/e2e/recuperacao.spec.ts pede "Esqueci minha senha" e confere
+      # que o e-mail chegou na caixa do Mailpit (esperarEmailsPara). O `.dev.vars` com a URL e a chave `anon` locais é
+      # gerado pelo próprio webServer do Playwright (scripts/gerar-dev-vars.mjs); nenhum segredo do repositório é usado.
       - name: Subir o Supabase local
         run: >-
           npx supabase start
-          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Recriar o banco (migrations + seed)
         run: npx supabase db reset
