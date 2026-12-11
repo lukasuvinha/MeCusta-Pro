@@ -309,10 +309,14 @@ describe('/esqueci-a-senha: o pedido', () => {
 
   it('rate limit por IP: o 21º POST no mesmo minuto é 429, sem tocar o Auth', async () => {
     const ip = ipNovo();
-    const respostas: number[] = [];
-    for (let i = 0; i < 21; i++) respostas.push((await pedirRecuperacao(`rl-${i}-${randomUUID()}@exemplo.test`, { ip })).status);
-    expect(respostas.slice(0, 20).every((s) => s === 200)).toBe(true);
-    expect(respostas[20]).toBe(429);
+    // Os 21 EM PARALELO: desde o tempo mínimo do F4 (Fase 3.1) cada pedido leva ~1 s, e 21 em sequência (~21 s) cruzavam a
+    // virada da janela de 60 s do limite uma vez em cada 3 rodadas (o contador zera e o 21º passa). Em paralelo, todos caem na
+    // mesma janela; a ordem de chegada não importa, só a contagem.
+    const respostas = await Promise.all(
+      Array.from({ length: 21 }, (_, i) => pedirRecuperacao(`rl-${i}-${randomUUID()}@exemplo.test`, { ip }).then((r) => r.status)),
+    );
+    expect(respostas.filter((s) => s === 200)).toHaveLength(20);
+    expect(respostas.filter((s) => s === 429)).toHaveLength(1);
   });
 });
 
