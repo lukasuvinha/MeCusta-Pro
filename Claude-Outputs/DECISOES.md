@@ -608,3 +608,15 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
     - sem descontar essa linha, uma dona sem falha nenhuma receberia "houve 1 tentativa falha".
   - **Erro do Auth que não é senha errada continua contado** (CAPTCHA recusado, 429, 5xx), como o P4 previa. O envio sem token,
     que nem chega ao Auth, continua sem contar.
+- **03.1-03 (F4, F8 e o alerta do teto global), executado em 2026-12-11:**
+  - **Tempo mínimo:**
+    - piso de 800 ms + jitter de 0 a 200 ms em todo POST de `/entrar` e `/esqueci-a-senha` que não seja login certo;
+    - constante única em `src/lib/seguranca/tempo-minimo.ts`;
+    - o teste fixa o requisito (800) em vez de importar a constante, para que baixar o piso no código reprove;
+    - o piso é remedido na nuvem no 03-09.
+  - **Alertas ao administrador agrupados por hora**, em duas funções em vez de uma (desvio consciente do plano):
+    - `login_alerta_admin_devido` continua respondendo "esta conta merece alerta?";
+    - `login_alerta_admin_agrupar` responde "posso mandar e-mail agora?": no máximo 1 por hora, sob trava global;
+    - o teto global usa só a segunda (não tem conta) e é anotado no máximo 1 vez por hora, para a tabela de eventos não crescer
+      como a do F1;
+    - eventos e envios são apagados depois de 7 dias.
