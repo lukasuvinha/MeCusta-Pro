@@ -92,7 +92,7 @@ select cmp_ok(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace),
   '>=', 1, 'controle: o meta-teste de funções enxerga ao menos uma função em public');
 
--- EXCEÇÃO ÚNICA E NOMEADA (Fase 3, plano 03-03, decisão Q2 do 017): as 11 funções do login (4 do contador de senha, com a reserva do F2, 2 dos avisos no plano 03-05, o agrupamento de alertas do F8 e 3 do contador de código TOTP no 03-06, mais o mfa_pendente do F10) são RPCs
+-- EXCEÇÃO ÚNICA E NOMEADA (Fase 3, plano 03-03, decisão Q2 do 017): as 12 funções do login (5 do contador de senha, com a reserva do F2 e o desfazer do A1 da 022, 2 dos avisos no plano 03-05, o agrupamento de alertas do F8 e 3 do contador de código TOTP no 03-06, mais o mfa_pendente do F10) são RPCs
 -- de propósito, porque o servidor chama antes de existir sessão. A lista é por ASSINATURA EXATA (regprocedure),
 -- não por prefixo de nome: uma função nova `login_qualquer` ou uma sobrecarga com outro parâmetro NÃO herda a
 -- exceção e reprova aqui. Quem confere o que cada uma pode (anon x authenticated) é o 80_tentativa_login.
@@ -100,45 +100,45 @@ select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
-                                              'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
+                                              'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_desfazer_reserva(text,text,bigint,bigint,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
                                               'login_aviso_dona_devido(text,bigint)', 'mfa_situacao()',
                                               'mfa_registrar_falha()', 'mfa_registrar_sucesso()', 'mfa_pendente()')
        and (has_function_privilege('anon', p.oid, 'EXECUTE')
             or has_function_privilege('authenticated', p.oid, 'EXECUTE')) $$,
-  'A8: nenhuma função de public (fora as 11 do login) é executável por anon nem por authenticated (nada mais vira RPC)');
+  'A8: nenhuma função de public (fora as 12 do login) é executável por anon nem por authenticated (nada mais vira RPC)');
 
 select is_empty(
   $$ select p.proname from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prosecdef
        and p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
-                                              'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
+                                              'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_desfazer_reserva(text,text,bigint,bigint,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
                                               'login_aviso_dona_devido(text,bigint)', 'mfa_situacao()',
                                               'mfa_registrar_falha()', 'mfa_registrar_sucesso()', 'mfa_pendente()') $$,
-  'A8: nenhuma função SECURITY DEFINER existe em public, fora as 11 do login (a do registro de correções fica em "interno", plano 02-06)');
+  'A8: nenhuma função SECURITY DEFINER existe em public, fora as 12 do login (a do registro de correções fica em "interno", plano 02-06)');
 
 -- Controle positivo da exceção: sem ele, o teste acima passaria também se a lista de exceção tivesse errado de nome
--- e as 11 funções nem existissem. Aqui as 11 existem, são DEFINER e são as ÚNICAS RPCs de public.
+-- e as 12 funções nem existissem. Aqui as 12 existem, são DEFINER e são as ÚNICAS RPCs de public.
 select is(
   (select array_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef),
-  array['login_alerta_admin_agrupar(text,text)', 'login_alerta_admin_devido(text,text)', 'login_aviso_dona_devido(text,bigint)', 'login_registrar_falha(text,text,text)',
+  array['login_alerta_admin_agrupar(text,text)', 'login_alerta_admin_devido(text,text)', 'login_aviso_dona_devido(text,bigint)', 'login_desfazer_reserva(text,text,bigint,bigint,text)', 'login_registrar_falha(text,text,text)',
         'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_situacao(text,text,text)', 'mfa_pendente()', 'mfa_registrar_falha()', 'mfa_registrar_sucesso()',
         'mfa_situacao()'],
-  'controle: as únicas SECURITY DEFINER de public são as 11 do login (4 do contador de senha, 3 dos avisos, 3 do contador de código TOTP e o mfa_pendente do F10)');
+  'controle: as únicas SECURITY DEFINER de public são as 12 do login (5 do contador de senha, 3 dos avisos, 3 do contador de código TOTP e o mfa_pendente do F10)');
 
 -- SECURITY DEFINER roda com os poderes do DONO da função, não de quem chama: se o search_path
 -- não for fixo, quem chama pode plantar um objeto homônimo e sequestrar a função. Escopo:
 -- funções DONAS de `postgres` (o papel das migrations, ou seja, as do projeto, em qualquer
 -- schema). As camadas gerenciadas pelo Supabase (vault, pgbouncer, supabase_functions...)
 -- têm donos próprios e não são nossas.
--- Toda SECURITY DEFINER do projeto tem search_path fixo, SEM exceção. EXECUTE da API: nenhuma, salvo as 11 funções
+-- Toda SECURITY DEFINER do projeto tem search_path fixo, SEM exceção. EXECUTE da API: nenhuma, salvo as 12 funções
 -- nomeadas do contador de login (mesma lista exata de cima).
 select is_empty(
   $$ select n.nspname || '.' || p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where p.prosecdef and pg_get_userbyid(p.proowner) = 'postgres'
        and (not coalesce(array_to_string(p.proconfig, ',') like '%search_path=%', false)
             or (p.oid::regprocedure::text not in ('login_situacao(text,text,text)', 'login_registrar_falha(text,text,text)',
-                                                  'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
+                                                  'login_registrar_sucesso(text,text,bigint)', 'login_reservar_tentativa(text,text,text)', 'login_desfazer_reserva(text,text,bigint,bigint,text)', 'login_alerta_admin_devido(text,text)', 'login_alerta_admin_agrupar(text,text)',
                                                   'login_aviso_dona_devido(text,bigint)', 'mfa_situacao()',
                                                   'mfa_registrar_falha()', 'mfa_registrar_sucesso()', 'mfa_pendente()',
                                                   'interno.aal_exigido()')
@@ -147,7 +147,7 @@ select is_empty(
             -- 2ª EXCEÇÃO NOMEADA (plano 03-06, MFA): `interno.aal_exigido()` é executada pelas policies *_exige_aal2 com os
             -- direitos de `authenticated`, então authenticated PRECISA do EXECUTE. Mas só ele: o visitante (anon) não.
             or (p.oid::regprocedure::text = 'interno.aal_exigido()' and has_function_privilege('anon', p.oid, 'EXECUTE'))) $$,
-  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 11 do login e a interno.aal_exigido() (só authenticated)');
+  'A8: toda SECURITY DEFINER do projeto (qualquer schema) tem search_path fixo e nenhum EXECUTE da API, fora as 12 do login e a interno.aal_exigido() (só authenticated)');
 
 -- Controle positivo da 2ª exceção: ela existe, é DEFINER, tem search_path fixo e é executável SÓ por authenticated.
 select ok((select p.prosecdef and array_to_string(p.proconfig, ',') like '%search_path=%'

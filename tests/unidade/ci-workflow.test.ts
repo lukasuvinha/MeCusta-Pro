@@ -32,4 +32,14 @@ describe('ci.yml: o que a suíte precisa está instalado no job que a roda', () 
       expect(posInstala, `job ${nome}: o Chromium precisa ser instalado ANTES do Vitest`).toBeLessThan(texto.search(vitest));
     }
   });
+
+  it('o job testes roda o teste "CAPTCHA recusado" DEPOIS da suíte, com o Auth reiniciado no segredo que sempre falha (A1 da 022)', () => {
+    const testes = jobs().get('testes') ?? '';
+    const passo = testes.slice(testes.indexOf('- name: CAPTCHA recusado não conta'));
+    expect(testes.indexOf('- name: CAPTCHA recusado não conta'), 'falta o passo do CAPTCHA recusado').toBeGreaterThan(testes.search(/npm run test:cobertura/));
+    // o segredo "sempre falha" da Cloudflare começa com 2x; o "sempre passa", com 1x
+    expect(passo).toMatch(/TURNSTILE_SECRET_AUTH: 2x0{31}AA/);
+    expect(passo.indexOf('npx supabase stop')).toBeLessThan(passo.indexOf('npx supabase start'));
+    expect(passo.indexOf('npx supabase start')).toBeLessThan(passo.indexOf('vitest.captcha-recusado.config.ts'));
+  });
 });

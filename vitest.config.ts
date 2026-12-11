@@ -9,7 +9,9 @@ export default defineConfig({
           name: 'padrao',
           include: ['tests/**/*.test.ts'],
           // O teste de XSS na saída roda no projeto "astro" (precisa compilar .astro); aqui ele ficaria sem o plugin.
-          exclude: ['**/node_modules/**', 'tests/integracao/xss-saida.test.ts'],
+          // `tests/captcha-recusado/` só vale com o Auth no segredo que SEMPRE RECUSA o CAPTCHA (A1/A2 da 022): roda em
+          // `npm run test:captcha-recusado` e num passo próprio do CI (vitest.captcha-recusado.config.ts), nunca aqui.
+          exclude: ['**/node_modules/**', 'tests/integracao/xss-saida.test.ts', 'tests/captcha-recusado/**'],
           // Os testes de integração falam com o MESMO banco local: rodar arquivos em paralelo poderia
           // misturar dados entre eles. Um arquivo por vez; dentro do arquivo, ordem declarada.
           fileParallelism: false,

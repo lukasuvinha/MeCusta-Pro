@@ -42,6 +42,8 @@ import {
   consultarSituacao,
   registrarSucesso,
   reservarTentativa,
+  desfazerReserva,
+  deveDesfazerReserva,
   textoDaEspera,
 } from '../lib/seguranca/protecao-login';
 import { comTempoMinimo } from '../lib/seguranca/tempo-minimo';
@@ -252,11 +254,15 @@ if (!configurado) {
               // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
               return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
             }
-            // Daqui para baixo a tentativa já está contada (reserva). Erro que não é de senha (CAPTCHA recusado, limite
-            // do Auth, Auth fora) também conta: é a escolha conservadora do P4 (Fase 3.1).
+            // Daqui para baixo a tentativa já está contada (reserva). Erro que não é de senha (limite do Auth, Auth fora)
+            // também conta: é a escolha conservadora do P4 (Fase 3.1). A exceção é o CAPTCHA recusado (A1 da 022), desfeito.
             const status = error.status ?? 0;
-            if (error.code === 'captcha_failed') {
+            if (deveDesfazerReserva(error)) {
               // Token vencido, já usado ou recusado pela Cloudflare. Página nova = widget novo.
+              // A1/A2 da 022 (D1): CAPTCHA recusado NÃO conta. A senha nem foi conferida; contar deixaria um token falso
+              // encher o teto global e travar contas. Se o desfazer falhar, a tentativa fica contada (o lado seguro).
+              const apagadas = await desfazerReserva(anonimo, hashEmail, hashIp, { reserva: reserva.reserva, reservaEmail: reserva.reservaEmail }, PROVA);
+              if (apagadas === null) console.error('entrar: login_desfazer_reserva falhou (a tentativa com CAPTCHA recusado ficou contada).');
               desafio = reserva.desafio;
               responder(400, MENSAGENS.verificacao);
             } else if (status === 429) {

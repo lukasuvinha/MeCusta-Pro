@@ -33,6 +33,7 @@
 - **Toda a suíte: `npm test`** (pgTAP + Vitest) · cobertura: `npm run test:cobertura` · licenças: `npm run licencas`
 - Front: `npm run dev -- --host` (para testar no celular pela LAN; o `predev` gera o `.dev.vars` a partir do Supabase local, que precisa estar no ar)
 - e2e (a partir da Fase 3): `npm run e2e` (Playwright, 6 projetos: 390/768/1366 px x claro/escuro; compila e sobe o `astro preview`). Na 1ª vez: `npx playwright install chromium` (sem `--with-deps`, que pede sudo)
+- Teste "CAPTCHA recusado não conta" (A1/A2 da 022, só local): `TURNSTILE_SECRET_RECUSA=<segredo de teste que sempre falha> npm run test:captcha-recusado` (reinicia o Auth com esse segredo, roda `tests/captcha-recusado/` e volta ao normal; fora do `npm test`, o CI tem passo próprio)
 - Build: `npm run build`
 - Audit de dependências: `npm audit`
 - **Acesso ao Supabase local de outro PC: só por túnel SSH.** As portas 54320–54329 ficam fechadas para a
@@ -296,8 +297,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
   assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
   local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
-- **As 6 RPCs `login_*` (mais as 4 `mfa_*`, só `authenticated`: 3 do 03-06 e o `mfa_pendente` da Fase 3.1) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
-  contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`; Fase 3.1: `login_reservar_tentativa`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
+- **As 7 RPCs `login_*` (mais as 4 `mfa_*`, só `authenticated`: 3 do 03-06 e o `mfa_pendente` da Fase 3.1) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
+  contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`; Fase 3.1: `login_reservar_tentativa` e `login_desfazer_reserva`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
   em **HMAC** chegam ao banco.
   **Prova de origem (Fase 3.1, F1 da 019):** as 3 que o `anon` executa (`login_situacao`, `login_registrar_falha`,
@@ -316,7 +317,10 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `login_registrar_sucesso(email, ip, reserva)` apaga a linha de IP da reserva (só com o hash do IP certo e reserva < 5 min) e
   `login_aviso_dona_devido(email, reserva_email)` não conta a reserva do próprio login. `login_registrar_falha` segue existindo só para
   testes que sobem a escada até o alerta (a reserva não passa da 6ª sem esperar). Concorrência só se prova fora do pgTAP:
-  `tests/integracao/corrida-login.test.ts` (40 em paralelo). **E-mail só ASCII (F3):** `chaveDoEmail` aceita `^[A-Za-z0-9._+@-]{3,254}$`;
+  `tests/integracao/corrida-login.test.ts` (40 em paralelo). **CAPTCHA recusado não conta (Fase 3.1, A1/A2 da 022):** quando o Auth responde `captcha_failed`
+  (LISTA FECHADA `deveDesfazerReserva`, em `protecao-login.ts`; nenhum outro erro), o Worker chama `login_desfazer_reserva` (prova +
+  id + hash de cada linha + menos de 5 min), que apaga a reserva. Desfazer que falha = tentativa contada (lado seguro). Contrato do código
+  em `auth-direto.test.ts`; ponta a ponta em `tests/captcha-recusado/` (fora do `npm test`, ver Comandos). **E-mail só ASCII (F3):** `chaveDoEmail` aceita `^[A-Za-z0-9._+@-]{3,254}$`;
   o resto cai no balde `email:invalido`, que conta falha e NUNCA vai ao Auth (resposta de senha errada; no `/esqueci-a-senha`, a de
   sempre). O GET da tela usa `hashSemEmail`, nunca o balde. Contas com e-mail fora de ASCII não conseguem entrar (DECISOES).
 - **Avisos de tentativa de login (Fase 3, 03-05, opção B do Lukas):** NENHUMA função que o servidor chama com a chave `anon` (pública) pode

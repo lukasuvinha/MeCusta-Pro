@@ -71,6 +71,34 @@ export async function reservarTentativa(supabase: SupabaseClient, hashEmail: str
 }
 
 /** Resultado de gravar uma falha: gravou, o banco está no TETO GLOBAL (F1: 20 000 linhas na última hora) ou outra falha. */
+/**
+ * A1/A2 da auditoria 022 (Fase 3.1, plano 07): quais erros do Auth DESFAZEM a reserva. LISTA FECHADA com um item só.
+ * O CAPTCHA recusado não é palpite de senha (a senha nem foi conferida), então não deve contar: senão um token falso
+ * enchia o teto global e travava contas sem resolver CAPTCHA nenhum. Qualquer outro erro (senha errada, limite do Auth,
+ * Auth fora, código desconhecido) continua contando, como manda o P4. Um erro de senha aqui dentro apagaria a escada de
+ * espera em silêncio: por isso a comparação é exata, e o teste de unidade enumera os vizinhos.
+ */
+const ERROS_QUE_DESFAZEM_A_RESERVA: readonly string[] = ['captcha_failed'];
+
+export function deveDesfazerReserva(erro: { code?: string; status?: number }): boolean {
+  return typeof erro.code === 'string' && ERROS_QUE_DESFAZEM_A_RESERVA.includes(erro.code);
+}
+
+/**
+ * `login_desfazer_reserva`: apaga as linhas daquela reserva (id + hash certos, menos de 5 min). Devolve quantas linhas
+ * apagou (0 a 2) ou null em qualquer problema. Null não muda a resposta à pessoa: a tentativa só continua contada, que é
+ * o lado seguro (quem chama registra no log).
+ */
+export async function desfazerReserva(
+  supabase: SupabaseClient, hashEmail: string, hashIp: string, ids: { reserva: number | null; reservaEmail: number }, prova: string,
+): Promise<number | null> {
+  const { data, error } = await supabase.rpc('login_desfazer_reserva', {
+    p_email_hash: hashEmail, p_ip_hash: hashIp, p_reserva: ids.reserva, p_reserva_email: ids.reservaEmail, p_prova: prova,
+  });
+  if (error) return null;
+  return typeof data === 'number' && Number.isInteger(data) && data >= 0 && data <= 2 ? data : null;
+}
+
 export type ResultadoDaFalha = 'ok' | 'teto' | 'falha';
 
 /**

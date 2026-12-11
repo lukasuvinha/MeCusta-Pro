@@ -15,6 +15,7 @@
 // `supabase start`). O token abaixo é um texto de exemplo, não uma credencial.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deveDesfazerReserva } from '../../src/lib/seguranca/protecao-login';
 import { TOKEN_CAPTCHA_DE_TESTE, ambienteLocal, clienteAdmin, clienteAnon, limpar, loginDeTeste } from './ambiente';
 
 const admin = clienteAdmin();
@@ -82,12 +83,18 @@ describe('login direto na API do Auth (caso de ataque novo da Fase 3)', () => {
     });
     expect(r.status).toBe(400);
     expect(r.json.error_code).toBe('invalid_credentials');
+    // e senha errada NUNCA desfaz a reserva (a escada de espera depende disso)
+    expect(deveDesfazerReserva({ code: r.json.error_code, status: r.status })).toBe(false);
   });
 
   it('pelo supabase-js: signInWithPassword sem captchaToken é recusado e com captchaToken entra', async () => {
     const sem = await clienteAnon().auth.signInWithPassword({ email, password: senha });
     expect(sem.data.session).toBeNull();
     expect(sem.error?.code).toBe('captcha_failed');
+    // CONTRATO (A1/A2 da 022, plano 07): o erro REAL que o Auth devolve para CAPTCHA recusado precisa cair na lista fechada
+    // do Worker. Se uma versão nova do Auth renomear o código, o desfazer pararia em silêncio (tokens falsos voltariam a
+    // contar); este teste fica vermelho antes disso.
+    expect(deveDesfazerReserva(sem.error ?? {})).toBe(true);
 
     const com = await loginDeTeste(clienteAnon(), email, senha);
     expect(com.error).toBeNull();

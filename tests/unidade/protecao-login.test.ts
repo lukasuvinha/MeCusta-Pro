@@ -8,6 +8,8 @@ import {
   avisoDonaDevido,
   consultarSituacao,
   consultarSituacaoMfa,
+  desfazerReserva,
+  deveDesfazerReserva,
   registrarFalha,
   registrarFalhaMfa,
   registrarSucesso,
@@ -141,6 +143,47 @@ describe('reservarTentativa', () => {
     expect(await com({ code: '54000', message: 'teto global' })).toEqual({ tipo: 'teto' });
     expect(await com({ code: '54000', message: 'outra' })).toEqual({ tipo: 'falha' });
     expect(await com({ code: '42501', message: 'origem não comprovada' })).toEqual({ tipo: 'falha' });
+  });
+});
+
+describe('deveDesfazerReserva (A1/A2 da 022, Fase 3.1 plano 07)', () => {
+  // LISTA FECHADA: só o CAPTCHA recusado desfaz a reserva. Se um erro de SENHA desfizesse, a escada de espera sumiria em
+  // silêncio e a força bruta voltaria. Por isso o teste enumera os vizinhos perigosos, um a um.
+  it('true só para captcha_failed', () => {
+    expect(deveDesfazerReserva({ code: 'captcha_failed', status: 400 })).toBe(true);
+  });
+
+  it('false para senha errada, limites, Auth fora e qualquer código desconhecido', () => {
+    for (const erro of [
+      { code: 'invalid_credentials', status: 400 },
+      { code: 'over_request_rate_limit', status: 429 },
+      { code: 'unexpected_failure', status: 500 },
+      { code: 'email_not_confirmed', status: 400 },
+      { code: 'CAPTCHA_FAILED', status: 400 }, // caixa diferente não é o mesmo código
+      { code: 'captcha_failed ', status: 400 },
+      { code: '', status: 400 },
+      { code: undefined, status: 400 },
+      { status: 0 },
+    ]) {
+      expect(deveDesfazerReserva(erro), JSON.stringify(erro)).toBe(false);
+    }
+  });
+});
+
+describe('desfazerReserva', () => {
+  it('manda os 2 hashes, os 2 ids e a prova; devolve quantas linhas apagou', async () => {
+    const { cliente, chamadas } = clienteQueResponde({ data: 2, error: null });
+    expect(await desfazerReserva(cliente, HASH, 'c'.repeat(64), { reserva: 41, reservaEmail: 40 }, PROVA)).toBe(2);
+    expect(chamadas).toEqual([{ nome: 'login_desfazer_reserva', args: {
+      p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_reserva: 41, p_reserva_email: 40, p_prova: PROVA,
+    } }]);
+  });
+
+  it('erro ou resposta estranha é null (a tentativa continua contada: o lado seguro)', async () => {
+    expect(await desfazerReserva(clienteQueResponde({ data: null, error: { code: '42501' } }).cliente, HASH, HASH, { reserva: 1, reservaEmail: 2 }, PROVA)).toBeNull();
+    for (const data of [null, '2', -1, 3, Number.NaN, {}]) {
+      expect(await desfazerReserva(clienteQueResponde({ data, error: null }).cliente, HASH, HASH, { reserva: 1, reservaEmail: 2 }, PROVA), String(data)).toBeNull();
+    }
   });
 });
 

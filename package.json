@@ -20,6 +20,7 @@
     "licencas": "node scripts/verificar-licencas.mjs",
     "test": "npm run db:test && npm run test:js",
     "test:js": "vitest run",
+    "test:captcha-recusado": "bash scripts/testar-captcha-recusado.sh",
     "test:cobertura": "vitest run --coverage",
     "tokens": "node scripts/gerar-tokens.mjs",
     "e2e": "playwright test --trace off"
