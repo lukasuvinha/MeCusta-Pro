@@ -203,7 +203,7 @@ Plans:
 **Depends on**: Phase 3 até o 03-08 (executa antes do 03-09)
 **Requirements**: AUTH-01, AUTH-03, AUTH-04, AUTH-05, AUTH-08
 **Success Criteria**: cada comando de reprodução da 019 para esses achados vira teste, fica vermelho antes e verde depois, com mutação; auditoria 022 sem achado novo aberto sem decisão do Lukas
-**Plans**: 6/11 plans executed (07 a 11: correções da 022, plano `Claude-Outputs/023-...` aprovado em 2026-12-11) — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
+**Plans**: 7/11 plans executed (07 a 11: correções da 022, plano `Claude-Outputs/023-...` aprovado em 2026-12-11) — plano aprovado pelo Lukas em 2026-12-05 (`03.1-CONTEXT.md`, P1 a P10)
 
 Plans:
 - [x] 03.1-01-PLAN.md — registro das decisões; F1: prova de origem no Vault + teto global de linhas
@@ -212,7 +212,7 @@ Plans:
 - [x] 03.1-04-PLAN.md — F10: `mfa_pendente()` no lugar da dica do cookie
 - [x] 03.1-05-PLAN.md — F12: senhas proibidas e vazadas; F13: senha atual na troca
 - [x] 03.1-06-PLAN.md — [BLOCKING] verificação, relatório 021 e auditoria de atacante 022
-- [ ] 03.1-07 — A1/A2 da 022: desfazer a reserva no `captcha_failed` (plano no `023`)
+- [x] 03.1-07 — A1/A2 da 022: desfazer a reserva no `captcha_failed` (plano no `023`)
 - [ ] 03.1-08 — A1/A4: teto em dois níveis (login nunca 503 pelo teto) e alerta de teto sempre
 - [ ] 03.1-09 — A1/A3: limite por IP em níveis (/64, /56, /48, IPv4 /24) nas 3 rotas
 - [ ] 03.1-10 — A3/A5/D8: contador da senha atual, código de reautenticação (sessão > 24 h), signOut global na recuperação
@@ -304,7 +304,7 @@ Phases execute in numeric order: 0 → 1 → 1.2 → 2 → 2.1 → 3 (até o 03-
 | 2. Multi-confeitaria e segurança | 9/9 | Complete    | 2026-12-03 |
 | 2.1. Correções da auditoria 010 (INSERTED) | 4/4 | Complete    | 2026-12-04 |
 | 3. Esqueleto do app + 1º deploy | 8/9 | In Progress | - |
-| 3.1. Correções da auditoria 019 (INSERTED) | 6/11 | In Progress | - |
+| 3.1. Correções da auditoria 019 (INSERTED) | 7/11 | In Progress | - |
 | 3.2. Passkey opcional (INSERTED) | 0/TBD | Not started | - |
 | 4. Cadastros | 0/TBD | Not started | - |
 | 5. Custos e precificação | 0/TBD | Not started | - |
