@@ -284,8 +284,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   proíbe. O Auth guarda o template em cache: mudou `supabase/templates/*.html`, `stop && start`. O nome do produto está no template e no
   assunto do `config.toml` (o Auth não lê `marca.ts`); o mesmo teste confere os dois contra a marca. `token_verifications = 300` só no
   local (o app é um IP só para o Auth); `email_sent` do `config.toml` não vale no local (o CLI põe um valor enorme sem SMTP próprio).
-- **As 5 RPCs `login_*` (mais as 3 `mfa_*` do 03-06, só `authenticated`) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
-  contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
+- **As 6 RPCs `login_*` (mais as 3 `mfa_*` do 03-06, só `authenticated`) são a ÚNICA exceção à regra "nada SECURITY DEFINER nem executável por anon em `public`"** (Fase 3, 03-03 e 03-05: 3 do
+  contador e 2 dos avisos, `login_alerta_admin_devido` e `login_aviso_dona_devido`; Fase 3.1: `login_reservar_tentativa`): o servidor as chama antes de existir sessão. A exceção nos meta-testes do `71` é por **assinatura exata** (`regprocedure`), não por
   prefixo: função nova `login_*` reprova até entrar na lista de propósito. A tabela fica em `interno` (fora da API); só e-mail e IP
   em **HMAC** chegam ao banco.
   **Prova de origem (Fase 3.1, F1 da 019):** as 3 que o `anon` executa (`login_situacao`, `login_registrar_falha`,
@@ -299,6 +299,14 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   prova; na nuvem o MESMO valor vai ao secret do Worker e ao Vault (03-09). Teste de ataque de RPC confere a **mensagem** do erro: "permission denied for function" (falta
   de EXECUTE) e "sessão exigida" (a própria função) têm o mesmo 42501/401. O Vitest não consegue apagar `interno` (a API não o
   expõe): hashes aleatórios por execução, e as linhas somem pela limpeza (IP em 1 h, e-mail em 24 h, desde a Fase 3.1) ou no `db reset`.
+  **Reserva (Fase 3.1, F2 da 019):** o `/entrar` não consulta-e-depois-grava; chama `login_reservar_tentativa` (prova + trava
+  `pg_advisory_xact_lock` por hash do e-mail) ANTES do Auth, que já anota a tentativa ou devolve a espera sem gravar. No login certo,
+  `login_registrar_sucesso(email, ip, reserva)` apaga a linha de IP da reserva (só com o hash do IP certo e reserva < 5 min) e
+  `login_aviso_dona_devido(email, reserva_email)` não conta a reserva do próprio login. `login_registrar_falha` segue existindo só para
+  testes que sobem a escada até o alerta (a reserva não passa da 6ª sem esperar). Concorrência só se prova fora do pgTAP:
+  `tests/integracao/corrida-login.test.ts` (40 em paralelo). **E-mail só ASCII (F3):** `chaveDoEmail` aceita `^[A-Za-z0-9._+@-]{3,254}$`;
+  o resto cai no balde `email:invalido`, que conta falha e NUNCA vai ao Auth (resposta de senha errada; no `/esqueci-a-senha`, a de
+  sempre). O GET da tela usa `hashSemEmail`, nunca o balde. Contas com e-mail fora de ASCII não conseguem entrar (DECISOES).
 - **Avisos de tentativa de login (Fase 3, 03-05, opção B do Lukas):** NENHUMA função que o servidor chama com a chave `anon` (pública) pode
   responder "esta conta existe?", porque qualquer visitante a chamaria também (oráculo de enumeração). Por isso o aviso à dona sai só
   depois de um login CERTO (`login_aviso_dona_devido`, antes de `registrarSucesso`) e o alerta de "conta no teto" (11 falhas na última

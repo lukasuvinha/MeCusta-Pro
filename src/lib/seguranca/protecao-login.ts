@@ -37,13 +37,45 @@ export async function consultarSituacao(supabase: SupabaseClient, hashEmail: str
   return { desafio, esperaSegundos: espera };
 }
 
+/**
+ * Resposta da reserva (F2 da 019, Fase 3.1): `permitida` traz o id da reserva para o login certo apagar a linha de IP
+ * dela; `espera` traz os segundos que faltam (nada foi gravado); `teto` é o teto global (F1: 20 000 linhas na última hora);
+ * `falha` é qualquer outro problema (banco fora, formato inesperado).
+ */
+export type Reserva =
+  | { tipo: 'permitida'; desafio: boolean; reserva: number; reservaEmail: number }
+  | { tipo: 'espera'; desafio: boolean; esperaSegundos: number }
+  | { tipo: 'teto' }
+  | { tipo: 'falha' };
+
+/**
+ * `login_reservar_tentativa`: confere a situação E anota a tentativa numa operação só, sob uma trava por e-mail no banco,
+ * ANTES de chamar o Auth. Antes eram duas idas (consultar e, depois do Auth, gravar a falha), e 40 requisições
+ * simultâneas passavam todas pela consulta antes de qualquer gravação (corrida do F2). O teto global volta como erro
+ * próprio (54000 + mensagem fixa "teto global"): os dois campos precisam bater, para outro 54000 não ser lido como teto.
+ */
+export async function reservarTentativa(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<Reserva> {
+  const { data, error } = await supabase.rpc('login_reservar_tentativa', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
+  if (error) return error.code === '54000' && error.message === 'teto global' ? { tipo: 'teto' } : { tipo: 'falha' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { tipo: 'falha' };
+  const { permitido, desafio, espera_segundos: espera, reserva, reserva_email: reservaEmail } = data as Record<string, unknown>;
+  if (typeof desafio !== 'boolean') return { tipo: 'falha' };
+  const idValido = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+  if (permitido === true && idValido(reserva) && idValido(reservaEmail)) {
+    return { tipo: 'permitida', desafio, reserva, reservaEmail };
+  }
+  if (permitido === false && typeof espera === 'number' && Number.isFinite(espera) && espera > 0) {
+    return { tipo: 'espera', desafio, esperaSegundos: espera };
+  }
+  return { tipo: 'falha' };
+}
+
 /** Resultado de gravar uma falha: gravou, o banco está no TETO GLOBAL (F1: 20 000 linhas na última hora) ou outra falha. */
 export type ResultadoDaFalha = 'ok' | 'teto' | 'falha';
 
 /**
- * `login_registrar_falha`: soma 1 ao e-mail e ao IP. Chamada ANTES de responder (senão a rajada passa na frente).
- * O teto global volta como erro próprio (54000, mensagem fixa "teto global"): quem chama responde 503 e avisa o
- * administrador. Os dois campos precisam bater, para que outro erro qualquer com 54000 não seja lido como teto.
+ * `login_registrar_falha`: soma 1 ao e-mail e ao IP. Desde a Fase 3.1 (F2) o /entrar usa `reservarTentativa`; esta fica para
+ * quem precisa só anotar uma falha (testes que sobem a escada até o alerta do administrador).
  */
 export async function registrarFalha(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<ResultadoDaFalha> {
   const { error } = await supabase.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
@@ -51,9 +83,16 @@ export async function registrarFalha(supabase: SupabaseClient, hashEmail: string
   return error.code === '54000' && error.message === 'teto global' ? 'teto' : 'falha';
 }
 
-/** `login_registrar_sucesso`: zera o contador do e-mail. Exige sessão: use o cliente que ACABOU de fazer login. */
-export async function registrarSucesso(supabase: SupabaseClient, hashEmail: string): Promise<boolean> {
-  const { error } = await supabase.rpc('login_registrar_sucesso', { p_email_hash: hashEmail });
+/**
+ * `login_registrar_sucesso`: zera o contador do e-mail. Exige sessão: use o cliente que ACABOU de fazer login.
+ * Com `reserva` (o /entrar), apaga também a linha de IP DAQUELA reserva: um login certo não alimenta o contador do IP. O
+ * banco só apaga se o hash do IP bater e a reserva tiver menos de 5 min (ids são sequenciais; sem o hash, chutar não serve).
+ */
+export async function registrarSucesso(supabase: SupabaseClient, hashEmail: string, reserva?: { hashIp: string; id: number }): Promise<boolean> {
+  const { error } = await supabase.rpc('login_registrar_sucesso', {
+    p_email_hash: hashEmail,
+    ...(reserva ? { p_ip_hash: reserva.hashIp, p_reserva: reserva.id } : {}),
+  });
   return !error;
 }
 
@@ -70,10 +109,14 @@ export async function alertaAdminDevido(supabase: SupabaseClient, hashEmail: str
 /**
  * `login_aviso_dona_devido` (plano 03-05): quantas falhas houve nas últimas 24 h, UMA vez por e-mail e por 24 h (0 nas
  * outras). Exige a sessão que ACABOU de nascer (cliente da requisição) e deve ser chamada ANTES de `registrarSucesso`,
- * que apaga as falhas. Qualquer resposta que não seja um inteiro maior que zero vira 0 (não avisa).
+ * que apaga as falhas. `reservaEmail` (Fase 3.1, F2): a linha de e-mail da reserva DESTE login, que não é falha e fica
+ * fora da conta. Qualquer resposta que não seja um inteiro maior que zero vira 0 (não avisa).
  */
-export async function avisoDonaDevido(supabase: SupabaseClient, hashEmail: string): Promise<number> {
-  const { data, error } = await supabase.rpc('login_aviso_dona_devido', { p_email_hash: hashEmail });
+export async function avisoDonaDevido(supabase: SupabaseClient, hashEmail: string, reservaEmail?: number): Promise<number> {
+  const { data, error } = await supabase.rpc('login_aviso_dona_devido', {
+    p_email_hash: hashEmail,
+    ...(reservaEmail === undefined ? {} : { p_reserva_email: reservaEmail }),
+  });
   return !error && typeof data === 'number' && Number.isInteger(data) && data > 0 ? data : 0;
 }
 

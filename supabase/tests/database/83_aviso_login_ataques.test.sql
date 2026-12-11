@@ -106,13 +106,13 @@ select is((select count(*)::int from interno.aviso_login), 1, 'nenhuma chamada r
 -- ---------------- 4) enumeração: nada aqui consulta a existência de contas ----------------
 select is_empty(
   $$ select p.proname from pg_proc p
-     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text)'::regprocedure)
+     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text,bigint)'::regprocedure)
        and (pg_get_functiondef(p.oid) ilike '%auth.users%' or pg_get_functiondef(p.oid) ilike '%auth.identities%') $$,
   'enumeração: nenhuma das 2 funções lê auth.users nem auth.identities (não dizem se uma conta existe)');
 select is((select pronargs::int from pg_proc where oid = 'public.login_alerta_admin_devido(text,text)'::regprocedure), 2,
   'enumeração: o alerta ao admin recebe o hash e a prova do Worker (F1); não há como passar e-mail em texto');
-select is((select pronargs::int from pg_proc where oid = 'public.login_aviso_dona_devido(text)'::regprocedure), 1,
-  'enumeração: o aviso à dona também recebe só o hash');
+select is((select pronargs::int from pg_proc where oid = 'public.login_aviso_dona_devido(text,bigint)'::regprocedure), 2,
+  'enumeração: o aviso à dona recebe só o hash e o id da reserva deste login (F2, Fase 3.1); nada de e-mail em texto');
 
 -- Um atacante que não conhece o hash de um e-mail real não consegue fazer o alerta dele disparar: hash aleatório sem falhas
 -- registradas devolve false e NÃO grava nada. (Quem consegue 11 falhas para um hash inventado só gera alerta para esse hash.)

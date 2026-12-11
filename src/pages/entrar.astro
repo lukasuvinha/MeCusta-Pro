@@ -6,11 +6,15 @@
 // Proteção de login (Fase 3, plano 03-04, achado B2). Ordem do POST, de propósito:
 //   1. rate limit do Worker por IP (estourou: 429, nem toca o banco);
 //   2. lê o formulário e confere tamanhos (nada de hashear texto gigante);
-//   3. consulta o contador no banco (`login_situacao`, só com hashes HMAC de e-mail e IP): se há ESPERA, responde 429
-//      sem chamar o Auth, e a conta não sobe sozinha enquanto a dona espera;
-//   4. exige o token do CAPTCHA (sem token: recusa sem chamar o Auth e sem contar como erro de senha);
-//   5. chama o Auth (que confere o token com a Cloudflare e a senha);
-//   6. falha de senha: REGISTRA a falha no banco ANTES de responder; sucesso: zera o contador do e-mail.
+//   3. exige o token do CAPTCHA (sem token: recusa sem chamar o Auth e sem contar como erro de senha; se a conta está em
+//      espera, a resposta é a da espera);
+//   4. RESERVA a tentativa no banco (`login_reservar_tentativa`, só com hashes HMAC de e-mail e IP), ANTES do Auth e sob
+//      uma trava por e-mail (Fase 3.1, F2 da 019): se há ESPERA, responde 429 sem chamar o Auth e sem gravar; se não, a
+//      tentativa já fica anotada. Antes eram duas idas (consultar e, depois do Auth, gravar), e uma rajada simultânea
+//      passava inteira entre as duas;
+//   5. e-mail fora de ASCII (F3 da 019: "İ" e afins) NÃO vai ao Auth: conta no balde único e responde como senha errada;
+//   6. chama o Auth (que confere o token com a Cloudflare e a senha);
+//   7. sucesso: zera o contador do e-mail e apaga a linha de IP desta reserva; erro: a tentativa já está contada.
 // Avisos (plano 03-05, opção B do Lukas, 2026-12-05). Dois e-mails, e NENHUM muda a resposta que o visitante vê:
 //   - ALERTA AO ADMINISTRADOR: sempre que a resposta é "espera" (conta no teto), `responderComEspera` pergunta ao banco se o
 //     alerta está devido (no máximo 1 por e-mail e por 24 h) e manda para o endereço FIXO de ADMIN_ALERT_EMAIL, com a conta
@@ -29,14 +33,14 @@ import Base from '../layouts/Base.astro';
 import { marca } from '../config/marca';
 import { mascararEmail, mensagemAlertaAdmin, mensagemAvisoDona, tentarEnviar } from '../lib/email/aviso-login';
 import { enviadorDoAmbiente } from '../lib/email/enviar';
-import { hashDoEmail, hashDoIp } from '../lib/seguranca/hash';
+import { emailAceito, hashDoEmail, hashDoIp, hashSemEmail } from '../lib/seguranca/hash';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
 import {
   alertaAdminDevido,
   avisoDonaDevido,
   consultarSituacao,
-  registrarFalha,
   registrarSucesso,
+  reservarTentativa,
   textoDaEspera,
 } from '../lib/seguranca/protecao-login';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
@@ -152,64 +156,87 @@ if (!configurado) {
       } else {
         const anonimo = criarClienteAnonimo();
         const hashEmail = await hashDoEmail(SEGREDO, email);
-        // 3. contador no banco
-        const situacao = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
-        if (!situacao) {
-          responder(503, MENSAGENS.indisponivel);
-        } else if (situacao.esperaSegundos > 0) {
-          // Em espera: NÃO chama o Auth (nem para uma senha certa) e NÃO soma falha (a conta não sobe sozinha).
-          desafio = situacao.desafio;
-          await responderComEspera(429, situacao.esperaSegundos, anonimo, hashEmail, email);
-        } else if (!tokenDeCaptchaValido(captchaToken)) {
-          // 4. sem token (widget ainda não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth.
-          desafio = situacao.desafio;
-          responder(400, MENSAGENS.verificacao);
-        } else {
-          // 5. Auth
-          const { data: entrada, error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
-          if (!error) {
-            // 6a-1. AVISO À DONA (só aqui, depois de provar que é ela): se houve falhas nas últimas 24 h, avisa uma vez por
-            // dia. Vem ANTES de zerar o contador, que apagaria as falhas que o aviso quer contar. O e-mail vai para o
-            // endereço da CONTA (o do Auth), não para o texto digitado.
-            const enviadorDoAviso = enviadorDoAmbiente(env);
-            if (enviadorDoAviso) {
-              const tentativas = await avisoDonaDevido(Astro.locals.supabase, hashEmail);
-              if (tentativas > 0) {
-                await tentarEnviar(enviadorDoAviso, mensagemAvisoDona(entrada.user?.email ?? email, tentativas), 'aviso à dona');
-              }
-            } else {
-              console.error('entrar: aviso à dona não enviado (enviador de e-mail ausente).');
-            }
-            // 6a. sucesso: zera o contador do e-mail (precisa da sessão que acabou de nascer, por isso o cliente da requisição).
-            if (!(await registrarSucesso(Astro.locals.supabase, hashEmail))) {
-              console.error('entrar: login_registrar_sucesso falhou (o login em si deu certo).');
-            }
-            // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
-            return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
+
+        /** Senha (ou e-mail) errada: a tentativa JÁ foi contada na reserva; aqui só se mostra a situação de depois. */
+        const responderSenhaErrada = async () => {
+          const depois = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
+          desafio = depois?.desafio ?? true; // sem resposta do banco: o mais cauteloso é mostrar o desafio
+          aposFalha = true;
+          if (depois && depois.esperaSegundos > 0) {
+            await responderComEspera(401, depois.esperaSegundos, anonimo, hashEmail, email);
+            erro = `${MENSAGENS.incorreto} ${erro}`;
+          } else {
+            responder(401, MENSAGENS.incorreto);
           }
-          const status = error.status ?? 0;
-          if (error.code === 'captcha_failed') {
-            // Token vencido, já usado ou recusado pela Cloudflare: não é erro de senha, não conta. Página nova = widget novo.
+        };
+
+        if (!tokenDeCaptchaValido(captchaToken)) {
+          // 3. sem token (widget ainda não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth e SEM
+          // reservar (não é palpite de senha). Só se lê a situação, para mostrar o desafio ou a espera certos.
+          const situacao = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
+          if (!situacao) {
+            responder(503, MENSAGENS.indisponivel);
+          } else if (situacao.esperaSegundos > 0) {
+            desafio = situacao.desafio;
+            await responderComEspera(429, situacao.esperaSegundos, anonimo, hashEmail, email);
+          } else {
             desafio = situacao.desafio;
             responder(400, MENSAGENS.verificacao);
-          } else if (status === 429) {
-            responder(429, MENSAGENS.muitas);
-          } else if (status >= 500 || status === 0) {
+          }
+        } else {
+          // 4. reserva no banco (conferir e anotar numa operação só)
+          const reserva = await reservarTentativa(anonimo, hashEmail, hashIp, PROVA);
+          if (reserva.tipo === 'falha') {
             responder(503, MENSAGENS.indisponivel);
+          } else if (reserva.tipo === 'teto') {
+            // Teto global (F1): o banco recusou gravar para não encher. O alerta ao administrador entra no plano 03.1-03.
+            console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
+            responder(503, MENSAGENS.indisponivel);
+          } else if (reserva.tipo === 'espera') {
+            // Em espera: NÃO chama o Auth (nem para uma senha certa) e nada foi gravado (a conta não sobe sozinha).
+            desafio = reserva.desafio;
+            await responderComEspera(429, reserva.esperaSegundos, anonimo, hashEmail, email);
+          } else if (!emailAceito(email)) {
+            // 5. F3: fora de ASCII. A tentativa contou (no balde), o Auth não é chamado, e a resposta é a de senha errada.
+            await responderSenhaErrada();
           } else {
-            // 6b. senha (ou e-mail) errado: a falha é gravada ANTES de responder, senão uma rajada passaria na frente.
-            const gravada = await registrarFalha(anonimo, hashEmail, hashIp, PROVA);
-            if (gravada !== 'ok') {
-              // Teto global (F1): o banco recusou gravar para não encher. O alerta ao administrador entra no plano 03.1-03.
-              if (gravada === 'teto') console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
+            // 6. Auth
+            const { data: entrada, error } = await Astro.locals.supabase.auth.signInWithPassword({ email, password: senha, options: { captchaToken } });
+            if (!error) {
+              // 7a-1. AVISO À DONA (só aqui, depois de provar que é ela): se houve falhas nas últimas 24 h, avisa uma vez por
+              // dia. Vem ANTES de zerar o contador, que apagaria as falhas que o aviso quer contar. O e-mail vai para o
+              // endereço da CONTA (o do Auth), não para o texto digitado.
+              const enviadorDoAviso = enviadorDoAmbiente(env);
+              if (enviadorDoAviso) {
+                const tentativas = await avisoDonaDevido(Astro.locals.supabase, hashEmail, reserva.reservaEmail);
+                if (tentativas > 0) {
+                  await tentarEnviar(enviadorDoAviso, mensagemAvisoDona(entrada.user?.email ?? email, tentativas), 'aviso à dona');
+                }
+              } else {
+                console.error('entrar: aviso à dona não enviado (enviador de e-mail ausente).');
+              }
+              // 7a. sucesso: zera o contador do e-mail e apaga a linha de IP desta reserva (precisa da sessão que acabou
+              // de nascer, por isso o cliente da requisição).
+              if (!(await registrarSucesso(Astro.locals.supabase, hashEmail, { hashIp, id: reserva.reserva }))) {
+                console.error('entrar: login_registrar_sucesso falhou (o login em si deu certo).');
+              }
+              // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
+              return Astro.redirect(caminhoDeVoltaSeguro(Astro.url.searchParams.get('volta')), 303);
+            }
+            // Daqui para baixo a tentativa já está contada (reserva). Erro que não é de senha (CAPTCHA recusado, limite
+            // do Auth, Auth fora) também conta: é a escolha conservadora do P4 (Fase 3.1).
+            const status = error.status ?? 0;
+            if (error.code === 'captcha_failed') {
+              // Token vencido, já usado ou recusado pela Cloudflare. Página nova = widget novo.
+              desafio = reserva.desafio;
+              responder(400, MENSAGENS.verificacao);
+            } else if (status === 429) {
+              responder(429, MENSAGENS.muitas);
+            } else if (status >= 500 || status === 0) {
               responder(503, MENSAGENS.indisponivel);
             } else {
-              const depois = await consultarSituacao(anonimo, hashEmail, hashIp, PROVA);
-              desafio = depois?.desafio ?? true; // sem resposta do banco: o mais cauteloso é mostrar o desafio
-              aposFalha = true;
-              if (depois && depois.esperaSegundos > 0) await responderComEspera(401, depois.esperaSegundos, anonimo, hashEmail, email);
-              else responder(401, MENSAGENS.incorreto);
-              if (depois && depois.esperaSegundos > 0) erro = `${MENSAGENS.incorreto} ${erro}`;
+              // 7b. senha (ou e-mail) errada
+              await responderSenhaErrada();
             }
           }
         }
@@ -219,7 +246,7 @@ if (!configurado) {
 } else {
   // GET: ainda não sabemos o e-mail. O IP sozinho já pode pedir o desafio (10 falhas na última hora). O hash do e-mail
   // vazio nunca recebe falhas (POST sem e-mail é recusado antes de contar), então só o contador por IP pesa aqui.
-  const situacao = await consultarSituacao(criarClienteAnonimo(), await hashDoEmail(SEGREDO, ''), await hashDoIp(SEGREDO, ip), PROVA);
+  const situacao = await consultarSituacao(criarClienteAnonimo(), await hashSemEmail(SEGREDO), await hashDoIp(SEGREDO, ip), PROVA);
   desafio = situacao?.desafio ?? true;
 }
 ---

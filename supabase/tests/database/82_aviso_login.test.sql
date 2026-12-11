@@ -48,17 +48,17 @@ select throws_ok($$ insert into interno.aviso_login (tipo, chave_hash) values ('
 select ok(has_function_privilege('anon', 'public.login_alerta_admin_devido(text,text)', 'EXECUTE')
       and has_function_privilege('authenticated', 'public.login_alerta_admin_devido(text,text)', 'EXECUTE'),
   'login_alerta_admin_devido: anon e authenticated executam (o servidor a chama antes de existir sessão)');
-select ok(not has_function_privilege('anon', 'public.login_aviso_dona_devido(text)', 'EXECUTE')
-      and has_function_privilege('authenticated', 'public.login_aviso_dona_devido(text)', 'EXECUTE'),
+select ok(not has_function_privilege('anon', 'public.login_aviso_dona_devido(text,bigint)', 'EXECUTE')
+      and has_function_privilege('authenticated', 'public.login_aviso_dona_devido(text,bigint)', 'EXECUTE'),
   'login_aviso_dona_devido: só authenticated executa');
 select is_empty(
   $$ select p.proname from pg_proc p, aclexplode(p.proacl) a
-     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text)'::regprocedure)
+     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text,bigint)'::regprocedure)
        and a.grantee = 0 $$,
   'nenhuma das 2 funções dá EXECUTE a PUBLIC');
 select is_empty(
   $$ select p.proname from pg_proc p
-     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text)'::regprocedure)
+     where p.oid in ('public.login_alerta_admin_devido(text,text)'::regprocedure, 'public.login_aviso_dona_devido(text,bigint)'::regprocedure)
        and (not p.prosecdef or not coalesce(array_to_string(p.proconfig, ',') like '%search_path=%', false)) $$,
   'as 2 funções são SECURITY DEFINER com search_path fixo');
 

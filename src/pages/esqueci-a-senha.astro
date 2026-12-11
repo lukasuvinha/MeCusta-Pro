@@ -16,8 +16,8 @@
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import '../styles/cartao-auth.css';
-import { hashDoIp } from '../lib/seguranca/hash';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
+import { emailAceito, hashDoIp } from '../lib/seguranca/hash';
 import { emailPareceValido } from '../lib/seguranca/recuperacao';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
@@ -86,8 +86,10 @@ if (!configurado) {
       } else if (!tokenDeCaptchaValido(captchaToken)) {
         // Sem token (widget não terminou, JavaScript desligado, robô): recusa aqui, sem ida ao Auth.
         responder(400, MENSAGENS.verificacao);
-      } else if (!emailPareceValido(email)) {
-        enviado = true; // lixo: a mesma resposta de sempre, sem chamar o Auth e sem repetir o que foi digitado
+      } else if (!emailPareceValido(email) || !emailAceito(email)) {
+        // Lixo, ou e-mail fora de ASCII (F3 da 019, Fase 3.1: contas só têm e-mail ASCII, o mesmo filtro do /entrar): a
+        // mesma resposta de sempre, sem chamar o Auth e sem repetir o que foi digitado.
+        enviado = true;
       } else {
         const { error } = await criarClienteAnonimo().auth.resetPasswordForEmail(email, { captchaToken });
         const status = error?.status ?? 0;

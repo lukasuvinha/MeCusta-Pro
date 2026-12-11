@@ -61,25 +61,25 @@ select ok((select indexdef from pg_indexes where schemaname = 'interno' and tabl
   'índice composto (chave_tipo, chave_hash, ocorrido_em desc) serve à janela deslizante');
 select has_function('public', 'login_situacao', array['text', 'text', 'text'], 'public.login_situacao(email_hash, ip_hash, prova) existe');
 select has_function('public', 'login_registrar_falha', array['text', 'text', 'text'], 'public.login_registrar_falha(email_hash, ip_hash, prova) existe');
-select has_function('public', 'login_registrar_sucesso', array['text'], 'public.login_registrar_sucesso(email_hash) existe');
+select has_function('public', 'login_registrar_sucesso', array['text', 'text', 'bigint'], 'public.login_registrar_sucesso(email_hash, ip_hash, reserva) existe (Fase 3.1: os 2 últimos são opcionais)');
 
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p
      where p.oid in ('public.login_situacao(text,text,text)'::regprocedure,
                      'public.login_registrar_falha(text,text,text)'::regprocedure,
-                     'public.login_registrar_sucesso(text)'::regprocedure)
+                     'public.login_registrar_sucesso(text,text,bigint)'::regprocedure)
        and (not p.prosecdef or coalesce(array_to_string(p.proconfig, ',') not like '%search_path=""%', true)) $$,
   'as 3 funções são SECURITY DEFINER com search_path vazio');
 
 -- Matriz de EXECUTE: anon só situação e falha; authenticated as 3. PUBLIC (grantee 0) em nenhuma.
 select is(
   (select array_agg(f order by f) from (values
-     ('public.login_situacao(text,text,text)'), ('public.login_registrar_falha(text,text,text)'), ('public.login_registrar_sucesso(text)')) v(f)
+     ('public.login_situacao(text,text,text)'), ('public.login_registrar_falha(text,text,text)'), ('public.login_registrar_sucesso(text,text,bigint)')) v(f)
    where has_function_privilege('anon', f, 'EXECUTE')),
   array['public.login_registrar_falha(text,text,text)', 'public.login_situacao(text,text,text)'],
   'anon executa só login_situacao e login_registrar_falha (nunca o sucesso)');
 select is(
-  (select count(*)::int from unnest(array['public.login_situacao(text,text,text)', 'public.login_registrar_falha(text,text,text)', 'public.login_registrar_sucesso(text)']) f
+  (select count(*)::int from unnest(array['public.login_situacao(text,text,text)', 'public.login_registrar_falha(text,text,text)', 'public.login_registrar_sucesso(text,text,bigint)']) f
    where has_function_privilege('authenticated', f, 'EXECUTE')),
   3, 'authenticated executa as 3 funções');
 select is_empty(

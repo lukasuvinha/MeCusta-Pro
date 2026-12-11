@@ -9,7 +9,9 @@ import {
   consultarSituacaoMfa,
   registrarFalha,
   registrarFalhaMfa,
+  registrarSucesso,
   registrarSucessoMfa,
+  reservarTentativa,
   textoDaEspera,
 } from '../../src/lib/seguranca/protecao-login';
 
@@ -85,6 +87,56 @@ describe('registrarFalha', () => {
   });
 });
 
+// F2 (Fase 3.1): a reserva confere e anota numa ida só. A resposta é conferida pelo formato: só os dois desenhos esperados
+// (permitida com os ids, ou espera com segundos > 0) passam; qualquer outra coisa vira 'falha' (o /entrar responde 503).
+describe('reservarTentativa', () => {
+  it('permitida: manda os 2 hashes e a prova, devolve desafio e os ids da reserva', async () => {
+    const { cliente, chamadas } = clienteQueResponde({
+      data: { permitido: true, desafio: true, espera_segundos: 0, reserva: 41, reserva_email: 40 }, error: null,
+    });
+    expect(await reservarTentativa(cliente, HASH, 'c'.repeat(64), PROVA)).toEqual({ tipo: 'permitida', desafio: true, reserva: 41, reservaEmail: 40 });
+    expect(chamadas).toEqual([{ nome: 'login_reservar_tentativa', args: { p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_prova: PROVA } }]);
+  });
+
+  it('negada: devolve a espera', async () => {
+    const { cliente } = clienteQueResponde({ data: { permitido: false, desafio: true, espera_segundos: 30 }, error: null });
+    expect(await reservarTentativa(cliente, HASH, HASH, PROVA)).toEqual({ tipo: 'espera', desafio: true, esperaSegundos: 30 });
+  });
+
+  it('formato estranho é "falha" (nunca "permitida" por engano)', async () => {
+    for (const data of [
+      null, true, [], 'permitido',
+      { permitido: true, desafio: false, reserva: 1 }, // sem reserva_email
+      { permitido: true, desafio: false, reserva: '1', reserva_email: 2 }, // id em texto
+      { permitido: true, desafio: false, reserva: 0, reserva_email: 2 }, // id zero
+      { permitido: 'true', desafio: false, reserva: 1, reserva_email: 2 },
+      { permitido: true, reserva: 1, reserva_email: 2 }, // sem desafio
+      { permitido: false, desafio: true, espera_segundos: 0 }, // negada sem espera não faz sentido
+      { permitido: false, desafio: true, espera_segundos: Number.NaN },
+    ]) {
+      expect(await reservarTentativa(clienteQueResponde({ data, error: null }).cliente, HASH, HASH, PROVA), JSON.stringify(data)).toEqual({ tipo: 'falha' });
+    }
+  });
+
+  it('54000 "teto global" é "teto"; qualquer outro erro é "falha"', async () => {
+    const com = (error: unknown) => reservarTentativa(clienteQueResponde({ data: null, error }).cliente, HASH, HASH, PROVA);
+    expect(await com({ code: '54000', message: 'teto global' })).toEqual({ tipo: 'teto' });
+    expect(await com({ code: '54000', message: 'outra' })).toEqual({ tipo: 'falha' });
+    expect(await com({ code: '42501', message: 'origem não comprovada' })).toEqual({ tipo: 'falha' });
+  });
+});
+
+describe('registrarSucesso', () => {
+  it('sem reserva: só o hash do e-mail (recuperação de senha, MFA); com reserva: hash do IP e id juntos', async () => {
+    const a = clienteQueResponde({ data: null, error: null });
+    expect(await registrarSucesso(a.cliente, HASH)).toBe(true);
+    expect(a.chamadas).toEqual([{ nome: 'login_registrar_sucesso', args: { p_email_hash: HASH } }]);
+    const b = clienteQueResponde({ data: null, error: null });
+    expect(await registrarSucesso(b.cliente, HASH, { hashIp: 'c'.repeat(64), id: 7 })).toBe(true);
+    expect(b.chamadas).toEqual([{ nome: 'login_registrar_sucesso', args: { p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_reserva: 7 } }]);
+  });
+});
+
 describe('consultarSituacao', () => {
   it('manda a prova junto dos hashes', async () => {
     const { cliente, chamadas } = clienteQueResponde({ data: { desafio: false, espera_segundos: 0 }, error: null });
@@ -98,6 +150,10 @@ describe('avisoDonaDevido', () => {
     const { cliente, chamadas } = clienteQueResponde({ data: 4, error: null });
     expect(await avisoDonaDevido(cliente, HASH)).toBe(4);
     expect(chamadas).toEqual([{ nome: 'login_aviso_dona_devido', args: { p_email_hash: HASH } }]);
+    // F2: com a reserva do login, o id da linha de e-mail vai junto (fica fora da conta)
+    const b = clienteQueResponde({ data: 2, error: null });
+    expect(await avisoDonaDevido(b.cliente, HASH, 40)).toBe(2);
+    expect(b.chamadas).toEqual([{ nome: 'login_aviso_dona_devido', args: { p_email_hash: HASH, p_reserva_email: 40 } }]);
   });
 
   it('0, negativo, fração, NaN, texto, null e erro viram 0 (não avisa)', async () => {
