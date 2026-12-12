@@ -337,7 +337,8 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   e-mail e tipo a cada 24 h, com a marca gravada ANTES do envio (envio que falha perde aquele aviso, vai ao log, nunca derruba o login).
   **Desde a Fase 3.1 (F8 e P2):** além da marca por conta, `login_alerta_admin_agrupar(tipo, prova)` deixa sair no máximo **1 e-mail por
   hora** ao administrador (trava global); o que acontecer no meio vem somado no próximo ("E mais N contas"). O **teto global** (reserva
-  em modo `teto` ou `duro`) também alerta, com o tipo `teto_global` (no máximo 1 evento por hora). O agrupamento é GLOBAL e dura entre execuções: teste
+  em modo `teto` ou `duro`) também alerta, com o tipo `teto_global` (no máximo 1 evento por hora), e desde o plano 08 (D5, A4 da 022) o 1º teto da hora sai
+  SEMPRE, fora do agrupamento (pior caso: 2 e-mails por hora, 1 de conta + 1 de teto; pgTAP `88`). O agrupamento é GLOBAL e dura entre execuções: teste
   que espera alerta chama `zerarAgrupamentoDeAlertas()` (`ambiente.ts`, `sqlLocal` pelo `supabase db query`, só local).
   **Tempo mínimo (F4):** todo POST de `/entrar` e `/esqueci-a-senha` que não é login certo espera `PISO_MS` (800) + jitter (0 a 200, só
   `crypto.getRandomValues`) desde o começo da requisição, num ponto só no fim do frontmatter (`comTempoMinimo`). Teste de falha pela tela

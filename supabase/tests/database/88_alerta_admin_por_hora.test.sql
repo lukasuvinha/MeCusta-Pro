@@ -9,14 +9,16 @@
 --   - o 1º evento da hora: {enviar: true, contas: 1, teto_global: 0} e o e-mail sai na hora;
 --   - os seguintes na mesma hora: {enviar: false}; ficam anotados;
 --   - o 1º evento depois que a hora fecha: {enviar: true, contas: N, ...} com tudo o que se acumulou ("e mais N-1 contas").
--- Teto global (acréscimo do Lukas ao P2): o tipo `teto_global` entra no MESMO agrupamento, e no máximo 1 evento de teto
+-- Teto global (acréscimo do Lukas ao P2): o tipo `teto_global` entra no MESMO registro de eventos, e no máximo 1 evento de teto
 -- por hora é anotado (no teto, toda tentativa de login dispararia o alerta: sem isso a tabela de eventos cresceria do
 -- mesmo jeito que o F1 mostrou).
+-- A4 da 022 (D5, plano 08): o 1º evento de teto global da hora sai SEMPRE, mesmo que já tenha saído um e-mail de conta
+-- na hora (no máximo 2 e-mails por hora: 1 de conta + 1 de teto).
 -- A decisão "esta CONTA merece alerta?" continua em login_alerta_admin_devido (1 por conta e por 24 h, pgTAP 82/83).
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 delete from interno.alerta_admin_evento;
 delete from interno.alerta_admin_envio;
@@ -87,21 +89,28 @@ select is((select count(*)::int from interno.alerta_admin_evento where tipo = 't
 select is((select count(*)::int from r where n in (102, 103) and res <> '{"enviar": false}'::jsonb), 0,
   'na mesma hora, nem o teto repetido nem uma conta nova mandam outro e-mail');
 
--- Teto global numa hora em que já saiu e-mail: entra no próximo resumo.
+-- A4 da 022 (D5, plano 08): o atacante "gastava" o e-mail da hora levando uma conta inventada ao teto e, logo depois,
+-- enchia o teto global; o alerta do teto ficava para o próximo resumo. Agora o 1º teto global da hora sai SEMPRE.
 delete from interno.alerta_admin_evento;
 delete from interno.alerta_admin_envio;
 set local role anon;
 insert into r select 201, public.login_alerta_admin_agrupar('conta', (select p from prova));
 insert into r select 202, public.login_alerta_admin_agrupar('teto_global', (select p from prova));
+insert into r select 204, public.login_alerta_admin_agrupar('teto_global', (select p from prova));
+insert into r select 205, public.login_alerta_admin_agrupar('conta', (select p from prova));
 reset role;
-select is((select res from r where n = 202), '{"enviar": false}'::jsonb,
-  'teto global depois de um e-mail na mesma hora: fica para o próximo resumo');
+select is((select res from r where n = 202), '{"enviar": true, "contas": 0, "teto_global": 1}'::jsonb,
+  'A4: teto global depois de um e-mail de conta na mesma hora: sai NA HORA (fora do agrupamento)');
+select is((select count(*)::int from interno.alerta_admin_envio), 2,
+  'A4: conta e depois teto na mesma hora = 2 e-mails (o pior caso por hora)');
+select ok((select res = '{"enviar": false}'::jsonb from r where n = 204) and (select res = '{"enviar": false}'::jsonb from r where n = 205),
+  'depois disso, nem outro teto (1 por hora) nem outra conta (agrupamento) mandam e-mail na mesma hora');
 update interno.alerta_admin_envio set enviado_em = enviado_em - interval '61 minutes';
 set local role anon;
 insert into r select 203, public.login_alerta_admin_agrupar('conta', (select p from prova));
 reset role;
-select is((select res from r where n = 203), '{"enviar": true, "contas": 1, "teto_global": 1}'::jsonb,
-  'o próximo resumo cita o teto global acumulado (e só a conta nova: a 1ª já tinha saído)');
+select is((select res from r where n = 203), '{"enviar": true, "contas": 2, "teto_global": 0}'::jsonb,
+  'o próximo resumo soma a conta que esperou e a nova (o teto já tinha saído no próprio e-mail)');
 
 -- ---------------------------------------------------------------------------------
 -- 4. Limpeza: nada cresce sem limite
