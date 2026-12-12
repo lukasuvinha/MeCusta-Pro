@@ -121,11 +121,12 @@ async function responderComEspera(status: number, segundos: number, cliente: Sup
 }
 
 /**
- * Teto GLOBAL atingido (F1 + acréscimo do Lukas ao P2): o login fica fora do ar para todos até a hora aliviar, então o
- * administrador é avisado na hora (dentro do mesmo agrupamento por hora). Não muda a resposta (503 genérico).
+ * Teto GLOBAL atingido (F1 + acréscimo do Lukas ao P2; D2 do plano 08): o login SEGUE para todos, mas o banco grava menos
+ * (no teto, só a linha de e-mail; no teto duro, nada). É sinal de ataque em andamento, então o administrador é avisado
+ * (no máximo 1 evento de teto por hora). Não muda a resposta à pessoa que está entrando.
  */
-async function alertarTetoGlobal(cliente: SupabaseClient) {
-  console.error('entrar: TETO GLOBAL de tentativas atingido; login indisponível até a janela de 1 h aliviar.');
+async function alertarTetoGlobal(cliente: SupabaseClient, modo: 'teto' | 'duro') {
+  console.error(`entrar: TETO GLOBAL de tentativas atingido (modo ${modo}); o login segue, com a gravação reduzida.`);
   const destino = env.ADMIN_ALERT_EMAIL;
   const enviador = enviadorDoAmbiente(env);
   if (typeof destino !== 'string' || destino === '' || !enviador) {
@@ -217,12 +218,13 @@ if (!configurado) {
         } else {
           // 4. reserva no banco (conferir e anotar numa operação só)
           const reserva = await reservarTentativa(anonimo, hashEmail, hashIp, PROVA);
+          if (reserva.tipo === 'permitida' && reserva.modo !== 'normal') {
+            // Teto global (D2, A1 da 022): o banco gravou menos (teto: só o e-mail; duro: nada), mas o login SEGUE. Antes
+            // daqui saía um 503 para todos, e encher o teto virava uma forma de tirar o login do ar. Só avisa o administrador.
+            await alertarTetoGlobal(anonimo, reserva.modo);
+          }
           if (reserva.tipo === 'falha') {
             responder(503, MENSAGENS.indisponivel);
-          } else if (reserva.tipo === 'teto') {
-            // Teto global (F1): o banco recusou gravar para não encher. Resposta genérica; o administrador é avisado.
-            responder(503, MENSAGENS.indisponivel);
-            await alertarTetoGlobal(anonimo);
           } else if (reserva.tipo === 'espera') {
             // Em espera: NÃO chama o Auth (nem para uma senha certa) e nada foi gravado (a conta não sobe sozinha).
             desafio = reserva.desafio;
@@ -239,7 +241,7 @@ if (!configurado) {
               // endereço da CONTA (o do Auth), não para o texto digitado.
               const enviadorDoAviso = enviadorDoAmbiente(env);
               if (enviadorDoAviso) {
-                const tentativas = await avisoDonaDevido(Astro.locals.supabase, hashEmail, reserva.reservaEmail);
+                const tentativas = await avisoDonaDevido(Astro.locals.supabase, hashEmail, reserva.reservaEmail ?? undefined);
                 if (tentativas > 0) {
                   await tentarEnviar(enviadorDoAviso, mensagemAvisoDona(entrada.user?.email ?? email, tentativas), 'aviso à dona');
                 }
@@ -248,7 +250,9 @@ if (!configurado) {
               }
               // 7a. sucesso: zera o contador do e-mail e apaga a linha de IP desta reserva (precisa da sessão que acabou
               // de nascer, por isso o cliente da requisição).
-              if (!(await registrarSucesso(Astro.locals.supabase, hashEmail, { hashIp, id: reserva.reserva }))) {
+              // No teto e no teto duro não há linha de IP (reserva null): só zera o e-mail.
+              const linhaDeIp = reserva.reserva === null ? undefined : { hashIp, id: reserva.reserva };
+              if (!(await registrarSucesso(Astro.locals.supabase, hashEmail, linhaDeIp))) {
                 console.error('entrar: login_registrar_sucesso falhou (o login em si deu certo).');
               }
               // 303: depois de um POST, o navegador segue o redirecionamento com GET (não reenvia a senha ao recarregar).
@@ -261,8 +265,11 @@ if (!configurado) {
               // Token vencido, já usado ou recusado pela Cloudflare. Página nova = widget novo.
               // A1/A2 da 022 (D1): CAPTCHA recusado NÃO conta. A senha nem foi conferida; contar deixaria um token falso
               // encher o teto global e travar contas. Se o desfazer falhar, a tentativa fica contada (o lado seguro).
-              const apagadas = await desfazerReserva(anonimo, hashEmail, hashIp, { reserva: reserva.reserva, reservaEmail: reserva.reservaEmail }, PROVA);
-              if (apagadas === null) console.error('entrar: login_desfazer_reserva falhou (a tentativa com CAPTCHA recusado ficou contada).');
+              // No teto duro nada foi gravado (reservaEmail null): não há o que desfazer.
+              if (reserva.reservaEmail !== null) {
+                const apagadas = await desfazerReserva(anonimo, hashEmail, hashIp, { reserva: reserva.reserva, reservaEmail: reserva.reservaEmail }, PROVA);
+                if (apagadas === null) console.error('entrar: login_desfazer_reserva falhou (a tentativa com CAPTCHA recusado ficou contada).');
+              }
               desafio = reserva.desafio;
               responder(400, MENSAGENS.verificacao);
             } else if (status === 429) {

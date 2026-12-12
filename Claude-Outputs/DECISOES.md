@@ -669,3 +669,10 @@ Executado no plano `02.1-04` (`.planning/phases/02.1-correcoes-da-auditoria-010/
   - **D8 (novo):** a tela de troca de senha ganha o passo do código de reautenticação (hoje, sessão com mais de 24 h só troca a
     senha pelo "esqueci a senha").
   - **Numeração:** 023 plano, 024 relatório, 025 auditoria; o plano da Fase 4 vira 026.
+- **Teto duro fixado em 300 000 linhas de e-mail (2026-12-11, plano 03.1-08, tarefa 08-1).** Medido no Postgres local, numa
+  tabela temporária com a mesma estrutura e os 3 índices de `interno.tentativa_login`, com hashes aleatórios (como os HMACs de
+  verdade): **500 000 linhas = 147 MB** (56 MB de tabela + 91 MB de índices); **300 000 = 88 MB**. O plano 023 mandava baixar o
+  número se passasse de 100 MB (o plano grátis do Supabase tem 500 MB de banco inteiro). Contar 300 000 linhas pelo índice leva
+  ~50 ms, só durante um ataque (no dia a dia a tabela é pequena). O teto duro vale sozinho, mesmo com o ritmo da última hora
+  abaixo do teto de 20 000 (enxurrada lenta ao longo do dia). Preço aceito em D2: no teto duro, palpites novos contra uma conta
+  não sobem a escada (quem já estava em espera continua); segura o limite por IP (plano 09) e o alerta ao administrador.

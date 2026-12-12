@@ -12,11 +12,10 @@
 //
 // Isolamento: e-mails e IPs aleatórios (IPv6 de documentação 2001:db8::/32); a contagem de linhas é feita só nos hashes
 // deste teste.
-import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashDoEmail, hashDoIp } from '../../src/lib/seguranca/hash';
-import { TOKEN_CAPTCHA_DE_TESTE, clienteAdmin, clienteAnon, limpar } from '../integracao/ambiente';
+import { TOKEN_CAPTCHA_DE_TESTE, clienteAdmin, clienteAnon, limpar, linhasDoContador } from '../integracao/ambiente';
 import { lerDevVar, subirApp, type AppNoAr } from '../integracao/app';
 
 const PORTA = 4401; // 4400 é o Playwright; este arquivo roda sozinho
@@ -30,17 +29,7 @@ const senha = randomBytes(18).toString('base64url'); // só em memória
 const hex4 = () => randomBytes(2).toString('hex');
 const ipNovo = () => `2001:db8:${hex4()}:${hex4()}::${hex4()}`;
 
-/** Quantas linhas do contador existem para estes hashes (consulta só no banco LOCAL, pelo CLI). */
-function linhasDe(hashes: string[]): number {
-  const lista = hashes.map((h) => `'${h.replace(/[^0-9a-f]/g, '')}'`).join(',');
-  const saida = execFileSync('npx', ['supabase', 'db', 'query', '--output-format', 'json'], {
-    input: `select count(*)::int as n from interno.tentativa_login where chave_hash in (${lista});`,
-    stdio: ['pipe', 'pipe', 'pipe'], timeout: 60_000,
-  }).toString();
-  const n = (JSON.parse(saida) as { rows: { n: number }[] }).rows[0]?.n;
-  if (typeof n !== 'number') throw new Error('contagem de linhas sem resposta');
-  return n;
-}
+const linhasDe = (hashes: string[]) => linhasDoContador(hashes);
 
 async function postEntrar(campos: Record<string, string>, ip: string): Promise<{ status: number; html: string }> {
   const r = await fetch(`${app.base}/entrar`, {

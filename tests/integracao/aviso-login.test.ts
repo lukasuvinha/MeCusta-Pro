@@ -32,9 +32,11 @@ import {
   emailsPara,
   esperarEmailsPara,
   limpar,
+  linhasDoContador,
   loginDeTeste,
   mailpitLocal,
   sqlLocal,
+  sqlLocalSemTravar,
   type EmailRecebido,
   zerarAgrupamentoDeAlertas,
 } from './ambiente';
@@ -424,17 +426,29 @@ describe('F8: alertas ao administrador agrupados por hora', () => {
     for (const c of contas.slice(1)) expect(resumo.texto).not.toContain(c.dominio);
   });
 
-  it('teto GLOBAL atingido (P2): o login responde 503 genérico e o administrador recebe o alerta na hora', async () => {
-    const marcador = randomUUID();
+  // D2 (plano 08, A1 da 022): o teto NÃO derruba mais o login. Antes, com 20 000 linhas na última hora, este mesmo pedido
+  // levava 503 ("Não foi possível entrar agora"), e qualquer um que enchesse o teto tirava o login do ar para todos.
+  // Hashes da enxurrada: um prefixo desta execução + número sequencial (rápido de inserir e fácil de apagar só os nossos).
+  it('teto GLOBAL (D2): a dona com a senha certa ENTRA, a senha errada grava só a linha de e-mail, e o administrador é avisado', async () => {
+    const prefixo = randomBytes(8).toString('hex');
     const antes = new Set((await emailsPara(destinoDoAdmin)).map((m) => m.id));
-    // 20 000 linhas na última hora = o teto global (F1). Hashes derivados de um marcador desta execução, para apagar só elas.
-    const linhas = `select encode(sha256(('teto-${marcador}-' || g)::bytea), 'hex') from generate_series(1, 20000) g`;
-    sqlLocal(`insert into interno.tentativa_login (chave_tipo, chave_hash) select 'ip', h from (${linhas}) t(h);`);
+    await sqlLocalSemTravar(`insert into interno.tentativa_login (chave_tipo, chave_hash)
+              select 'ip', '${prefixo}' || lpad(to_hex(n), 48, '0') from generate_series(1, 20000) n;`);
     try {
+      // A dona entra, como num dia qualquer.
+      const dona = await criarUsuaria();
+      const r = await entrar(dona.email, dona.senha);
+      expect(r.status, 'no teto a dona com a senha certa entra (antes: 503)').toBe(303);
+      expect(temSessao(r)).toBe(true);
+
+      // Senha errada: a escada por conta continua (linha de e-mail), a contagem por IP para (sem linha de IP).
       const { email } = emailNovo();
-      const r = await entrar(email, 'senha-errada-qualquer-12');
-      expect(r.status).toBe(503);
-      expect(r.html).toContain('Não foi possível entrar agora');
+      const ip = ipNovo();
+      const errada = await entrar(email, 'senha-errada-qualquer-12', ip);
+      expect(errada.status).toBe(401);
+      expect(linhasDoContador([await hashDoEmail(segredo, email)], 'email'), 'no teto a linha de e-mail é gravada').toBe(1);
+      expect(linhasDoContador([await hashDoIp(segredo, ip)], 'ip'), 'no teto a linha de IP NÃO é gravada').toBe(0);
+
       const limite = Date.now() + 15_000;
       let novos: EmailRecebido[] = [];
       while (novos.length === 0 && Date.now() < limite) {
@@ -443,7 +457,9 @@ describe('F8: alertas ao administrador agrupados por hora', () => {
       }
       for (const m of novos) idsDeAlertas.add(m.id);
       expect(novos, 'alerta de teto global ao administrador').toHaveLength(1);
+      expect(novos[0].texto).toContain('O login continua funcionando');
       expect(novos[0].texto).not.toContain(email);
+      expect(novos[0].texto).not.toContain(dona.email);
 
       // No teto, mais tentativas NÃO geram mais e-mails (nem eventos: pgTAP 88).
       await entrar(emailNovo().email, 'senha-errada-qualquer-12');
@@ -452,7 +468,29 @@ describe('F8: alertas ao administrador agrupados por hora', () => {
       for (const m of depois) idsDeAlertas.add(m.id);
       expect(depois).toHaveLength(1);
     } finally {
-      sqlLocal(`delete from interno.tentativa_login where chave_hash in (${linhas});`);
+      await sqlLocalSemTravar(`delete from interno.tentativa_login where chave_hash like '${prefixo}%';`);
     }
   }, 60_000);
+
+  it('teto DURO (D2): 300 000 linhas de e-mail guardadas, a dona entra e a senha errada não grava nada', async () => {
+    const prefixo = randomBytes(8).toString('hex');
+    // 2 h atrás: conta para o teto duro (24 h) e não para o teto de 1 h. Prova que o duro vale sozinho.
+    await sqlLocalSemTravar(`insert into interno.tentativa_login (chave_tipo, chave_hash, ocorrido_em)
+              select 'email', '${prefixo}' || lpad(to_hex(n), 48, '0'), now() - interval '2 hours'
+                from generate_series(1, 300000) n;`);
+    try {
+      const { email } = emailNovo();
+      const ip = ipNovo();
+      const errada = await entrar(email, 'senha-errada-qualquer-12', ip);
+      expect(errada.status).toBe(401);
+      expect(linhasDoContador([await hashDoEmail(segredo, email), await hashDoIp(segredo, ip)]), 'no teto duro nada é gravado').toBe(0);
+
+      const dona = await criarUsuaria();
+      const r = await entrar(dona.email, dona.senha);
+      expect(r.status, 'no teto duro a dona com a senha certa entra').toBe(303);
+      expect(temSessao(r)).toBe(true);
+    } finally {
+      await sqlLocalSemTravar(`delete from interno.tentativa_login where chave_hash like '${prefixo}%';`);
+    }
+  }, 120_000);
 });

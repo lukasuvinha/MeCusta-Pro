@@ -88,8 +88,8 @@ describe('alertaAdminDevido', () => {
   });
 });
 
-// F1 (Fase 3.1): a falha leva a prova do Worker, e o teto global volta como resultado próprio ('teto'), para o Worker
-// responder 503 e avisar o administrador. Só o par exato (54000 + "teto global") é teto: outro erro qualquer é 'falha'.
+// F1 (Fase 3.1): a falha leva a prova do Worker. Desde o plano 08 (A1 da 022) o banco não recusa mais por teto global:
+// qualquer erro é 'falha' (inclusive um 54000, que deixou de ter significado próprio).
 describe('registrarFalha', () => {
   it('manda os dois hashes e a prova; sem erro é "ok"', async () => {
     const { cliente, chamadas } = clienteQueResponde({ data: null, error: null });
@@ -97,25 +97,40 @@ describe('registrarFalha', () => {
     expect(chamadas).toEqual([{ nome: 'login_registrar_falha', args: { p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_prova: PROVA } }]);
   });
 
-  it('54000 com a mensagem "teto global" é "teto"; qualquer outro erro é "falha"', async () => {
+  it('qualquer erro é "falha" (o 54000 "teto global" não existe mais)', async () => {
     const com = (error: unknown) => registrarFalha(clienteQueResponde({ data: null, error }).cliente, HASH, HASH, PROVA);
-    expect(await com({ code: '54000', message: 'teto global' })).toBe('teto');
-    expect(await com({ code: '54000', message: 'outra coisa' })).toBe('falha');
-    expect(await com({ code: '42501', message: 'teto global' })).toBe('falha');
+    expect(await com({ code: '54000', message: 'teto global' })).toBe('falha');
     expect(await com({ code: '42501', message: 'origem não comprovada' })).toBe('falha');
     expect(await com({ message: 'rede' })).toBe('falha');
   });
 });
 
-// F2 (Fase 3.1): a reserva confere e anota numa ida só. A resposta é conferida pelo formato: só os dois desenhos esperados
-// (permitida com os ids, ou espera com segundos > 0) passam; qualquer outra coisa vira 'falha' (o /entrar responde 503).
+// F2 (Fase 3.1): a reserva confere e anota numa ida só. A resposta é conferida pelo formato: só os desenhos esperados
+// passam; qualquer outra coisa vira 'falha' (o /entrar responde 503).
+// D2 (plano 08, A1 da 022): a permitida traz o MODO, e os ids precisam combinar com ele:
+//   normal = os dois ids; teto = só o de e-mail (a linha de IP não foi gravada); duro = nenhum (nada foi gravado).
+// Um modo com ids que não combinam é 'falha': o Worker nunca tenta apagar ou desfazer uma linha que o banco não disse ter.
 describe('reservarTentativa', () => {
-  it('permitida: manda os 2 hashes e a prova, devolve desafio e os ids da reserva', async () => {
+  it('permitida em modo normal: manda os 2 hashes e a prova, devolve desafio, modo e os 2 ids', async () => {
     const { cliente, chamadas } = clienteQueResponde({
-      data: { permitido: true, desafio: true, espera_segundos: 0, reserva: 41, reserva_email: 40 }, error: null,
+      data: { permitido: true, desafio: true, espera_segundos: 0, modo: 'normal', reserva: 41, reserva_email: 40 }, error: null,
     });
-    expect(await reservarTentativa(cliente, HASH, 'c'.repeat(64), PROVA)).toEqual({ tipo: 'permitida', desafio: true, reserva: 41, reservaEmail: 40 });
+    expect(await reservarTentativa(cliente, HASH, 'c'.repeat(64), PROVA)).toEqual({ tipo: 'permitida', modo: 'normal', desafio: true, reserva: 41, reservaEmail: 40 });
     expect(chamadas).toEqual([{ nome: 'login_reservar_tentativa', args: { p_email_hash: HASH, p_ip_hash: 'c'.repeat(64), p_prova: PROVA } }]);
+  });
+
+  it('permitida no TETO: só a reserva de e-mail (o login segue)', async () => {
+    const { cliente } = clienteQueResponde({
+      data: { permitido: true, desafio: false, espera_segundos: 0, modo: 'teto', reserva: null, reserva_email: 40 }, error: null,
+    });
+    expect(await reservarTentativa(cliente, HASH, HASH, PROVA)).toEqual({ tipo: 'permitida', modo: 'teto', desafio: false, reserva: null, reservaEmail: 40 });
+  });
+
+  it('permitida no TETO DURO: nenhuma reserva (o login segue)', async () => {
+    const { cliente } = clienteQueResponde({
+      data: { permitido: true, desafio: false, espera_segundos: 0, modo: 'duro', reserva: null, reserva_email: null }, error: null,
+    });
+    expect(await reservarTentativa(cliente, HASH, HASH, PROVA)).toEqual({ tipo: 'permitida', modo: 'duro', desafio: false, reserva: null, reservaEmail: null });
   });
 
   it('negada: devolve a espera', async () => {
@@ -124,13 +139,20 @@ describe('reservarTentativa', () => {
   });
 
   it('formato estranho é "falha" (nunca "permitida" por engano)', async () => {
+    const ok = { permitido: true, desafio: false, espera_segundos: 0 };
     for (const data of [
       null, true, [], 'permitido',
-      { permitido: true, desafio: false, reserva: 1 }, // sem reserva_email
-      { permitido: true, desafio: false, reserva: '1', reserva_email: 2 }, // id em texto
-      { permitido: true, desafio: false, reserva: 0, reserva_email: 2 }, // id zero
-      { permitido: 'true', desafio: false, reserva: 1, reserva_email: 2 },
-      { permitido: true, reserva: 1, reserva_email: 2 }, // sem desafio
+      { ...ok, modo: 'normal', reserva: 1 }, // sem reserva_email
+      { ...ok, modo: 'normal', reserva: '1', reserva_email: 2 }, // id em texto
+      { ...ok, modo: 'normal', reserva: 0, reserva_email: 2 }, // id zero
+      { ...ok, modo: 'normal', reserva: null, reserva_email: 2 }, // normal sem a linha de IP
+      { ...ok, reserva: 1, reserva_email: 2 }, // sem modo
+      { ...ok, modo: 'NORMAL', reserva: 1, reserva_email: 2 }, // modo fora da lista
+      { ...ok, modo: 'teto', reserva: 1, reserva_email: 2 }, // teto com linha de IP
+      { ...ok, modo: 'teto', reserva: null, reserva_email: null }, // teto sem a linha de e-mail
+      { ...ok, modo: 'duro', reserva: null, reserva_email: 2 }, // duro com linha gravada
+      { permitido: 'true', desafio: false, modo: 'normal', reserva: 1, reserva_email: 2 },
+      { permitido: true, modo: 'normal', reserva: 1, reserva_email: 2 }, // sem desafio
       { permitido: false, desafio: true, espera_segundos: 0 }, // negada sem espera não faz sentido
       { permitido: false, desafio: true, espera_segundos: Number.NaN },
     ]) {
@@ -138,10 +160,9 @@ describe('reservarTentativa', () => {
     }
   });
 
-  it('54000 "teto global" é "teto"; qualquer outro erro é "falha"', async () => {
+  it('qualquer erro é "falha" (o 54000 "teto global" não existe mais: o login não cai por teto)', async () => {
     const com = (error: unknown) => reservarTentativa(clienteQueResponde({ data: null, error }).cliente, HASH, HASH, PROVA);
-    expect(await com({ code: '54000', message: 'teto global' })).toEqual({ tipo: 'teto' });
-    expect(await com({ code: '54000', message: 'outra' })).toEqual({ tipo: 'falha' });
+    expect(await com({ code: '54000', message: 'teto global' })).toEqual({ tipo: 'falha' });
     expect(await com({ code: '42501', message: 'origem não comprovada' })).toEqual({ tipo: 'falha' });
   });
 });

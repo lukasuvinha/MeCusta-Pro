@@ -307,8 +307,13 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   O Worker lê `LOGIN_PROVA_SEGREDO` (64 hex); no local, `scripts/gerar-dev-vars.mjs` gera o valor e o grava no Vault
   (`sincronizarProvaNoBanco`, por `supabase db query`, sempre local) — o `db reset` apaga o Vault, e o script refaz sozinho (`predev`,
   `prepreview`, `subirApp`, `webServer` do Playwright). Teste Vitest que chama essas RPCs usa `const PROVA = await provaDoLogin()`
-  (`tests/integracao/app.ts`); pgTAP cria um segredo aleatório dentro da transação (ver o `86`). **Teto global:** 20 000 linhas na
-  última hora = 54000 "teto global" e nada gravado (o Worker responde 503); linha de IP vive 1 h, de e-mail 24 h. Nunca imprima a
+  (`tests/integracao/app.ts`); pgTAP cria um segredo aleatório dentro da transação (ver o `86`). **Teto global em dois níveis (Fase 3.1, plano 08, D2 da 022):** o teto decide o QUE
+  gravar, nunca se o login segue (antes respondia 503 a todos). A reserva devolve `modo`: `normal` (e-mail + IP); `teto` (20 000
+  linhas na última hora: só e-mail, a escada por conta continua, `reserva` null); `duro` (300 000 linhas de e-mail em 24 h, 88 MB
+  medidos: nada gravado, a espera que já existe vale). Nos dois o Worker avisa o administrador. O 54000 "teto global" não existe
+  mais. Mudou um número? pgTAP `91` e `interno.login_teto_duro_atingido`/`login_teto_atingido`. Teste que insere milhares de linhas
+  entre pedidos ao app usa `sqlLocalSemTravar` (o `execFileSync` trava o Node, a conexão keep-alive morre e o `fetch` seguinte dá
+  "other side closed"). Linha de IP vive 1 h, de e-mail 24 h. Nunca imprima a
   prova; na nuvem o MESMO valor vai ao secret do Worker e ao Vault (03-09). Teste de ataque de RPC confere a **mensagem** do erro: "permission denied for function" (falta
   de EXECUTE) e "sessão exigida" (a própria função) têm o mesmo 42501/401. O Vitest não consegue apagar `interno` (a API não o
   expõe): hashes aleatórios por execução, e as linhas somem pela limpeza (IP em 1 h, e-mail em 24 h, desde a Fase 3.1) ou no `db reset`.
@@ -332,7 +337,7 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   e-mail e tipo a cada 24 h, com a marca gravada ANTES do envio (envio que falha perde aquele aviso, vai ao log, nunca derruba o login).
   **Desde a Fase 3.1 (F8 e P2):** além da marca por conta, `login_alerta_admin_agrupar(tipo, prova)` deixa sair no máximo **1 e-mail por
   hora** ao administrador (trava global); o que acontecer no meio vem somado no próximo ("E mais N contas"). O **teto global** (reserva
-  com 54000) também alerta, com o tipo `teto_global` (no máximo 1 evento por hora). O agrupamento é GLOBAL e dura entre execuções: teste
+  em modo `teto` ou `duro`) também alerta, com o tipo `teto_global` (no máximo 1 evento por hora). O agrupamento é GLOBAL e dura entre execuções: teste
   que espera alerta chama `zerarAgrupamentoDeAlertas()` (`ambiente.ts`, `sqlLocal` pelo `supabase db query`, só local).
   **Tempo mínimo (F4):** todo POST de `/entrar` e `/esqueci-a-senha` que não é login certo espera `PISO_MS` (800) + jitter (0 a 200, só
   `crypto.getRandomValues`) desde o começo da requisição, num ponto só no fim do frontmatter (`comTempoMinimo`). Teste de falha pela tela

@@ -99,12 +99,14 @@ describe('resumo do alerta agrupado por hora (F8)', () => {
     expect(mensagemAlertaAdmin('a@example.com', 'x***@d.example', { outrasContas: 2.7, tetoGlobal: 0 }).texto).toContain('E mais 2 contas');
   });
 
-  it('teto global: assunto próprio com a marca, explica que ninguém entra até aliviar, e soma as contas acumuladas', () => {
+  it('teto global: assunto próprio com a marca, explica que o login SEGUE com a contagem reduzida, e soma as contas', () => {
     const m = mensagemAlertaTetoGlobal('admin@example.com', { outrasContas: 3, tetoGlobal: 1 });
     expect(m.para).toBe('admin@example.com');
     expect(m.assunto).toContain(marca.nome);
     expect(m.assunto).toContain('limite geral');
-    expect(m.texto).toContain('ninguém consegue entrar');
+    // D2 (plano 08, A1 da 022): o teto não derruba mais o login. O texto antigo ("ninguém consegue entrar") seria falso.
+    expect(m.texto).toContain('O login continua funcionando');
+    expect(m.texto).not.toContain('ninguém consegue entrar');
     expect(m.texto).toContain('E mais 3 contas');
     expect(m.texto).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
   });

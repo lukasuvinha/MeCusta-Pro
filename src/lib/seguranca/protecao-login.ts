@@ -38,31 +38,42 @@ export async function consultarSituacao(supabase: SupabaseClient, hashEmail: str
 }
 
 /**
- * Resposta da reserva (F2 da 019, Fase 3.1): `permitida` traz o id da reserva para o login certo apagar a linha de IP
- * dela; `espera` traz os segundos que faltam (nada foi gravado); `teto` é o teto global (F1: 20 000 linhas na última hora);
- * `falha` é qualquer outro problema (banco fora, formato inesperado).
+ * Resposta da reserva (F2 da 019, Fase 3.1): `permitida` traz os ids da reserva, para o login certo apagar a linha de IP
+ * dela e o CAPTCHA recusado desfazê-la; `espera` traz os segundos que faltam (nada foi gravado); `falha` é qualquer outro
+ * problema (banco fora, formato inesperado).
+ *
+ * D2 (plano 08, A1 da 022): o teto global NÃO derruba mais o login (antes era o tipo `teto`, respondido com 503 a todos).
+ * Ele só decide o que o banco grava, e volta como `modo` da permitida:
+ *   - `normal`: grava e-mail e IP (os dois ids);
+ *   - `teto` (20 000 linhas na última hora): só e-mail (`reserva` null);
+ *   - `duro` (300 000 linhas de e-mail em 24 h): nada (os dois null).
  */
+export type ModoDaReserva = 'normal' | 'teto' | 'duro';
 export type Reserva =
-  | { tipo: 'permitida'; desafio: boolean; reserva: number; reservaEmail: number }
+  | { tipo: 'permitida'; modo: 'normal'; desafio: boolean; reserva: number; reservaEmail: number }
+  | { tipo: 'permitida'; modo: 'teto'; desafio: boolean; reserva: null; reservaEmail: number }
+  | { tipo: 'permitida'; modo: 'duro'; desafio: boolean; reserva: null; reservaEmail: null }
   | { tipo: 'espera'; desafio: boolean; esperaSegundos: number }
-  | { tipo: 'teto' }
   | { tipo: 'falha' };
 
 /**
  * `login_reservar_tentativa`: confere a situação E anota a tentativa numa operação só, sob uma trava por e-mail no banco,
  * ANTES de chamar o Auth. Antes eram duas idas (consultar e, depois do Auth, gravar a falha), e 40 requisições
- * simultâneas passavam todas pela consulta antes de qualquer gravação (corrida do F2). O teto global volta como erro
- * próprio (54000 + mensagem fixa "teto global"): os dois campos precisam bater, para outro 54000 não ser lido como teto.
+ * simultâneas passavam todas pela consulta antes de qualquer gravação (corrida do F2). Os ids precisam COMBINAR com o
+ * modo; qualquer outra combinação é `falha` (o Worker nunca age sobre uma linha que o banco não disse ter gravado).
  */
 export async function reservarTentativa(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<Reserva> {
   const { data, error } = await supabase.rpc('login_reservar_tentativa', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
-  if (error) return error.code === '54000' && error.message === 'teto global' ? { tipo: 'teto' } : { tipo: 'falha' };
+  if (error) return { tipo: 'falha' };
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { tipo: 'falha' };
-  const { permitido, desafio, espera_segundos: espera, reserva, reserva_email: reservaEmail } = data as Record<string, unknown>;
+  const { permitido, desafio, espera_segundos: espera, modo, reserva, reserva_email: reservaEmail } = data as Record<string, unknown>;
   if (typeof desafio !== 'boolean') return { tipo: 'falha' };
   const idValido = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
-  if (permitido === true && idValido(reserva) && idValido(reservaEmail)) {
-    return { tipo: 'permitida', desafio, reserva, reservaEmail };
+  if (permitido === true) {
+    if (modo === 'normal' && idValido(reserva) && idValido(reservaEmail)) return { tipo: 'permitida', modo, desafio, reserva, reservaEmail };
+    if (modo === 'teto' && reserva === null && idValido(reservaEmail)) return { tipo: 'permitida', modo, desafio, reserva, reservaEmail };
+    if (modo === 'duro' && reserva === null && reservaEmail === null) return { tipo: 'permitida', modo, desafio, reserva, reservaEmail };
+    return { tipo: 'falha' };
   }
   if (permitido === false && typeof espera === 'number' && Number.isFinite(espera) && espera > 0) {
     return { tipo: 'espera', desafio, esperaSegundos: espera };
@@ -70,7 +81,6 @@ export async function reservarTentativa(supabase: SupabaseClient, hashEmail: str
   return { tipo: 'falha' };
 }
 
-/** Resultado de gravar uma falha: gravou, o banco está no TETO GLOBAL (F1: 20 000 linhas na última hora) ou outra falha. */
 /**
  * A1/A2 da auditoria 022 (Fase 3.1, plano 07): quais erros do Auth DESFAZEM a reserva. LISTA FECHADA com um item só.
  * O CAPTCHA recusado não é palpite de senha (a senha nem foi conferida), então não deve contar: senão um token falso
@@ -99,7 +109,8 @@ export async function desfazerReserva(
   return typeof data === 'number' && Number.isInteger(data) && data >= 0 && data <= 2 ? data : null;
 }
 
-export type ResultadoDaFalha = 'ok' | 'teto' | 'falha';
+/** Resultado de gravar uma falha. Desde o plano 08 (D2) o banco não recusa por teto: só 'ok' ou 'falha'. */
+export type ResultadoDaFalha = 'ok' | 'falha';
 
 /**
  * `login_registrar_falha`: soma 1 ao e-mail e ao IP. Desde a Fase 3.1 (F2) o /entrar usa `reservarTentativa`; esta fica para
@@ -107,8 +118,7 @@ export type ResultadoDaFalha = 'ok' | 'teto' | 'falha';
  */
 export async function registrarFalha(supabase: SupabaseClient, hashEmail: string, hashIp: string, prova: string): Promise<ResultadoDaFalha> {
   const { error } = await supabase.rpc('login_registrar_falha', { p_email_hash: hashEmail, p_ip_hash: hashIp, p_prova: prova });
-  if (!error) return 'ok';
-  return error.code === '54000' && error.message === 'teto global' ? 'teto' : 'falha';
+  return error ? 'falha' : 'ok';
 }
 
 /**

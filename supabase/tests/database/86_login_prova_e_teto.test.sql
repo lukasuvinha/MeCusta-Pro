@@ -10,8 +10,9 @@
 --      SHA-256 do segredo guardado no Vault (`login_prova_worker`). Só o Worker conhece o segredo.
 --      Sem prova, com prova errada ou SEM SEGREDO NO VAULT: 42501 "origem não comprovada", e nada é gravado.
 --      A prova é conferida ANTES do formato do hash: quem não tem a prova não aprende nada nem sobre o formato.
---   2. TETO GLOBAL: com 20 000 linhas na última hora, a gravação é recusada (54000 "teto global") e a
---      tabela não cresce. O Worker responde 503 e avisa o administrador (plano 03).
+--   2. TETO GLOBAL: com 20 000 linhas na última hora, só a linha de e-mail é gravada (a de IP para). Até a Fase 3.1
+--      plano 07 a gravação era recusada (54000) e o login caía para todos (A1 da 022); o teto em dois níveis, com o
+--      teto duro, está no pgTAP 91.
 --   3. RETENÇÃO: linha de IP vive 1 h (só a janela de contagem a usa); a de e-mail, 24 h (o aviso à dona
 --      conta as falhas de 24 h).
 --
@@ -93,10 +94,10 @@ select 'ip', encode(sha256(('enxurrada-' || n)::bytea), 'hex') from generate_ser
 select is((select count(*)::int from interno.tentativa_login), 20000, 'preparação: 20 000 linhas na última hora');
 
 set local role anon;
-select throws_ok($$ select public.login_registrar_falha((select e2 from h), (select i from h), (select p from prova)) $$,
-  '54000', 'teto global', 'no teto, a gravação é recusada com erro próprio ("teto global")');
+select lives_ok($$ select public.login_registrar_falha((select e2 from h), (select i from h), (select p from prova)) $$,
+  'no teto, a gravação NÃO é recusada (sem 54000 desde o plano 08: A1 da 022)');
 reset role;
-select is((select count(*)::int from interno.tentativa_login), 20000, 'no teto, a tabela não cresce');
+select is((select count(*)::int from interno.tentativa_login), 20001, 'no teto, só a linha de e-mail entra (a de IP para)');
 
 -- O teto olha só a última hora: recuando as linhas para fora da janela, volta a gravar.
 update interno.tentativa_login set ocorrido_em = now() - interval '2 hours' where chave_hash <> (select e from h);

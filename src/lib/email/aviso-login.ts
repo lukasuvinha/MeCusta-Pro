@@ -53,7 +53,7 @@ function linhasDoResumo(resumo: ResumoDoAlerta): string[] {
   const teto = inteiro(resumo.tetoGlobal);
   const linhas: string[] = [];
   if (outras > 0) linhas.push(`E mais ${outras === 1 ? '1 conta chegou' : `${outras} contas chegaram`} ao limite de tentativas desde o último alerta.`);
-  if (teto > 0) linhas.push(`O limite GERAL de tentativas de entrada foi atingido desde o último alerta (${teto === 1 ? '1 vez' : `${teto} vezes`}): nesse período ninguém conseguiu entrar.`);
+  if (teto > 0) linhas.push(`O limite GERAL de tentativas de entrada foi atingido desde o último alerta (${teto === 1 ? '1 vez' : `${teto} vezes`}): o login seguiu funcionando, com a contagem reduzida.`);
   return linhas.length ? ['', ...linhas] : [];
 }
 
@@ -89,8 +89,9 @@ export function mensagemAlertaTetoGlobal(para: string, resumo: ResumoDoAlerta = 
     assunto: `${marca.nome}: limite geral de tentativas de entrada atingido`,
     texto: [
       'O limite GERAL de tentativas de entrada foi atingido (muitas tentativas na última hora, somando todas as contas).',
-      'Enquanto durar, ninguém consegue entrar: a tela responde "Não foi possível entrar agora". Quem já estava dentro continua.',
-      'Isso protege o banco de dados de ser enchido por um ataque. O acesso volta sozinho quando a última hora aliviar.',
+      'O login continua funcionando para todos. Para o banco de dados não ser enchido por um ataque, ele passa a anotar menos:',
+      'primeiro para de contar as tentativas por endereço (a espera por conta continua) e, se o volume seguir, para de anotar',
+      'tentativas novas (quem já estava em espera continua em espera). Tudo volta ao normal sozinho quando o volume baixar.',
       ...linhasDoResumo({ ...resumo, tetoGlobal: 0 }),
       '',
       'Vale olhar o log do servidor e o painel da Cloudflare: pode ser um ataque vindo de muitos endereços.',

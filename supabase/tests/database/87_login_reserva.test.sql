@@ -14,7 +14,7 @@
 --   2. 6 reservas seguidas são permitidas e a 7ª volta com espera, SEM gravar;
 --   3. login certo (login_registrar_sucesso com a reserva) apaga as falhas do e-mail e a linha de IP DAQUELA reserva, e
 --      não a de outro IP; reserva velha (mais de 5 min) ou de outro IP não apaga nada;
---   4. o teto global vale também aqui.
+--   4. o teto global vale também aqui (desde o plano 08, como modo 'teto', nunca recusa: pgTAP 91).
 -- =====================================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -150,9 +150,9 @@ reset role;
 insert into interno.tentativa_login (chave_tipo, chave_hash)
 select 'ip', encode(sha256(('teto-' || g)::bytea), 'hex') from generate_series(1, 20000) g;
 set local role anon;
-select throws_ok($$ select public.login_reservar_tentativa((select e2 from h), (select i2 from h), (select p from prova)) $$,
-  '54000', 'teto global', 'no teto global, a reserva é recusada (54000 "teto global")');
+insert into r select 501, public.login_reservar_tentativa((select e2 from h), (select i2 from h), (select p from prova));
 reset role;
+select is((select res->>'modo' from r where n = 501), 'teto', 'no teto global, a reserva segue em modo teto (sem 54000: A1 da 022)');
 
 select * from finish();
 rollback;

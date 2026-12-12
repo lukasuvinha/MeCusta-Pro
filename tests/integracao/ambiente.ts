@@ -7,7 +7,7 @@
 // Trava de segurança: estes testes usam a chave service_role (que ignora o RLS) para preparar e conferir
 // dados. Por isso o módulo se RECUSA a rodar se a URL não for o localhost: um teste mal configurado
 // nunca pode apontar para um banco de produção.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export interface Ambiente {
@@ -65,6 +65,38 @@ export function ambienteLocal(): Ambiente {
 export function sqlLocal(sql: string): void {
   ambienteLocal();
   execFileSync('npx', ['supabase', 'db', 'query'], { input: sql, stdio: ['pipe', 'ignore', 'pipe'], timeout: 60_000 });
+}
+
+/**
+ * O mesmo que `sqlLocal`, sem travar o Node: para comandos DEMORADOS (inserir milhares de linhas) entre pedidos ao app.
+ * Por quê: `execFileSync` trava o event loop durante o comando inteiro. Nesse tempo o servidor do app fecha a conexão
+ * keep-alive ociosa, o `fetch` não fica sabendo (não processa eventos) e reaproveita o socket morto no pedido seguinte:
+ * "fetch failed / other side closed". Era a instabilidade do teste do teto global (03.1-07 e 03.1-08).
+ */
+export function sqlLocalSemTravar(sql: string): Promise<void> {
+  ambienteLocal();
+  return new Promise((ok, falhou) => {
+    const filho = execFile('npx', ['supabase', 'db', 'query'], { timeout: 120_000 }, (erro) => (erro ? falhou(erro) : ok()));
+    filho.stdin?.end(sql);
+  });
+}
+
+/**
+ * Quantas linhas do contador de login (`interno.tentativa_login`) existem para estes hashes, opcionalmente só de um tipo.
+ * Só no banco LOCAL, pelo CLI (a API não enxerga `interno`). Os hashes passam por uma allowlist de hex antes de entrar no
+ * SQL: nada que venha do teste vira código.
+ */
+export function linhasDoContador(hashes: string[], tipo?: 'email' | 'ip'): number {
+  ambienteLocal();
+  const lista = hashes.map((h) => `'${h.replace(/[^0-9a-f]/g, '')}'`).join(',');
+  const filtroTipo = tipo === undefined ? '' : ` and chave_tipo = '${tipo === 'email' ? 'email' : 'ip'}'`;
+  const saida = execFileSync('npx', ['supabase', 'db', 'query', '--output-format', 'json'], {
+    input: `select count(*)::int as n from interno.tentativa_login where chave_hash in (${lista})${filtroTipo};`,
+    stdio: ['pipe', 'pipe', 'pipe'], timeout: 60_000,
+  }).toString();
+  const n = (JSON.parse(saida) as { rows: { n: number }[] }).rows[0]?.n;
+  if (typeof n !== 'number') throw new Error('contagem de linhas sem resposta');
+  return n;
 }
 
 /**
