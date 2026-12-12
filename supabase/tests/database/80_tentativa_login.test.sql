@@ -161,8 +161,12 @@ select results_eq(
   'janela deslizante: das 6 falhas, as 3 mais velhas saem e sobram 3 (sem desafio)');
 
 -- A espera é o que FALTA: 6 falhas, a última há 10 s, atraso de 30 s: faltam 20 s.
+-- clock_timestamp() e não now(): desde a Fase 3.1 (plano 03) a login_situacao mede com clock_timestamp() (a hora real), e
+-- now() é a hora do INÍCIO desta transação. Com now(), o tempo que o arquivo leva até aqui somava à "última falha", e o teste
+-- dava 19 quando o arquivo passava de 1 s (aconteceu em 2026-12-12). Com o mesmo relógio da função, sobra só o intervalo
+-- entre este update e o select (milissegundos), e o ceil devolve 20.
 select public.login_registrar_falha((select ee from h), (select i2 from h), (select p from prova)) from generate_series(1, 6);
-update interno.tentativa_login set ocorrido_em = now() - interval '10 seconds' where chave_hash = (select ee from h);
+update interno.tentativa_login set ocorrido_em = clock_timestamp() - interval '10 seconds' where chave_hash = (select ee from h);
 select results_eq(
   $$ select * from public.login_situacao((select ee from h), (select inova from h), (select p from prova)) $$,
   $$ values (true, 20) $$,
