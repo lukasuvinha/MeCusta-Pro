@@ -94,7 +94,11 @@ export function linhasDoContador(hashes: string[], tipo?: 'email' | 'ip'): numbe
     input: `select count(*)::int as n from interno.tentativa_login where chave_hash in (${lista})${filtroTipo};`,
     stdio: ['pipe', 'pipe', 'pipe'], timeout: 60_000,
   }).toString();
-  const n = (JSON.parse(saida) as { rows: { n: number }[] }).rows[0]?.n;
+  // O formato do JSON depende de QUEM roda o CLI: sob um agente de IA (variáveis AI_AGENT/CLAUDECODE) ele embrulha o
+  // resultado em `{ boundary, rows, warning }`; no CI e no terminal comum devolve o array puro. Aceita os dois (o CI do
+  // 03.1-08 caiu aqui porque o helper só conhecia o formato do agente).
+  const lido = JSON.parse(saida) as { n: number }[] | { rows: { n: number }[] };
+  const n = (Array.isArray(lido) ? lido : lido.rows)?.[0]?.n;
   if (typeof n !== 'number') throw new Error('contagem de linhas sem resposta');
   return n;
 }
