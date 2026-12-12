@@ -22,8 +22,14 @@ declare namespace Cloudflare {
      * para um servidor falso (scripts/gerar-dev-vars.mjs), para nenhuma senha de teste nem prefixo sair da máquina.
      */
     SENHA_VAZADA_URL?: string;
-    /** Binding de rate limit do Worker (wrangler.jsonc, `ratelimits`): limite por IP no POST de /entrar. */
-    LIMITE_LOGIN: { limit(opcoes: { key: string }): Promise<{ success: boolean }> };
+    /** Bindings de rate limit do Worker (wrangler.jsonc, `ratelimits`): limite por IP em níveis (limite-ip.ts). IPv4 /32 e IPv6 /64. */
+    LIMITE_LOGIN: import('./lib/seguranca/limite-ip').Limitador;
+    /** IPv6 /56, 60 por minuto (Fase 3.1, plano 09). */
+    LIMITE_IP_56: import('./lib/seguranca/limite-ip').Limitador;
+    /** IPv6 /48, 200 por minuto (Fase 3.1, plano 09). */
+    LIMITE_IP_48: import('./lib/seguranca/limite-ip').Limitador;
+    /** IPv4 /24, 60 por minuto (Fase 3.1, plano 09). */
+    LIMITE_IPV4_24: import('./lib/seguranca/limite-ip').Limitador;
   }
 }
 

@@ -20,6 +20,10 @@
 //   - F12 da 019: além do tamanho, a senha passa pela lista de senhas fáceis (senha.ts, com o e-mail da conta) e pela checagem
 //     de senha VAZADA por k-anonimato (senha-vazada.ts: só 5 hex do SHA-1 saem do Worker). Serviço fora do ar = segue (a dona
 //     não fica sem trocar a senha por causa de terceiros) e vai um aviso ao log, sem a senha nem o prefixo.
+//
+// Fase 3.1 (plano 09, D3 da 022): o POST passa pelo limite do Worker por IP em níveis (limite-ip.ts), com contador próprio
+// ("redefinir:"). Antes esta rota não tinha limite nenhum: quem roubasse uma sessão testava senhas atuais sem freio pela
+// tela. Sem o segredo do HMAC ou sem binding, o POST fecha com 503 (falha fechada, a mesma regra do /entrar).
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import '../styles/cartao-auth.css';
@@ -28,6 +32,8 @@ import { registrarSucesso } from '../lib/seguranca/protecao-login';
 import { MAX_BYTES_DA_SENHA, MENSAGENS_DA_SENHA, MIN_CARACTERES_DA_SENHA, validarNovaSenha } from '../lib/seguranca/senha';
 import { URL_PADRAO_SENHA_VAZADA, senhaVazada } from '../lib/seguranca/senha-vazada';
 import { recuperacaoRecente } from '../lib/seguranca/amr';
+import { ipDaRequisicao } from '../lib/seguranca/ip';
+import { dentroDosLimites } from '../lib/seguranca/limite-ip';
 
 const MENSAGENS = {
   formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
@@ -39,6 +45,7 @@ const MENSAGENS = {
   fraca: 'Essa senha é fácil de adivinhar. Escolha outra, mais longa ou menos comum.',
   expirou: 'Por segurança, peça um novo link para trocar a senha.',
   indisponivel: 'Não foi possível trocar a senha agora. Tente de novo em instantes.',
+  rede: 'Muitas tentativas vindas desta rede. Aguarde 1 minuto e tente de novo.',
   generico: 'Não foi possível trocar a senha. Confira os dados e tente de novo.',
 } as const;
 
@@ -56,7 +63,31 @@ function responder(status: number, mensagem: string) {
   Astro.response.status = status;
 }
 
+// Limite por IP, antes de ler o formulário: estourou, nem a senha vazada nem o Auth são consultados.
+let limite: 'dentro' | 'excedido' | 'indisponivel' = 'dentro';
 if (Astro.request.method === 'POST') {
+  const segredoDoIp = env.LOGIN_HMAC_SEGREDO;
+  if (typeof segredoDoIp !== 'string' || segredoDoIp.length < 32) {
+    console.error('redefinir-senha: LOGIN_HMAC_SEGREDO (>= 32 caracteres) ausente; sem ele não há limite por IP.');
+    limite = 'indisponivel';
+  } else {
+    let enderecoDaConexao: string | undefined;
+    try {
+      enderecoDaConexao = Astro.clientAddress;
+    } catch {
+      enderecoDaConexao = undefined;
+    }
+    limite = await dentroDosLimites(env, 'redefinir', ipDaRequisicao(Astro.request.headers, enderecoDaConexao), segredoDoIp);
+    if (limite === 'indisponivel') console.error('redefinir-senha: binding de limite por IP indisponível.');
+  }
+}
+
+if (Astro.request.method === 'POST' && limite === 'indisponivel') {
+  responder(503, MENSAGENS.indisponivel);
+} else if (Astro.request.method === 'POST' && limite === 'excedido') {
+  Astro.response.headers.set('Retry-After', '60');
+  responder(429, MENSAGENS.rede);
+} else if (Astro.request.method === 'POST') {
   let dados: FormData | null = null;
   try {
     dados = await Astro.request.formData(); // lança se o corpo não for formulário (ex.: JSON)

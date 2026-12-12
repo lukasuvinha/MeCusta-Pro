@@ -83,3 +83,44 @@ export function chaveDoIp(ip: string): string | null {
   }
   return `${v6.slice(0, 4).map(hex).join(':')}::/64`;
 }
+
+// Fase 3.1, plano 09 (D3 da auditoria 022): o limite do Worker conta em NÍVEIS.
+//
+// Por que um nível só não basta: o /64 conta "a casa", mas um servidor alugado costuma receber um /48 inteiro, que contém
+// 65 536 redes /64. Trocando de /64 a cada pedido, o atacante nunca passava de 1 no limite. Com os níveis, o MESMO pedido
+// também conta no /56 (256 redes /64, o tamanho comum de um cliente doméstico) e no /48 (o provedor ou o servidor alugado),
+// cada nível com um teto maior. No IPv4, além do endereço (/32), conta a rede /24 (256 endereços vizinhos).
+//
+// É atrito, não muro: na nuvem a contagem é por data center e aproximada. O contador por e-mail no banco continua sendo a
+// trava de verdade contra adivinhar a senha de UMA conta.
+
+export type NivelDoIp = 'v4_32' | 'v4_24' | 'v6_64' | 'v6_56' | 'v6_48';
+
+export interface ChaveDoNivel {
+  nivel: NivelDoIp;
+  /** A rede do nível escrita de forma única (maiúsculas e zeros à esquerda não mudam a chave). */
+  chave: string;
+}
+
+/**
+ * As chaves de cada nível do limite por IP, da rede menor para a maior. A do 1º nível é igual à de `chaveDoIp` (o contador
+ * de hoje não muda de nome). IPv4 escrito como IPv6 ("::ffff:a.b.c.d") conta como IPv4. Devolve null para o que não é IP.
+ */
+export function chavesDoIp(ip: string): ChaveDoNivel[] | null {
+  const base = chaveDoIp(ip);
+  if (base === null) return null;
+  const v4 = lerIpv4(base); // chaveDoIp já converteu o IPv4 mapeado; o /64 do IPv6 termina em "::/64" e não é IPv4
+  if (v4) {
+    return [
+      { nivel: 'v4_32', chave: base },
+      { nivel: 'v4_24', chave: `${v4[0]}.${v4[1]}.${v4[2]}.0/24` },
+    ];
+  }
+  const g = lerIpv6(ip) as number[]; // chaveDoIp já leu este endereço com sucesso
+  return [
+    { nivel: 'v6_64', chave: base },
+    // /56 = os 3 primeiros grupos e o byte de cima do 4º (& 0xff00 zera o byte de baixo).
+    { nivel: 'v6_56', chave: `${hex(g[0])}:${hex(g[1])}:${hex(g[2])}:${hex(g[3] & 0xff00)}::/56` },
+    { nivel: 'v6_48', chave: `${hex(g[0])}:${hex(g[1])}:${hex(g[2])}::/48` },
+  ];
+}

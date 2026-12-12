@@ -11,13 +11,22 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Rate limit do Worker (proteção de login, plano 03-04): no máximo 20 tentativas de POST em /entrar por minuto, por IP
-  // (a chave é o hash do IP, calculado no código). Estourou: 429 com página amigável, sem chamar o Auth nem o banco.
-  // Funciona em *.workers.dev e em domínio próprio, e também no `astro dev`/`astro preview` (simulado). O "namespace_id"
-  // é só um número que identifica este contador na conta Cloudflare; basta ser único entre os seus limitadores.
-  // A contagem é por local de execução da Cloudflare e aproximada: é uma camada, não a única (contador no banco e
+  // Rate limit do Worker por IP, em NÍVEIS (plano 03-04; níveis desde a Fase 3.1, plano 09, D3 da auditoria 022). Vale para o
+  // POST de /entrar, /esqueci-a-senha e /redefinir-senha (src/lib/seguranca/limite-ip.ts). Cada pedido conta em todos os
+  // níveis do endereço e só passa se todos deixarem; estourou: 429 com página amigável, sem chamar o Auth nem o banco.
+  //   - LIMITE_LOGIN:   o endereço (IPv4 /32) ou a casa (IPv6 /64), 20 por minuto;
+  //   - LIMITE_IP_56:   IPv6 /56 (256 redes /64, o tamanho comum de um cliente doméstico), 60 por minuto;
+  //   - LIMITE_IP_48:   IPv6 /48 (65 536 redes /64, provedor ou servidor alugado), 200 por minuto;
+  //   - LIMITE_IPV4_24: IPv4 /24 (256 endereços vizinhos), 60 por minuto.
+  // A chave é `<rota>:<HMAC da rede>`, calculada no código. Funciona em *.workers.dev e em domínio próprio, e também no
+  // `astro dev`/`astro preview` (simulado; conferido com 3 namespaces independentes no começo do plano 09). O "namespace_id"
+  // é só um número que identifica o contador na conta Cloudflare; basta ser único entre os seus limitadores.
+  // A contagem é por local de execução da Cloudflare e aproximada: é uma camada de atrito, não a única (contador no banco e
   // CAPTCHA continuam valendo).
   "ratelimits": [
-    { "name": "LIMITE_LOGIN", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+    { "name": "LIMITE_LOGIN", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMITE_IP_56", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMITE_IP_48", "namespace_id": "1003", "simple": { "limit": 200, "period": 60 } },
+    { "name": "LIMITE_IPV4_24", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
   ]
 }

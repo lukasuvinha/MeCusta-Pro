@@ -17,9 +17,10 @@ import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import '../styles/cartao-auth.css';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
-import { emailAceito, hashDoIp } from '../lib/seguranca/hash';
+import { emailAceito } from '../lib/seguranca/hash';
 import { emailPareceValido } from '../lib/seguranca/recuperacao';
 import { comTempoMinimo } from '../lib/seguranca/tempo-minimo';
+import { dentroDosLimites } from '../lib/seguranca/limite-ip';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
 
@@ -58,19 +59,15 @@ if (!configurado) {
   } catch {
     enderecoDaConexao = undefined;
   }
-  const hashIp = await hashDoIp(SEGREDO, ipDaRequisicao(Astro.request.headers, enderecoDaConexao));
+  const ip = ipDaRequisicao(Astro.request.headers, enderecoDaConexao);
 
-  // Rate limit do Worker: o mesmo binding do login, com chave própria ("recuperar:") para os dois contarem separado.
-  let dentroDoLimite: boolean | null = null;
-  try {
-    dentroDoLimite = (await env.LIMITE_LOGIN.limit({ key: `recuperar:${hashIp}` })).success;
-  } catch {
-    dentroDoLimite = null;
-  }
-  if (dentroDoLimite === null) {
-    console.error('esqueci-a-senha: binding LIMITE_LOGIN indisponível.');
+  // Rate limit do Worker: os mesmos níveis do login (limite-ip.ts), com prefixo próprio ("recuperar:") para os dois
+  // contarem separado.
+  const limite = await dentroDosLimites(env, 'recuperar', ip, SEGREDO);
+  if (limite === 'indisponivel') {
+    console.error('esqueci-a-senha: binding de limite por IP indisponível.');
     responder(503, MENSAGENS.indisponivel);
-  } else if (!dentroDoLimite) {
+  } else if (limite === 'excedido') {
     Astro.response.headers.set('Retry-After', '60');
     responder(429, MENSAGENS.rede);
   } else {

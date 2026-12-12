@@ -281,7 +281,12 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   não vazio, então o teste do Auth é de "campo ausente", não de "token falso". Mudou o `[auth.captcha]`: `supabase stop && start`.
   Precisa de rede até a Cloudflare (Auth e navegador); cai a Cloudflare, caem os testes de login. `.env.example` lista as variáveis.
 - **IP do login: só `CF-Connecting-IP` (ou o endereço da conexão no local); `X-Forwarded-For` nunca** (03-04): o cliente escreve esse
-  cabeçalho. IPv6 conta pelo /64. O binding `LIMITE_LOGIN` (`wrangler.jsonc`) limita 20 POSTs/min por IP em `/entrar`. Teste que faz login
+  cabeçalho. IPv6 conta pelo /64. **Limite do Worker em níveis (Fase 3.1, plano 09, D3 da 022):** o POST de `/entrar`, `/esqueci-a-senha` e
+  `/redefinir-senha` passa por `dentroDosLimites` (`limite-ip.ts`), que conta o MESMO pedido em todos os níveis do endereço e só deixa passar
+  se todos deixarem: `LIMITE_LOGIN` (IPv6 /64 e IPv4 /32, 20/min), `LIMITE_IP_56` (60), `LIMITE_IP_48` (200) e `LIMITE_IPV4_24` (60), todos em
+  `wrangler.jsonc`. Chave = `<rota>:<HMAC da rede>` (`entrar`, `recuperar`, `redefinir`: contadores separados). Binding ausente ou fora do ar =
+  503 (falha fechada) nas 3 rotas. Teste de rajada usa 2L+1 pedidos (pelo menos um 429 com qualquer virada da janela fixa de 60 s;
+  `tests/integracao/limite-ip-niveis.test.ts`). Binding novo precisa entrar no `wrangler.jsonc`, no `env.d.ts` e no `BINDING_DO_NIVEL`. Teste que faz login
   pelo app manda um `CF-Connecting-IP` IPv6 aleatório (`2001:db8::/32`) por pedido (e o Playwright faz o mesmo por `tests/e2e/base.ts`);
   sem isso os testes viram "um só visitante" e disparam 429, desafio e espera. Os contadores de e-mail e IP vivem no banco entre
   execuções: e-mail e IP aleatórios por teste, e `afterAll` com `login_registrar_sucesso`.

@@ -47,6 +47,7 @@ import {
   textoDaEspera,
 } from '../lib/seguranca/protecao-login';
 import { comTempoMinimo } from '../lib/seguranca/tempo-minimo';
+import { dentroDosLimites } from '../lib/seguranca/limite-ip';
 import { CAMPO_DO_TOKEN, SCRIPT_DO_TURNSTILE, tokenDeCaptchaValido } from '../lib/seguranca/turnstile';
 import { caminhoDeVoltaSeguro } from '../lib/seguranca/volta';
 import { criarClienteAnonimo } from '../lib/supabase/servidor';
@@ -153,17 +154,13 @@ if (!configurado) {
 } else if (Astro.request.method === 'POST') {
   const hashIp = await hashDoIp(SEGREDO, ip);
 
-  // 1. Rate limit do Worker, por IP (wrangler.jsonc). O binding recebe só o hash: nem o IP passa por ele.
-  let dentroDoLimite: boolean | null = null;
-  try {
-    dentroDoLimite = (await env.LIMITE_LOGIN.limit({ key: hashIp })).success;
-  } catch {
-    dentroDoLimite = null; // binding ausente ou fora do ar: falha fechada (abaixo)
-  }
-  if (dentroDoLimite === null) {
-    console.error('entrar: binding LIMITE_LOGIN indisponível.');
+  // 1. Rate limit do Worker, por IP e em níveis (limite-ip.ts, wrangler.jsonc). Os bindings recebem só hashes: nem o IP
+  // passa por eles. Binding ausente ou fora do ar: falha fechada (503).
+  const limite = await dentroDosLimites(env, 'entrar', ip, SEGREDO);
+  if (limite === 'indisponivel') {
+    console.error('entrar: binding de limite por IP indisponível.');
     responder(503, MENSAGENS.indisponivel);
-  } else if (!dentroDoLimite) {
+  } else if (limite === 'excedido') {
     Astro.response.headers.set('Retry-After', '60');
     responder(429, MENSAGENS.rede);
   } else {
