@@ -174,3 +174,14 @@
 .auth-cartao .auth-dica-solta {
   margin: var(--space-5) 0 0;
 }
+
+/* Passo do código de reautenticação (/redefinir-senha, plano 03.1-10): um formulário só com o botão de envio, separado do
+   formulário das senhas por espaço e por uma linha fina. */
+.auth-cartao .auth-passo-codigo {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-ol-v);
+}

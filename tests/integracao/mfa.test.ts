@@ -674,7 +674,8 @@ describe('redefinir a senha de quem tem TOTP: o link do e-mail sozinho não bast
     expect(localizacao(cod)).toBe('/redefinir-senha');
     expect(aalDoCookie(jarro)).toBe('aal2');
     const troca = await pedir('/redefinir-senha', { metodo: 'POST', jarro, corpo: { senha: nova, confirmacao: nova } });
-    expect(troca.status).toBe(200);
+    expect(troca.status).toBe(303); // plano 03.1-10 (A5): sai de todas as sessões e volta para /entrar
+    expect(localizacao(troca)).toBe('/entrar?aviso=senha-trocada');
     expect((await loginDeTeste(clienteAnon(), u.email, nova)).error).toBeNull();
     u.senha = nova; // o afterAll usa a senha atual
   });

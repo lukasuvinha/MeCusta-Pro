@@ -441,8 +441,9 @@ describe('/redefinir-senha: trocar a senha', () => {
     const { jarro } = await entrarPeloLink(await linkDeRecuperacao(email));
     const nova = novaSenha();
     const r = await pedir('/redefinir-senha', { metodo: 'POST', jarro, corpo: { senha: nova, confirmacao: nova } });
-    expect(r.status).toBe(200);
-    expect(textoDoPapel(await r.text(), 'status')).toMatch(/senha.*(alterada|trocada)/i);
+    // Plano 03.1-10 (A5): a troca da recuperação encerra TODAS as sessões e manda entrar de novo, com o aviso da lista fechada.
+    expect(r.status).toBe(303);
+    expect(localizacao(r)).toBe('/entrar?aviso=senha-trocada');
     expect((await loginDeTeste(clienteAnon(), email, nova)).error).toBeNull();
     expect((await loginDeTeste(clienteAnon(), email, senha)).error).not.toBeNull();
   });
@@ -496,7 +497,7 @@ describe('/redefinir-senha: trocar a senha', () => {
     const { jarro } = await entrarPeloLink(await linkDeRecuperacao(email));
     const nova = novaSenha();
     const r = await pedir('/redefinir-senha', { metodo: 'POST', jarro, corpo: { senha: nova, confirmacao: nova } });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(303);
     const depois = (await anon.rpc('login_situacao', { p_prova: PROVA, p_email_hash: hashEmail, p_ip_hash: hashIp })).data as { espera_segundos: number; desafio: boolean };
     expect(depois).toEqual({ espera_segundos: 0, desafio: false }); // sem espera e sem desafio por e-mail (o IP tem só 6 falhas, longe das 10)
     // E a dona entra de verdade com a nova senha (antes da redefinição o login estava em espera).
@@ -504,18 +505,18 @@ describe('/redefinir-senha: trocar a senha', () => {
     expect(entrada.status).toBe(303);
   });
 
-  it('redefinir encerra as OUTRAS sessões da dona (o aparelho que ficou logado perde o acesso) e mantém a atual', async () => {
+  it('redefinir encerra TODAS as sessões da dona, inclusive a do link (plano 03.1-10, A5): o outro aparelho e esta perdem o acesso', async () => {
     const { email, senha } = await criarUsuaria();
     const outroAparelho = clienteAnon();
     expect((await loginDeTeste(outroAparelho, email, senha)).error).toBeNull();
     const { jarro } = await entrarPeloLink(await linkDeRecuperacao(email));
     const nova = novaSenha();
     const r = await pedir('/redefinir-senha', { metodo: 'POST', jarro, corpo: { senha: nova, confirmacao: nova } });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(303);
     const renovar = await outroAparelho.auth.refreshSession();
     expect(renovar.error).not.toBeNull(); // o refresh token do outro aparelho foi revogado
-    const aindaLogada = await pedir('/redefinir-senha', { jarro });
-    expect(aindaLogada.status).toBe(200); // a sessão que trocou a senha segue valendo
+    const depois = await pedir('/redefinir-senha', { jarro });
+    expect(depois.status).toBe(302); // a sessão do link também acabou: a porta manda para /entrar
   });
 
   it('CSRF: POST com Origin de outro site é recusado (403) e a senha não muda', async () => {

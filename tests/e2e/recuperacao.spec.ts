@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Page } from '@playwright/test';
 import { expect, test } from './base';
-import { apagarEmailsPara, clienteAdmin, esperarEmailsPara, limpar, primeiroLinkDoEmail } from '../integracao/ambiente';
+import { apagarEmailsPara, clienteAdmin, esperarEmailsPara, limpar, primeiroLinkDoEmail, sqlLocal } from '../integracao/ambiente';
 
 const tokens = JSON.parse(readFileSync('Claude-Outputs/design-system/tokens.json', 'utf8'));
 const hexParaRgb = (hex: string): string => {
@@ -29,13 +29,13 @@ const temaDe = (info: { project: { use: { colorScheme?: string | null } } }) => 
 const admin = clienteAdmin();
 const criadas: { id: string; email: string }[] = [];
 
-async function criarDona(): Promise<{ email: string; senha: string }> {
+async function criarDona(): Promise<{ id: string; email: string; senha: string }> {
   const email = `e2e-rec-${randomUUID()}@exemplo.test`;
   const senha = randomBytes(18).toString('base64url');
   const r = await admin.auth.admin.createUser({ email, password: senha, email_confirm: true });
   if (r.error || !r.data.user) throw r.error ?? new Error('dona não criada');
   criadas.push({ id: r.data.user.id, email });
-  return { email, senha };
+  return { id: r.data.user.id, email, senha };
 }
 
 test.afterEach(async () => {
@@ -187,17 +187,22 @@ test.describe('redefinir a senha no navegador', () => {
     await page.getByLabel('Nova senha', { exact: true }).fill(nova);
     await page.getByLabel('Repita a nova senha').fill(nova);
     await page.getByRole('button', { name: 'Salvar a nova senha' }).click();
-    await expect(page.getByRole('status')).toContainText('Senha alterada');
+    // Plano 03.1-10 (A5): a troca vinda do link encerra TODAS as sessões e volta para /entrar com o aviso.
+    await expect(page).toHaveURL(/\/entrar\?aviso=senha-trocada$/);
+    await expect(page.getByRole('status')).toContainText('Entre com a nova senha');
     await semRolagemHorizontal(page);
     await capturar(page, 'redefinir-sucesso', info.project.name, dir);
 
-    // B1: depois do link, o navegador só falou com o próprio app; e a CSP estrita não bloqueou nada.
-    expect(pedidosAlheios, 'o navegador pediu algo fora do app').toEqual([]);
+    // B1: depois do link, o navegador só falou com o próprio app; e a CSP estrita não bloqueou nada. Desde o plano 03.1-10
+    // a troca termina em /entrar, que carrega o Turnstile (a exceção nomeada da CSP, só challenges.cloudflare.com): é o
+    // único endereço de fora aceito, e só ele.
+    const foraDoTurnstile = pedidosAlheios.filter((u) => !u.startsWith('https://challenges.cloudflare.com/'));
+    expect(foraDoTurnstile, 'o navegador pediu algo fora do app (e fora do Turnstile)').toEqual([]);
     expect(csp, 'a CSP bloqueou algo').toEqual([]);
 
-    // 7. a senha antiga não entra mais; a nova entra pela tela de entrada
-    await context.clearCookies();
-    await page.goto('/entrar');
+    // 7. depois da recuperação, entra de novo, sem limpar cookies: a sessão do link já acabou (se não tivesse acabado, a
+    // porta mandaria para "/" e não haveria formulário aqui)
+    await expect(page.getByLabel('E-mail')).toHaveCount(1);
     await page.getByLabel('E-mail').fill(email);
     await page.getByLabel('Senha').fill(nova);
     await esperarToken(page);
@@ -237,6 +242,53 @@ test.describe('trocar a senha estando dentro (Fase 3.1, F13)', () => {
     await capturar(page, 'trocar-senha-atual-errada', info.project.name, dir);
 
     await page.getByLabel('Senha atual').fill(senha);
+    await page.getByLabel('Nova senha', { exact: true }).fill(nova);
+    await page.getByLabel('Repita a nova senha').fill(nova);
+    await page.getByRole('button', { name: 'Salvar a nova senha' }).click();
+    await expect(page.getByRole('status')).toContainText('Senha alterada');
+  });
+});
+
+test.describe('trocar a senha com sessão antiga (Fase 3.1, plano 10, D8 da 022)', () => {
+  test('sessão de mais de 24 h: o Auth pede o código, ela pede no e-mail, digita e troca', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const dir = process.env.CAPTURAS_DIR ?? info.outputDir;
+    const tema = temaDe(info);
+    const { id, email, senha } = await criarDona();
+    await page.goto('/entrar');
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByLabel('Senha').fill(senha);
+    await esperarToken(page);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    // Envelhece a sessão no banco LOCAL (o campo que o Auth lê). O JWT não muda, então a tela só descobre pelo Auth.
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    sqlLocal(`update auth.sessions set created_at = now() - interval '25 hours' where user_id = '${id}'`);
+
+    await page.goto('/redefinir-senha');
+    const nova = `${randomBytes(18).toString('base64url')} frase`;
+    await page.getByLabel('Senha atual').fill(senha);
+    await page.getByLabel('Nova senha', { exact: true }).fill(nova);
+    await page.getByLabel('Repita a nova senha').fill(nova);
+    await page.getByRole('button', { name: 'Salvar a nova senha' }).click();
+    await expect(page.getByRole('alert')).toContainText('código');
+    const enviar = page.getByRole('button', { name: 'Enviar código ao meu e-mail' });
+    await conferirControle(page, enviar, tema, 'botão de enviar o código');
+    await semRolagemHorizontal(page);
+    await capturar(page, 'trocar-pede-codigo', info.project.name, dir);
+
+    await enviar.click();
+    await expect(page.getByRole('status')).toContainText('Enviamos um código');
+    const [mensagem] = await esperarEmailsPara(email);
+    const codigo = /\b(\d{6})\b/.exec(`${mensagem.texto}\n${mensagem.html}`)?.[1] ?? '';
+    expect(codigo).toMatch(/^\d{6}$/);
+    const campo = page.getByLabel('Código enviado ao e-mail');
+    await expect(campo).toHaveAttribute('autocomplete', 'one-time-code');
+    await conferirControle(page, campo, tema, 'campo do código');
+    await capturar(page, 'trocar-com-codigo', info.project.name, dir);
+
+    await page.getByLabel('Senha atual').fill(senha);
+    await campo.fill(codigo);
     await page.getByLabel('Nova senha', { exact: true }).fill(nova);
     await page.getByLabel('Repita a nova senha').fill(nova);
     await page.getByRole('button', { name: 'Salvar a nova senha' }).click();

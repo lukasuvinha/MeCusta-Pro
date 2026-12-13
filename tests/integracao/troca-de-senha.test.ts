@@ -18,8 +18,10 @@ import {
   clienteAnon,
   esperarEmailsPara,
   limpar,
+  linhasDoContador,
   loginDeTeste,
   primeiroLinkDoEmail,
+  sqlLocal,
   statusLocal,
 } from './ambiente';
 import { lerDevVar, subirApp, type AppNoAr } from './app';
@@ -199,9 +201,10 @@ describe('F13: sessão do link de recuperação (esqueceu a senha) troca sem a a
     const jarro = await sessaoDeRecuperacao(email);
     const html = await (await pedir('/redefinir-senha', { jarro })).text();
     expect(html).not.toContain('name="senha_atual"');
+    expect(html).not.toContain('name="codigo"'); // nem o código: o link do e-mail já provou o acesso ao e-mail
     const nova = novaSenha();
     const r = await trocar(jarro, { senha: nova, confirmacao: nova });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(303); // A5 (plano 10): sai de todas as sessões e manda entrar de novo
     expect(await senhaVale(email, nova)).toBe(true);
     expect(await senhaVale(email, senha)).toBe(false);
   });
@@ -252,5 +255,218 @@ describe('F12: senha fácil e senha vazada', () => {
     } finally {
       hibp = await subirHibpFalso([VAZADA]);
     }
+  });
+});
+
+// -------------------------------------------------------------------------------------------------------------------
+// Plano 03.1-10 (A3, A5 e D8 da auditoria 022)
+// -------------------------------------------------------------------------------------------------------------------
+
+const nomesDeSessao = (jarro: Jarro) => [...jarro.keys()].filter((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n)).sort();
+
+/** A sessão que o navegador carrega (o cookie decodificado). Só o teste a lê; nunca é impressa. */
+function lerSessao(jarro: Jarro): { access_token: string; refresh_token: string } {
+  const bruto = nomesDeSessao(jarro).map((n) => jarro.get(n)).join('');
+  expect(bruto.startsWith('base64-'), 'formato do cookie da sessão').toBe(true);
+  return JSON.parse(Buffer.from(bruto.slice('base64-'.length), 'base64url').toString('utf8'));
+}
+
+/** Linhas de e-mail no contador de tentativas (as mesmas do login) para este endereço. */
+const linhasDoEmail = async (email: string) => linhasDoContador([await hashDoEmail(segredo, email)], 'email');
+
+/**
+ * Envelhece as sessões da usuária para 25 h atrás, direto no banco LOCAL (sqlLocal só fala com o localhost). É o campo
+ * que o Auth lê para decidir se pede o código de reautenticação (`secure_password_change`, sessão com mais de 24 h);
+ * medido no Auth local em 2026-12-13 antes de escrever estes testes. O JWT continua dizendo "login agora" (o `amr` não
+ * muda), então estes testes provam o caminho em que a TELA não sabia e o Auth avisou.
+ */
+function envelhecerSessoes(idDaUsuaria: string): void {
+  expect(idDaUsuaria).toMatch(/^[0-9a-f-]{36}$/);
+  sqlLocal(`update auth.sessions set created_at = now() - interval '25 hours' where user_id = '${idDaUsuaria}'`);
+}
+
+/** O código de 6 dígitos do e-mail de reautenticação mais novo para este endereço. */
+async function codigoDoEmail(email: string, quantidade: number): Promise<string> {
+  const mensagens = await esperarEmailsPara(email, { quantidade });
+  const codigo = /\b(\d{6})\b/.exec(`${mensagens[0].texto}\n${mensagens[0].html}`)?.[1];
+  expect(codigo, 'código no e-mail de reautenticação').toBeTruthy();
+  return codigo as string;
+}
+
+describe('A3 da 022: senha atual errada pela tela CONTA no contador do e-mail (o mesmo do login)', () => {
+  it('ATAQUE: 6 senhas atuais erradas e a 7ª (mesmo a CERTA) leva 429 com espera, sem chamar o Auth; o /entrar também fica em espera', async () => {
+    const { email, senha } = await criarUsuaria();
+    const jarro = await sessaoComum(email, senha);
+    const nova = novaSenha();
+    for (let i = 1; i <= 6; i++) {
+      const r = await trocar(jarro, { senha_atual: `${senha}-errada-${i}`, senha: nova, confirmacao: nova });
+      expect(r.status, `tentativa ${i}`).toBe(400);
+      expect(alerta(await r.text())).toBe('Senha atual incorreta.');
+    }
+    expect(await linhasDoEmail(email)).toBe(6);
+    const setima = await trocar(jarro, { senha_atual: senha, senha: nova, confirmacao: nova });
+    expect(setima.status).toBe(429);
+    expect(Number(setima.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(alerta(await setima.text())).toMatch(/^Por segurança, tente de novo em /);
+    expect(await senhaVale(email, senha)).toBe(true); // a senha certa na 7ª nem foi ao Auth
+    expect(await senhaVale(email, nova)).toBe(false);
+    expect(await linhasDoEmail(email)).toBe(6); // em espera nada é gravado
+    const entrada = await pedir('/entrar', { metodo: 'POST', corpo: { email, senha, 'cf-turnstile-response': TOKEN_CAPTCHA_DE_TESTE } });
+    expect(entrada.status).toBe(429);
+  }, 60_000);
+
+  it('a troca certa zera o contador (2 erradas e depois a certa: 0 linhas de e-mail)', async () => {
+    const { email, senha } = await criarUsuaria();
+    const jarro = await sessaoComum(email, senha);
+    const nova = novaSenha();
+    for (let i = 0; i < 2; i++) await trocar(jarro, { senha_atual: `${senha}x${i}`, senha: nova, confirmacao: nova });
+    expect(await linhasDoEmail(email)).toBe(2);
+    const r = await trocar(jarro, { senha_atual: senha, senha: nova, confirmacao: nova });
+    expect(r.status).toBe(200);
+    expect(await linhasDoEmail(email)).toBe(0);
+  });
+
+  it('erro que nunca chega ao Auth (senha fraca, confirmação diferente, sem a atual) NÃO conta', async () => {
+    const { email, senha } = await criarUsuaria();
+    const jarro = await sessaoComum(email, senha);
+    const nova = novaSenha();
+    expect((await trocar(jarro, { senha_atual: 'qualquer', senha: '123456789012', confirmacao: '123456789012' })).status).toBe(400);
+    expect((await trocar(jarro, { senha_atual: 'qualquer', senha: nova, confirmacao: `${nova}x` })).status).toBe(400);
+    expect((await trocar(jarro, { senha: nova, confirmacao: nova })).status).toBe(400);
+    expect(await linhasDoEmail(email)).toBe(0);
+  });
+
+  it('a sessão de RECUPERAÇÃO não passa pelo contador (não pede a senha atual): erro do Auth não grava linha', async () => {
+    const { email, senha } = await criarUsuaria();
+    const jarro = await sessaoDeRecuperacao(email);
+    const r = await trocar(jarro, { senha, confirmacao: senha }); // igual à atual: o Auth recusa
+    expect(r.status).toBe(400);
+    expect(alerta(await r.text())).toBe('A nova senha precisa ser diferente da atual.');
+    expect(await linhasDoEmail(email)).toBe(0);
+  });
+});
+
+describe('D8 da 022: sessão com mais de 24 h troca a senha com o código enviado ao e-mail', () => {
+  it('sem o código: 400 explicando, a tela passa a mostrar o botão de enviar e o campo do código; a senha não muda', async () => {
+    const u = await criarUsuaria();
+    const jarro = await sessaoComum(u.email, u.senha);
+    envelhecerSessoes(u.id);
+    const nova = novaSenha();
+    const r = await trocar(jarro, { senha_atual: u.senha, senha: nova, confirmacao: nova });
+    expect(r.status).toBe(400);
+    const html = await r.text();
+    expect(alerta(html)).toMatch(/código/);
+    expect(html).toContain('name="acao" value="enviar-codigo"');
+    expect(html).toContain('<label for="codigo">');
+    expect(html).toContain('autocomplete="one-time-code"');
+    expect(html).not.toContain(nova.slice(0, 20)); // a senha digitada não volta no HTML: a dona digita de novo
+    expect(await senhaVale(u.email, u.senha)).toBe(true);
+  });
+
+  it('ponta a ponta: pede o código, lê no e-mail, troca com o código certo (vai ao Auth como nonce)', async () => {
+    const u = await criarUsuaria();
+    const jarro = await sessaoComum(u.email, u.senha);
+    envelhecerSessoes(u.id);
+    const pedido = await trocar(jarro, { acao: 'enviar-codigo' });
+    expect(pedido.status).toBe(200);
+    const htmlDoPedido = await pedido.text();
+    expect(aviso(htmlDoPedido)).toMatch(/Enviamos um código/);
+    expect(htmlDoPedido).toContain('<label for="codigo">');
+    const codigo = await codigoDoEmail(u.email, 1);
+    const nova = novaSenha();
+    const r = await trocar(jarro, { senha_atual: u.senha, codigo, senha: nova, confirmacao: nova });
+    expect(r.status, alerta(await r.clone().text()) ?? '').toBe(200);
+    expect(aviso(await r.text())).toMatch(/^Senha alterada\./);
+    expect(await senhaVale(u.email, nova)).toBe(true);
+    expect(await linhasDoEmail(u.email)).toBe(0);
+  }, 60_000);
+
+  it('ATAQUE: código ERRADO dá 400, CONTA no contador e a senha não muda', async () => {
+    const u = await criarUsuaria();
+    const jarro = await sessaoComum(u.email, u.senha);
+    envelhecerSessoes(u.id);
+    expect((await trocar(jarro, { acao: 'enviar-codigo' })).status).toBe(200);
+    const certo = await codigoDoEmail(u.email, 1);
+    const errado = certo === '000000' ? '111111' : '000000';
+    const nova = novaSenha();
+    const r = await trocar(jarro, { senha_atual: u.senha, codigo: errado, senha: nova, confirmacao: nova });
+    expect(r.status).toBe(400);
+    const html = await r.text();
+    expect(alerta(html)).toMatch(/Código incorreto ou vencido/);
+    expect(html).toContain('<label for="codigo">');
+    expect(await linhasDoEmail(u.email)).toBe(1);
+    expect(await senhaVale(u.email, u.senha)).toBe(true);
+  }, 60_000);
+
+  it.each([
+    ['letras', 'abcdef'],
+    ['5 dígitos', '12345'],
+    ['gigante', '9'.repeat(5000)],
+  ])('código mal formado (%s): 400, sem ir ao Auth e sem contar', async (_nome, codigo) => {
+    const u = await criarUsuaria();
+    const jarro = await sessaoComum(u.email, u.senha);
+    envelhecerSessoes(u.id);
+    const nova = novaSenha();
+    const r = await trocar(jarro, { senha_atual: u.senha, codigo, senha: nova, confirmacao: nova });
+    expect(r.status).toBe(400);
+    expect(alerta(await r.text())).toMatch(/6 números/);
+    expect(await linhasDoEmail(u.email)).toBe(0);
+  });
+});
+
+describe('A5 da 022: a troca vinda da RECUPERAÇÃO encerra TODAS as sessões, inclusive a própria', () => {
+  it('ATAQUE: 303 para /entrar?aviso=senha-trocada; o refresh da sessão de recuperação e o do outro aparelho morrem, e o PUT direto com o token dela é recusado', async () => {
+    const { email, senha } = await criarUsuaria();
+    const outroAparelho = clienteAnon();
+    expect((await loginDeTeste(outroAparelho, email, senha)).error).toBeNull();
+    const jarro = await sessaoDeRecuperacao(email);
+    const antiga = lerSessao(jarro);
+    const nova = novaSenha();
+    const r = await trocar(jarro, { senha: nova, confirmacao: nova });
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe('/entrar?aviso=senha-trocada');
+    expect(nomesDeSessao(jarro)).toEqual([]); // os cookies da sessão foram apagados
+    expect(await senhaVale(email, nova)).toBe(true);
+
+    expect((await outroAparelho.auth.refreshSession()).error).not.toBeNull();
+    const { API_URL, ANON_KEY } = statusLocal();
+    const renovar = await fetch(`${API_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: ANON_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ refresh_token: antiga.refresh_token }),
+    });
+    expect(renovar.status).toBeGreaterThanOrEqual(400);
+    // A reprodução do A5: com 'others', a sessão de recuperação seguia viva e trocava a senha DE NOVO sem a atual.
+    const outraTroca = await fetch(`${API_URL}/auth/v1/user`, {
+      method: 'PUT',
+      headers: { apikey: ANON_KEY, authorization: `Bearer ${antiga.access_token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: novaSenha() }),
+    });
+    expect([401, 403]).toContain(outraTroca.status);
+    expect(await senhaVale(email, nova)).toBe(true);
+
+    const tela = await pedir('/redefinir-senha', { jarro });
+    expect(tela.status).toBe(302); // sem sessão: a porta manda para /entrar
+  }, 60_000);
+
+  it('/entrar mostra o aviso da lista fechada; texto fora da lista não aparece nem é copiado para o HTML', async () => {
+    const certo = await pedir('/entrar?aviso=senha-trocada');
+    expect(certo.status).toBe(200);
+    expect(aviso(await certo.text())).toMatch(/Entre com a nova senha/);
+    const sujo = await pedir(`/entrar?aviso=${encodeURIComponent('<b>senha-trocada</b>')}`);
+    const html = await sujo.text();
+    expect(aviso(html)).toBeNull();
+    expect(html).not.toContain('<b>senha-trocada');
+  });
+
+  it('a troca da sessão COMUM continua encerrando só as OUTRAS (a atual segue)', async () => {
+    const { email, senha } = await criarUsuaria();
+    const outroAparelho = clienteAnon();
+    expect((await loginDeTeste(outroAparelho, email, senha)).error).toBeNull();
+    const jarro = await sessaoComum(email, senha);
+    const nova = novaSenha();
+    expect((await trocar(jarro, { senha_atual: senha, senha: nova, confirmacao: nova })).status).toBe(200);
+    expect((await outroAparelho.auth.refreshSession()).error).not.toBeNull();
+    expect((await pedir('/redefinir-senha', { jarro })).status).toBe(200);
   });
 });

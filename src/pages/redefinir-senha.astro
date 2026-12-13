@@ -24,16 +24,29 @@
 // Fase 3.1 (plano 09, D3 da 022): o POST passa pelo limite do Worker por IP em níveis (limite-ip.ts), com contador próprio
 // ("redefinir:"). Antes esta rota não tinha limite nenhum: quem roubasse uma sessão testava senhas atuais sem freio pela
 // tela. Sem o segredo do HMAC ou sem binding, o POST fecha com 503 (falha fechada, a mesma regra do /entrar).
+// Fase 3.1 (plano 10, A3, A5 e D8 da 022):
+//   - A3: na sessão COMUM, a senha atual é um palpite como o do login. Antes de chamar o Auth, a tela RESERVA uma tentativa
+//     no MESMO contador do e-mail (`login_reservar_tentativa`): senha atual errada (ou código errado) fica contada, conta em
+//     espera leva 429 sem ir ao Auth, e a troca certa zera. Erro que nunca chega ao Auth (senha fraca, confirmação diferente,
+//     campo vazio, código mal formado) não conta. A sessão de recuperação não pede a senha atual, então não reserva.
+//   - D8: o Auth só troca a senha de uma sessão com mais de 24 h com o código de reautenticação (`nonce`), que ele manda
+//     ao e-mail (`reauthenticate()`). A tela mostra o passo do código quando o `amr` diz que a sessão é antiga, ou quando o
+//     Auth responde `reauthentication_needed`. Nada fica guardado entre os passos: a dona digita as senhas junto com o código.
+//   - A5: a troca vinda da RECUPERAÇÃO termina com `signOut({ scope: 'global' })` (encerra também a própria sessão, que
+//     nasceu de um link de e-mail e dispensava a senha atual) e um 303 para /entrar?aviso=senha-trocada. A troca comum
+//     continua com `'others'`: quem digitou a senha atual segue conectada.
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import '../styles/cartao-auth.css';
-import { hashDoEmail } from '../lib/seguranca/hash';
-import { registrarSucesso } from '../lib/seguranca/protecao-login';
+import { hashDoEmail, hashDoIp } from '../lib/seguranca/hash';
+import { registrarSucesso, reservarTentativa, textoDaEspera } from '../lib/seguranca/protecao-login';
 import { MAX_BYTES_DA_SENHA, MENSAGENS_DA_SENHA, MIN_CARACTERES_DA_SENHA, validarNovaSenha } from '../lib/seguranca/senha';
 import { URL_PADRAO_SENHA_VAZADA, senhaVazada } from '../lib/seguranca/senha-vazada';
-import { recuperacaoRecente } from '../lib/seguranca/amr';
+import { precisaDeReautenticacao, recuperacaoRecente } from '../lib/seguranca/amr';
+import { lerCodigoDeReautenticacao } from '../lib/seguranca/reautenticacao';
 import { ipDaRequisicao } from '../lib/seguranca/ip';
 import { dentroDosLimites } from '../lib/seguranca/limite-ip';
+import { criarClienteAnonimo } from '../lib/supabase/servidor';
 
 const MENSAGENS = {
   formato: 'Não foi possível ler o formulário. Recarregue a página e tente de novo.',
@@ -47,37 +60,52 @@ const MENSAGENS = {
   indisponivel: 'Não foi possível trocar a senha agora. Tente de novo em instantes.',
   rede: 'Muitas tentativas vindas desta rede. Aguarde 1 minuto e tente de novo.',
   generico: 'Não foi possível trocar a senha. Confira os dados e tente de novo.',
+  precisaCodigo:
+    'Por segurança, esta conexão é antiga demais para trocar a senha só com a senha atual. Peça o código no botão abaixo e digite-o junto com as senhas.',
+  semCodigo: 'Digite o código que enviamos ao seu e-mail. Se ainda não pediu, use o botão "Enviar código ao meu e-mail".',
+  codigoFormato: 'O código tem 6 números. Confira no e-mail e digite de novo.',
+  codigoErrado: 'Código incorreto ou vencido. Peça um novo código e tente de novo.',
+  codigoEsperar: 'Um código acabou de ser enviado. Aguarde um pouco antes de pedir outro.',
+  codigoEnviado: 'Enviamos um código de 6 números para o seu e-mail. Digite-o abaixo, com a senha atual e a nova.',
 } as const;
 
 let erro: string | null = null;
 let trocada = false;
 let pedirNovoLink = false;
+let codigoEnviado = false;
 
 // Sessão nascida do link de recuperação há menos de 15 min dispensa a senha atual (ela esqueceu a senha: é para isso que o
 // link existe). O `amr` vem do JWT conferido pelo getClaims (assinatura), nunca do cookie.
 const { data: dadosDaSessao } = await Astro.locals.supabase.auth.getClaims();
-const pedirSenhaAtual = !recuperacaoRecente(dadosDaSessao?.claims?.amr, Date.now());
+const amr = dadosDaSessao?.claims?.amr;
+const agora = Date.now();
+const pedirSenhaAtual = !recuperacaoRecente(amr, agora);
+// D8: sessão comum com 24 h ou mais já abre com o passo do código. A de recuperação nunca precisa (é recente por definição).
+let mostrarCodigo = pedirSenhaAtual && precisaDeReautenticacao(amr, agora);
 
 function responder(status: number, mensagem: string) {
   erro = mensagem;
   Astro.response.status = status;
 }
 
+let enderecoDaConexao: string | undefined;
+try {
+  enderecoDaConexao = Astro.clientAddress;
+} catch {
+  enderecoDaConexao = undefined;
+}
+const ip = ipDaRequisicao(Astro.request.headers, enderecoDaConexao);
+const SEGREDO = env.LOGIN_HMAC_SEGREDO;
+const PROVA = env.LOGIN_PROVA_SEGREDO;
+
 // Limite por IP, antes de ler o formulário: estourou, nem a senha vazada nem o Auth são consultados.
 let limite: 'dentro' | 'excedido' | 'indisponivel' = 'dentro';
 if (Astro.request.method === 'POST') {
-  const segredoDoIp = env.LOGIN_HMAC_SEGREDO;
-  if (typeof segredoDoIp !== 'string' || segredoDoIp.length < 32) {
+  if (typeof SEGREDO !== 'string' || SEGREDO.length < 32) {
     console.error('redefinir-senha: LOGIN_HMAC_SEGREDO (>= 32 caracteres) ausente; sem ele não há limite por IP.');
     limite = 'indisponivel';
   } else {
-    let enderecoDaConexao: string | undefined;
-    try {
-      enderecoDaConexao = Astro.clientAddress;
-    } catch {
-      enderecoDaConexao = undefined;
-    }
-    limite = await dentroDosLimites(env, 'redefinir', ipDaRequisicao(Astro.request.headers, enderecoDaConexao), segredoDoIp);
+    limite = await dentroDosLimites(env, 'redefinir', ip, SEGREDO);
     if (limite === 'indisponivel') console.error('redefinir-senha: binding de limite por IP indisponível.');
   }
 }
@@ -94,53 +122,120 @@ if (Astro.request.method === 'POST' && limite === 'indisponivel') {
   } catch {
     dados = null;
   }
+  const supabase = Astro.locals.supabase;
   if (!dados) {
     responder(400, MENSAGENS.formato);
+  } else if (dados.get('acao') === 'enviar-codigo') {
+    // D8, passo 1: o Auth manda o código ao e-mail DA CONTA (não a um endereço digitado). Passou pelo limite por IP acima;
+    // o Auth ainda tem o limite dele por usuária. Só a sessão comum chega aqui com sentido.
+    if (!pedirSenhaAtual) {
+      responder(400, MENSAGENS.generico);
+    } else {
+      mostrarCodigo = true;
+      const { error } = await supabase.auth.reauthenticate();
+      if (!error) {
+        codigoEnviado = true;
+      } else if (error.status === 429) {
+        responder(429, MENSAGENS.codigoEsperar);
+      } else {
+        responder(503, MENSAGENS.indisponivel);
+        console.warn(`redefinir-senha: o Auth recusou o envio do código (status ${error.status ?? 0}, código ${error.code ?? 'desconhecido'}).`);
+      }
+    }
   } else {
     const senha = String(dados.get('senha') ?? '');
     const confirmacao = String(dados.get('confirmacao') ?? '');
     const senhaAtual = String(dados.get('senha_atual') ?? '');
-    const problema = validarNovaSenha(senha, confirmacao, { email: Astro.locals.usuario?.email ?? undefined });
-    const vazamento = problema || (pedirSenhaAtual && senhaAtual === '') ? null : await senhaVazada(senha, { url: env.SENHA_VAZADA_URL || URL_PADRAO_SENHA_VAZADA });
-    if (vazamento === 'indisponivel') console.warn('redefinir-senha: checagem de senha vazada indisponível; seguiu só com a lista local.');
+    const textoDoCodigo = String(dados.get('codigo') ?? '');
+    if (pedirSenhaAtual && dados.has('codigo')) mostrarCodigo = true; // veio do passo do código: continua nele
+    const codigo = textoDoCodigo === '' ? null : lerCodigoDeReautenticacao(textoDoCodigo);
+    const email = Astro.locals.usuario?.email ?? undefined;
+    const problema = validarNovaSenha(senha, confirmacao, { email });
+
+    // Tudo o que dá para recusar sem o Auth vem antes da reserva: nada disso é palpite de senha, então não conta.
     if (problema) {
       responder(400, MENSAGENS_DA_SENHA[problema]);
     } else if (pedirSenhaAtual && senhaAtual === '') {
       responder(400, MENSAGENS.semAtual);
-    } else if (vazamento === 'vazada') {
-      responder(400, MENSAGENS.vazada);
+    } else if (pedirSenhaAtual && textoDoCodigo !== '' && codigo === null) {
+      responder(400, MENSAGENS.codigoFormato);
+    } else if (pedirSenhaAtual && mostrarCodigo && codigo === null) {
+      responder(400, MENSAGENS.semCodigo);
     } else {
-      const supabase = Astro.locals.supabase;
-      // Sessão de recuperação: sem current_password (o Auth dispensa). Sessão comum: a atual vai junto e o Auth confere.
-      const { error } = await supabase.auth.updateUser(pedirSenhaAtual ? { password: senha, current_password: senhaAtual } : { password: senha });
-      if (error) {
-        const status = error.status ?? 0;
-        if (error.code === 'same_password') responder(400, MENSAGENS.igualAAtual);
-        // `current_password_invalid` é o código medido no Auth local (senha atual errada ou ausente); os outros, por garantia.
-        else if (['current_password_invalid', 'current_password_mismatch', 'current_password_required', 'invalid_credentials'].includes(error.code ?? ''))
-          responder(400, MENSAGENS.atualErrada);
-        else if (error.code === 'weak_password') responder(400, MENSAGENS.fraca);
-        else if (error.code === 'reauthentication_needed' || error.code === 'reauth_nonce_missing') {
-          responder(400, MENSAGENS.expirou);
-          pedirNovoLink = true;
-        } else if (status >= 500 || status === 0) responder(503, MENSAGENS.indisponivel);
-        else responder(400, MENSAGENS.generico);
-        console.warn(`redefinir-senha: o Auth recusou a troca (status ${status}, código ${error.code ?? 'desconhecido'}).`);
+      const vazamento = await senhaVazada(senha, { url: env.SENHA_VAZADA_URL || URL_PADRAO_SENHA_VAZADA });
+      if (vazamento === 'indisponivel') console.warn('redefinir-senha: checagem de senha vazada indisponível; seguiu só com a lista local.');
+      const configurado = typeof SEGREDO === 'string' && SEGREDO.length >= 32 && typeof PROVA === 'string' && PROVA.length >= 32 && !!email;
+      if (vazamento === 'vazada') {
+        responder(400, MENSAGENS.vazada);
+      } else if (!configurado) {
+        // Sem o segredo do HMAC, sem a prova ou sem o e-mail da sessão não há contador: falha FECHADA (a troca com a senha
+        // atual sem contador reabriria o A3).
+        console.error('redefinir-senha: LOGIN_HMAC_SEGREDO, LOGIN_PROVA_SEGREDO ou o e-mail da sessão ausente.');
+        responder(503, MENSAGENS.indisponivel);
       } else {
-        trocada = true;
-        // 3. zera as falhas do e-mail (o hash é calculado como o da tela de entrada; sem o segredo, só registra o aviso).
-        const segredo = env.LOGIN_HMAC_SEGREDO;
-        const email = Astro.locals.usuario?.email;
-        if (typeof segredo === 'string' && segredo.length >= 32 && email) {
-          if (!(await registrarSucesso(supabase, await hashDoEmail(segredo, email)))) {
-            console.error('redefinir-senha: login_registrar_sucesso falhou (a senha foi trocada).');
-          }
-        } else {
-          console.error('redefinir-senha: sem LOGIN_HMAC_SEGREDO ou sem e-mail na sessão; o contador não foi zerado.');
+        const hashEmail = await hashDoEmail(SEGREDO, email);
+        const hashIp = await hashDoIp(SEGREDO, ip);
+        // A3: reserva ANTES do Auth, só na sessão comum (a de recuperação não pede senha atual: não há palpite a contar).
+        const reserva = pedirSenhaAtual ? await reservarTentativa(criarClienteAnonimo(), hashEmail, hashIp, PROVA) : null;
+        if (reserva?.tipo === 'permitida' && reserva.modo !== 'normal') {
+          console.error(`redefinir-senha: TETO GLOBAL de tentativas atingido (modo ${reserva.modo}); a troca segue, com a gravação reduzida.`);
         }
-        // 4. encerra as outras sessões; a atual continua.
-        const saida = await supabase.auth.signOut({ scope: 'others' });
-        if (saida.error) console.error('redefinir-senha: não foi possível encerrar as outras sessões (a senha foi trocada).');
+        if (reserva?.tipo === 'falha') {
+          responder(503, MENSAGENS.indisponivel);
+        } else if (reserva?.tipo === 'espera') {
+          // Em espera: NÃO chama o Auth (nem com a senha atual certa) e nada foi gravado.
+          Astro.response.headers.set('Retry-After', String(Math.ceil(reserva.esperaSegundos)));
+          responder(429, `Por segurança, tente de novo em ${textoDaEspera(reserva.esperaSegundos)}.`);
+        } else {
+          // Sessão de recuperação: só a nova (o Auth dispensa a atual). Sessão comum: a atual vai junto e o Auth confere; com
+          // o código, ele vai como `nonce` (sessão com mais de 24 h).
+          const atributos = !pedirSenhaAtual
+            ? { password: senha }
+            : codigo === null
+              ? { password: senha, current_password: senhaAtual }
+              : { password: senha, current_password: senhaAtual, nonce: codigo };
+          const { error } = await supabase.auth.updateUser(atributos);
+          if (error) {
+            // Daqui para baixo, na sessão comum, a tentativa JÁ está contada (reserva): senha atual errada, código errado e
+            // até os erros que não são de senha (a escolha conservadora do P4, igual ao /entrar).
+            const status = error.status ?? 0;
+            if (error.code === 'same_password') responder(400, MENSAGENS.igualAAtual);
+            // `current_password_invalid` é o código medido no Auth local (senha atual errada ou ausente); os outros, por garantia.
+            else if (['current_password_invalid', 'current_password_mismatch', 'current_password_required', 'invalid_credentials'].includes(error.code ?? ''))
+              responder(400, MENSAGENS.atualErrada);
+            else if (error.code === 'weak_password') responder(400, MENSAGENS.fraca);
+            else if (error.code === 'reauthentication_not_valid') {
+              mostrarCodigo = true;
+              responder(400, MENSAGENS.codigoErrado);
+            } else if (error.code === 'reauthentication_needed' || error.code === 'reauth_nonce_missing') {
+              if (pedirSenhaAtual) {
+                mostrarCodigo = true; // a tela não sabia (relógio, idade calculada diferente): cai no passo do código
+                responder(400, MENSAGENS.precisaCodigo);
+              } else {
+                responder(400, MENSAGENS.expirou);
+                pedirNovoLink = true;
+              }
+            } else if (status >= 500 || status === 0) responder(503, MENSAGENS.indisponivel);
+            else responder(400, MENSAGENS.generico);
+            console.warn(`redefinir-senha: o Auth recusou a troca (status ${status}, código ${error.code ?? 'desconhecido'}).`);
+          } else {
+            // Zera as falhas do e-mail; na sessão comum, apaga também a linha de IP desta reserva (como o login certo).
+            const linhaDeIp = reserva?.tipo === 'permitida' && reserva.reserva !== null ? { hashIp, id: reserva.reserva } : undefined;
+            if (!(await registrarSucesso(supabase, hashEmail, linhaDeIp))) {
+              console.error('redefinir-senha: login_registrar_sucesso falhou (a senha foi trocada).');
+            }
+            if (!pedirSenhaAtual) {
+              // A5: veio da recuperação. Encerra TODAS as sessões, inclusive esta, e manda entrar com a nova senha.
+              const saida = await supabase.auth.signOut({ scope: 'global' });
+              if (saida.error) console.error('redefinir-senha: não foi possível encerrar todas as sessões (a senha foi trocada).');
+              return Astro.redirect('/entrar?aviso=senha-trocada', 303);
+            }
+            trocada = true;
+            // Troca comum: encerra as outras sessões; a atual continua.
+            const saida = await supabase.auth.signOut({ scope: 'others' });
+            if (saida.error) console.error('redefinir-senha: não foi possível encerrar as outras sessões (a senha foi trocada).');
+          }
+        }
       }
     }
   }
@@ -166,6 +261,13 @@ if (Astro.request.method === 'POST' && limite === 'indisponivel') {
           </p>
         )
       }
+      {
+        codigoEnviado && (
+          <p class="auth-aviso" role="status">
+            {MENSAGENS.codigoEnviado}
+          </p>
+        )
+      }
 
       {
         trocada ? (
@@ -175,12 +277,33 @@ if (Astro.request.method === 'POST' && limite === 'indisponivel') {
         ) : (
           <>
             <p class="auth-subtitulo">Use uma senha que só você saiba.</p>
+            {
+              mostrarCodigo && (
+                <form method="post" class="auth-passo-codigo">
+                  <input type="hidden" name="acao" value="enviar-codigo" />
+                  <p class="auth-dica">
+                    Você entrou há mais de 24 horas. Para trocar a senha, confirme que é você com um código enviado ao e-mail da sua conta.
+                  </p>
+                  <button type="submit" class="auth-botao-sec">
+                    Enviar código ao meu e-mail
+                  </button>
+                </form>
+              )
+            }
             <form method="post" novalidate>
               {
                 pedirSenhaAtual && (
                   <div class="auth-campo">
                     <label for="senha_atual">Senha atual</label>
                     <input id="senha_atual" name="senha_atual" type="password" autocomplete="current-password" required />
+                  </div>
+                )
+              }
+              {
+                mostrarCodigo && (
+                  <div class="auth-campo">
+                    <label for="codigo">Código enviado ao e-mail</label>
+                    <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
                   </div>
                 )
               }

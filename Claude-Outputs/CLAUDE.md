@@ -195,6 +195,13 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
     parte local do e-mail e o nome da marca (`'comum'`). Em seguida vem a checagem de senha vazada por k-anonimato
     (`senha-vazada.ts`): só 5 hex do SHA-1 saem do Worker. Com o serviço fora do ar, a troca segue.
   - **Senha em teste.** Senha gerada em teste não pode ser repetição (`'a'.repeat(12)` agora é `'comum'`): use base64 aleatório.
+  - **Contador, código e saída total (Fase 3.1, plano 10, A3/A5/D8 da 022).** Na sessão comum a senha atual é palpite: antes do Auth a
+    tela reserva no MESMO contador do e-mail do login (`login_reservar_tentativa`); errada (ou código errado) fica contada, conta em espera
+    leva 429 sem ir ao Auth, a certa zera. Erro que nunca chega ao Auth não conta; a sessão de recuperação não reserva. Sessão com mais
+    de 24 h (`secure_password_change`): o Auth exige o código de `reauthenticate()` como `nonce`; a tela mostra o passo pelo `amr`
+    (`precisaDeReautenticacao`) ou quando o Auth responde `reauthentication_needed`. Teste envelhece `auth.sessions.created_at` pelo
+    `sqlLocal` (o JWT não muda). A troca vinda da recuperação faz `signOut({ scope: 'global' })` e 303 para `/entrar?aviso=senha-trocada`
+    (aviso de LISTA FECHADA, `avisos-entrada.ts`); a comum segue com `'others'`. Testes em `troca-de-senha.test.ts`.
   - **Nada de senha de teste para a internet.** `SENHA_VAZADA_URL` no local aponta SEMPRE para o servidor falso
     (`tests/integracao/servidor-hibp-falso.ts`, porta 4388), para nenhuma senha de teste sair da máquina. Na nuvem fica ausente
     (serviço oficial).
@@ -294,7 +301,7 @@ discutir → planejar → executar → verificar. Guia completo: `Claude-Outputs
   `type=recovery`, destino fixo, nunca o link pronto do Auth, que põe a sessão no `#` para JavaScript no navegador: B1). `/esqueci-a-senha`
   dá a MESMA resposta (status e HTML) para conta com e sem cadastro: o Auth responde 429 ("peça de novo daqui a N s") **só para conta que
   existe**, e a tela engole esse e qualquer 4xx. `/redefinir-senha` é protegida (não está em `ROTAS_PUBLICAS`) e ao trocar zera o contador
-  do e-mail e chama `signOut({ scope: 'others' })`. O Mailpit (`[local_smtp]`) é a caixa falsa do local: testes leem a API dele
+  do e-mail e chama `signOut({ scope: 'global' })` na sessão do link (desde o plano 03.1-10; a sessão comum usa `'others'`). O Mailpit (`[local_smtp]`) é a caixa falsa do local: testes leem a API dele
   (`mailpitLocal`, `esperarEmailsPara` em `ambiente.ts`) filtrando pelo destinatário ÚNICO do teste; a caixa é compartilhada e dura
   entre execuções.
 - **O Auth lê o template de e-mail como template Go, comentário HTML inclusive** (03-05): marcação de dupla chave dentro de comentário
